@@ -28,9 +28,23 @@ public class KafkaIdentiteEventPublisherAdapter implements IdentiteEventPublishe
 
     @Override
     public void publishOtpDemande(String identifiant, String codeOtp) {
+        publishOtpDemande(identifiant, codeOtp, "CONNEXION");
+    }
+
+    @Override
+    public void publishOtpDemande(String identifiant, String codeOtp, String motif) {
+        boolean isEmail = identifiant != null && identifiant.contains("@");
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("identifiant", identifiant);
+        payload.put("code", codeOtp);
         payload.put("codeOtp", codeOtp);
+        payload.put("canal", isEmail ? "EMAIL" : "SMS");
+        payload.put("motif", motif != null ? motif : "CONNEXION");
+        if (isEmail) {
+            payload.put("email", identifiant);
+        } else {
+            payload.put("telephone", identifiant);
+        }
 
         DomainEvent event = DomainEvent.of("OTP_DEMANDE", null, null, payload);
         send(identifiant, event);
@@ -38,10 +52,22 @@ public class KafkaIdentiteEventPublisherAdapter implements IdentiteEventPublishe
 
     @Override
     public void publishUtilisateurInscrit(UUID utilisateurId, String identifiant, String nomComplet) {
+        String email = (identifiant != null && identifiant.contains("@")) ? identifiant : null;
+        publishUtilisateurInscrit(utilisateurId, identifiant, email, nomComplet);
+    }
+
+    @Override
+    public void publishUtilisateurInscrit(UUID utilisateurId, String identifiant, String email, String nomComplet) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("utilisateurId", utilisateurId.toString());
         payload.put("identifiant", identifiant);
         payload.put("nomComplet", nomComplet);
+        if (email != null && !email.isBlank()) {
+            payload.put("email", email);
+        }
+        if (identifiant != null && !identifiant.contains("@")) {
+            payload.put("telephone", identifiant);
+        }
 
         DomainEvent event = DomainEvent.of("UTILISATEUR_INSCRIT", null, utilisateurId, payload);
         send(utilisateurId.toString(), event);

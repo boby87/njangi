@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -82,6 +83,35 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success("Authentification par OTP réussie", response));
     }
 
+    @PostMapping("/mot-de-passe/oublie")
+    @Operation(summary = "Demander la réinitialisation du mot de passe par email", description = "Envoie un code OTP à 6 chiffres par email si un compte existe pour cette adresse")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Demande prise en compte"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Format d'email invalide")
+    })
+    public ResponseEntity<ApiResponse<Void>> demanderReinitialisationMotDePasse(
+            @Valid @RequestBody MotDePasseOublieRequest request
+    ) {
+        authService.demanderReinitialisationMotDePasse(request);
+        return ResponseEntity.ok(ApiResponse.success(
+                "Si un compte Njangi existe pour cette adresse email, un code de réinitialisation vient d'être envoyé.",
+                null
+        ));
+    }
+
+    @PostMapping("/mot-de-passe/reinitialiser")
+    @Operation(summary = "Réinitialiser le mot de passe via code OTP email", description = "Vérifie le code OTP reçu par email et enregistre le nouveau mot de passe chiffré")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Mot de passe réinitialisé avec succès"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Code OTP incorrect, expiré ou mot de passe invalide")
+    })
+    public ResponseEntity<ApiResponse<Void>> reinitialiserMotDePasse(
+            @Valid @RequestBody ReinitialiserMotDePasseRequest request
+    ) {
+        authService.reinitialiserMotDePasse(request);
+        return ResponseEntity.ok(ApiResponse.success("Votre mot de passe a été réinitialisé avec succès.", null));
+    }
+
     @GetMapping({"/moi", "/me"})
     @Operation(summary = "Consulter le profil de l'utilisateur connecté", description = "Récupère les informations de l'utilisateur connecté via l'en-tête X-User-Id ou le token Bearer")
     @ApiResponses({
@@ -99,6 +129,15 @@ public class AuthController {
 
         UtilisateurDto dto = authService.moi(effectiveId);
         return ResponseEntity.ok(ApiResponse.success(dto));
+    }
+
+    @PostMapping("/utilisateurs/batch")
+    @Operation(summary = "Résoudre plusieurs profils utilisateurs par IDs", description = "Retourne les informations de profil (prénom, nom, email, téléphone, photo) d'une liste d'utilisateurs Njangi")
+    public ResponseEntity<ApiResponse<List<UtilisateurDto>>> utilisateursParIds(
+            @RequestBody List<UUID> ids
+    ) {
+        List<UtilisateurDto> profils = authService.trouverUtilisateursParIds(ids);
+        return ResponseEntity.ok(ApiResponse.success(profils));
     }
 
     @PostMapping({"/valider-token", "/valider"})

@@ -92,8 +92,9 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_WEB_CLIENT_ID: ${GOOGLE_WEB_CLIENT_ID:-}
       GOOGLE_ANDROID_CLIENT_ID: ${GOOGLE_ANDROID_CLIENT_ID:-}
-      # En production (LuxVps), définir NJANGI_SSO_ALLOW_DEV_FALLBACK=false
+      # En production (LuxVps), définir NJANGI_SSO_ALLOW_DEV_FALLBACK=false et NJANGI_OTP_ALLOW_DEV_CODE=false
       NJANGI_SSO_ALLOW_DEV_FALLBACK: ${NJANGI_SSO_ALLOW_DEV_FALLBACK:-true}
+      NJANGI_OTP_ALLOW_DEV_CODE: ${NJANGI_OTP_ALLOW_DEV_CODE:-true}
     depends_on:
       postgres:
         condition: service_healthy
@@ -157,6 +158,15 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-njangi_secret}
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_AUTH: ${SMTP_AUTH:-true}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      SMTP_SSL: ${SMTP_SSL:-false}
+      SMTP_FROM: ${SMTP_FROM:-no-reply@njangi.cm}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-Plateforme Njangi}
     depends_on:
       postgres:
         condition: service_healthy

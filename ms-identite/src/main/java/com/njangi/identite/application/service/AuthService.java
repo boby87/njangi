@@ -17,6 +17,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -49,17 +51,24 @@ public class AuthService {
 
     @Transactional
     public LoginResponse inscrire(InscriptionRequest request) {
-        String telephoneNormalise = new Telephone(request.telephone()).numero();
-
-        if (utilisateurRepository.existeParTelephone(telephoneNormalise)) {
-            throw new BusinessException("Ce numéro de téléphone est déjà enregistré sur Njangi : " + telephoneNormalise);
-        }
+        String telephoneNormalise = (request.telephone() != null && !request.telephone().isBlank())
+                ? new Telephone(request.telephone()).numero()
+                : null;
 
         String emailNormalise = (request.email() != null && !request.email().isBlank())
                 ? request.email().trim().toLowerCase()
                 : null;
+
+        if (telephoneNormalise == null && emailNormalise == null) {
+            throw new BusinessException("Veuillez fournir au moins une adresse email ou un numéro de téléphone.");
+        }
+
+        if (telephoneNormalise != null && utilisateurRepository.existeParTelephone(telephoneNormalise)) {
+            throw new BusinessException("Ce numéro de téléphone est déjà enregistré sur Njangi : " + telephoneNormalise);
+        }
+
         if (emailNormalise != null && utilisateurRepository.existeParEmail(emailNormalise)) {
-            throw new BusinessException("Cette adresse email est déjà enregistrée : " + request.email());
+            throw new BusinessException("Cette adresse email est déjà enregistrée : " + emailNormalise);
         }
 
         String motDePasseHash = passwordEncoder.encode(request.motDePasse());
@@ -71,14 +80,15 @@ public class AuthService {
         utilisateur.setNom(request.nom().trim());
         utilisateur.setPrenom(request.prenom().trim());
         utilisateur.setPhotoUrl(request.photoUrl());
-        utilisateur.setVille(request.ville() != null ? request.ville().trim() : null);
-        utilisateur.setPays(request.pays() != null ? request.pays().trim() : "Cameroun");
+        utilisateur.setVille(request.ville() != null && !request.ville().isBlank() ? request.ville().trim() : null);
+        utilisateur.setPays(request.pays() != null && !request.pays().isBlank() ? request.pays().trim() : "Cameroun");
         utilisateur.setStatut(StatutUtilisateur.ACTIF);
 
         Utilisateur saved = utilisateurRepository.sauvegarder(utilisateur);
-        log.info("Nouvel utilisateur inscrit avec succès : ID={}, Tél={}", saved.getId(), saved.getTelephone());
+        String identifiantPrincipal = telephoneNormalise != null ? telephoneNormalise : emailNormalise;
+        log.info("Nouvel utilisateur inscrit avec succès : ID={}, Identifiant={}", saved.getId(), identifiantPrincipal);
 
-        eventPublisher.publishUtilisateurInscrit(saved.getId(), saved.getTelephone(), saved.getNomComplet());
+        eventPublisher.publishUtilisateurInscrit(saved.getId(), identifiantPrincipal, emailNormalise, saved.getNomComplet());
 
         String token = jwtService.generateToken(saved);
         return LoginResponse.of(token, jwtService.getExpirationInSeconds(), toDto(saved));
@@ -110,6 +120,37 @@ public class AuthService {
     public void demanderOtp(DemandeOtpRequest request) {
         String identifiant = normaliserIdentifiant(request.identifiant());
         otpService.genererEtEnvoyer(identifiant);
+    }
+
+    public void demanderReinitialisationMotDePasse(MotDePasseOublieRequest request) {
+        String email = request.email().trim().toLowerCase();
+        utilisateurRepository.trouverParEmail(email).ifPresentOrElse(
+                utilisateur -> {
+                    if (utilisateur.isSuspendu()) {
+                        log.warn("Demande de réinitialisation ignorée pour compte suspendu : {}", email);
+                        return;
+                    }
+                    otpService.genererEtEnvoyer(email, "RESET_MOT_DE_PASSE");
+                },
+                () -> log.info("Demande de réinitialisation reçue pour un email inconnu (réponse générique) : {}", email)
+        );
+    }
+
+    @Transactional
+    public void reinitialiserMotDePasse(ReinitialiserMotDePasseRequest request) {
+        String email = request.email().trim().toLowerCase();
+        otpService.verifierOtp(email, request.codeOtp());
+
+        Utilisateur utilisateur = utilisateurRepository.trouverParEmail(email)
+                .orElseThrow(() -> new BusinessException("Aucun compte Njangi n'est associé à cette adresse email."));
+
+        if (utilisateur.isSuspendu()) {
+            throw new BusinessException("Ce compte est suspendu. Veuillez contacter l'administrateur de votre tontine.");
+        }
+
+        utilisateur.setMotDePasseHash(passwordEncoder.encode(request.nouveauMotDePasse()));
+        utilisateurRepository.sauvegarder(utilisateur);
+        log.info("Mot de passe réinitialisé avec succès pour ID={}, Email={}", utilisateur.getId(), email);
     }
 
     @Transactional
@@ -156,6 +197,16 @@ public class AuthService {
         Utilisateur u = utilisateurRepository.trouverParId(userId)
                 .orElseThrow(() -> new NotFoundException("Utilisateur introuvable avec l'ID : " + userId));
         return toDto(u);
+    }
+
+    @Transactional(readOnly = true)
+    public List<UtilisateurDto> trouverUtilisateursParIds(Collection<UUID> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return utilisateurRepository.trouverParIds(ids).stream()
+                .map(this::toDto)
+                .toList();
     }
 
     @Transactional(readOnly = true)

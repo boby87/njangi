@@ -42,9 +42,9 @@
   <!-- Cartes d'indicateurs de gouvernance -->
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
     
-    <!-- Membres actifs -->
-    <div class="p-5 rounded-2xl bg-slate-900/70 border border-slate-800 glass-panel-hover">
-      <div class="flex items-center justify-between text-slate-400 mb-2">
+    <!-- Membres actifs (lien direct vers /membres) -->
+    <a routerLink="/membres" class="block p-5 rounded-2xl bg-slate-900/70 border border-slate-800 hover:border-emerald-500/40 glass-panel-hover transition-colors">
+      <div class="flex items-center justify-between text-slate-300 mb-2">
         <span class="text-xs font-medium uppercase tracking-wider">Membres Actifs</span>
         <span class="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -53,11 +53,11 @@
         </span>
       </div>
       <div class="flex items-baseline gap-2">
-        <span class="text-2xl font-bold text-white font-heading">{{ groupe().nombreMembresActuels }}</span>
-        <span class="text-xs text-slate-400">/ {{ groupe().nombreMembresMax }} max</span>
+        <span class="text-2xl font-bold text-white font-heading">{{ membres().length || groupe().nombreMembresActuels }}</span>
+        <span class="text-xs text-slate-300">/ {{ groupe().nombreMembresMax }} max</span>
       </div>
-      <p class="text-[11px] text-emerald-400 mt-2 font-medium">100% de régularité d'adhésion</p>
-    </div>
+      <p class="text-[11px] text-emerald-400 mt-2 font-semibold">Voir &amp; gérer les membres →</p>
+    </a>
 
     <!-- Taux de collecte -->
     <div class="p-5 rounded-2xl bg-slate-900/70 border border-slate-800 glass-panel-hover">

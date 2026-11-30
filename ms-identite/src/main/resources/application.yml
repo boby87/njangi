@@ -52,6 +52,7 @@ njangi:
     expiration: ${NJANGI_JWT_EXPIRATION:${JWT_EXPIRATION:86400000}}
   otp:
     expiration-minutes: ${NJANGI_OTP_EXPIRATION_MINUTES:5}
+    allow-dev-code: ${NJANGI_OTP_ALLOW_DEV_CODE:false}
   sso:
     # Sécurité : false par défaut (exige un vrai Google ID Token vérifié via JWKS).
     # En développement local sans clé Google, définir NJANGI_SSO_ALLOW_DEV_FALLBACK=true.

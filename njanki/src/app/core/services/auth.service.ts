@@ -144,6 +144,16 @@ export interface SsoPublicConfig {
   devFallbackEnabled: boolean;
 }
 
+export interface InscriptionPayload {
+  email: string;
+  motDePasse: string;
+  nom: string;
+  prenom: string;
+  telephone?: string;
+  ville?: string;
+  pays?: string;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -204,6 +214,44 @@ export class AuthService {
         motDePasse,
       })
       .pipe(switchMap((res) => this.finaliserAuthentification(res.data)));
+  }
+
+  inscrire(payload: InscriptionPayload): Observable<boolean> {
+    const body: Record<string, string> = {
+      email: payload.email.trim().toLowerCase(),
+      motDePasse: payload.motDePasse,
+      nom: payload.nom.trim(),
+      prenom: payload.prenom.trim(),
+      pays: (payload.pays || 'Cameroun').trim(),
+    };
+    if (payload.telephone && payload.telephone.trim().length > 0) {
+      body['telephone'] = payload.telephone.trim();
+    }
+    if (payload.ville && payload.ville.trim().length > 0) {
+      body['ville'] = payload.ville.trim();
+    }
+
+    return this.http
+      .post<ApiResponse<BackendLoginResponse>>(`${this.authUrl}/inscrire`, body)
+      .pipe(switchMap((res) => this.finaliserAuthentification(res.data)));
+  }
+
+  demanderReinitialisationMotDePasse(email: string): Observable<ApiResponse<void>> {
+    return this.http.post<ApiResponse<void>>(`${this.authUrl}/mot-de-passe/oublie`, {
+      email: email.trim().toLowerCase(),
+    });
+  }
+
+  reinitialiserMotDePasse(
+    email: string,
+    codeOtp: string,
+    nouveauMotDePasse: string
+  ): Observable<ApiResponse<void>> {
+    return this.http.post<ApiResponse<void>>(`${this.authUrl}/mot-de-passe/reinitialiser`, {
+      email: email.trim().toLowerCase(),
+      codeOtp: codeOtp.trim(),
+      nouveauMotDePasse,
+    });
   }
 
   chargerConfigSso(): Observable<SsoPublicConfig> {

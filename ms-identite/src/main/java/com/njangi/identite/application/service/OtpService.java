@@ -21,19 +21,27 @@ public class OtpService {
     private final TokenOtpRepositoryPort tokenOtpRepository;
     private final IdentiteEventPublisherPort eventPublisher;
     private final int expirationMinutes;
+    private final boolean allowDevCode;
 
     public OtpService(
             TokenOtpRepositoryPort tokenOtpRepository,
             IdentiteEventPublisherPort eventPublisher,
-            @Value("${njangi.otp.expiration-minutes:5}") int expirationMinutes
+            @Value("${njangi.otp.expiration-minutes:5}") int expirationMinutes,
+            @Value("${njangi.otp.allow-dev-code:false}") boolean allowDevCode
     ) {
         this.tokenOtpRepository = tokenOtpRepository;
         this.eventPublisher = eventPublisher;
         this.expirationMinutes = expirationMinutes;
+        this.allowDevCode = allowDevCode;
     }
 
     @Transactional
     public String genererEtEnvoyer(String identifiant) {
+        return genererEtEnvoyer(identifiant, "CONNEXION");
+    }
+
+    @Transactional
+    public String genererEtEnvoyer(String identifiant, String motif) {
         String cleanId = identifiant.trim();
 
         String code = String.format("%06d", secureRandom.nextInt(1_000_000));
@@ -42,9 +50,9 @@ public class OtpService {
         TokenOtp tokenOtp = new TokenOtp(cleanId, code, expireLe);
         tokenOtpRepository.sauvegarder(tokenOtp);
 
-        log.info("Code OTP généré pour {} (valide jusqu'à {})", cleanId, expireLe);
+        log.info("Code OTP ({}) généré pour {} (valide jusqu'à {})", motif, cleanId, expireLe);
 
-        eventPublisher.publishOtpDemande(cleanId, code);
+        eventPublisher.publishOtpDemande(cleanId, code, motif);
 
         return code;
     }
@@ -54,9 +62,9 @@ public class OtpService {
         String cleanId = identifiant.trim();
         String cleanCode = code.trim();
 
-        // Code de test pour environnement dev / démo
-        if ("123456".equals(cleanCode)) {
-            log.info("Code OTP universel de test utilisé avec succès pour {}", cleanId);
+        // Code de test activable uniquement en environnement de développement
+        if (allowDevCode && "123456".equals(cleanCode)) {
+            log.warn("Code OTP de développement (123456) utilisé pour {} (njangi.otp.allow-dev-code=true)", cleanId);
             return true;
         }
 

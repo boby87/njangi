@@ -85,7 +85,7 @@ class AuthServiceTest {
         assertEquals("fake.jwt.token", response.accessToken());
         assertEquals("+33612345678", response.utilisateur().telephone());
         assertEquals("France", response.utilisateur().pays());
-        verify(eventPublisher).publishUtilisateurInscrit(any(UUID.class), eq("+33612345678"), eq("Kamga Eric"));
+        verify(eventPublisher).publishUtilisateurInscrit(any(UUID.class), eq("+33612345678"), eq("diaspora@njangi.cm"), eq("Kamga Eric"));
     }
 
     @Test
@@ -310,5 +310,129 @@ class AuthServiceTest {
 
         assertEquals("+237699123456", response.utilisateur().telephone());
         assertEquals("linked.jwt.token", response.accessToken());
+    }
+
+    @Test
+    @DisplayName("Inscrire un membre uniquement par email et mot de passe (sans téléphone)")
+    void testInscrireParEmailUniquement() {
+        InscriptionRequest request = new InscriptionRequest(
+                null,
+                "Alice.Mbarga@Njangi.CM",
+                "Secret123!",
+                "Mbarga",
+                "Alice",
+                null,
+                "Yaoundé",
+                "Cameroun"
+        );
+
+        when(utilisateurRepository.existeParEmail("alice.mbarga@njangi.cm")).thenReturn(false);
+        when(passwordEncoder.encode("Secret123!")).thenReturn("hashed_secret");
+        when(utilisateurRepository.sauvegarder(any(Utilisateur.class))).thenAnswer(inv -> {
+            Utilisateur u = inv.getArgument(0);
+            u.setId(UUID.randomUUID());
+            return u;
+        });
+        when(jwtService.generateToken(any(Utilisateur.class))).thenReturn("email.jwt.token");
+        when(jwtService.getExpirationInSeconds()).thenReturn(86400L);
+
+        LoginResponse response = authService.inscrire(request);
+
+        assertNotNull(response);
+        assertEquals("email.jwt.token", response.accessToken());
+        assertNull(response.utilisateur().telephone());
+        assertEquals("alice.mbarga@njangi.cm", response.utilisateur().email());
+        verify(eventPublisher).publishUtilisateurInscrit(any(UUID.class), eq("alice.mbarga@njangi.cm"), eq("alice.mbarga@njangi.cm"), eq("Mbarga Alice"));
+    }
+
+    @Test
+    @DisplayName("Échec d'inscription si ni email ni téléphone n'est fourni")
+    void testInscrireSansEmailNiTelephone() {
+        InscriptionRequest request = new InscriptionRequest(
+                " ",
+                "",
+                "Secret123!",
+                "Mbarga",
+                "Alice",
+                null,
+                null,
+                null
+        );
+
+        assertThrows(BusinessException.class, () -> authService.inscrire(request));
+        verify(utilisateurRepository, never()).sauvegarder(any());
+    }
+
+    @Test
+    @DisplayName("Demande de réinitialisation mot de passe envoie un OTP par email si compte actif")
+    void testDemanderReinitialisationMotDePasse() {
+        Utilisateur u = new Utilisateur();
+        u.setId(UUID.randomUUID());
+        u.setEmail("alice@njangi.cm");
+        u.setStatut(StatutUtilisateur.ACTIF);
+
+        when(utilisateurRepository.trouverParEmail("alice@njangi.cm")).thenReturn(Optional.of(u));
+
+        authService.demanderReinitialisationMotDePasse(new MotDePasseOublieRequest("Alice@Njangi.cm"));
+
+        verify(otpService).genererEtEnvoyer("alice@njangi.cm", "RESET_MOT_DE_PASSE");
+    }
+
+    @Test
+    @DisplayName("Demande de réinitialisation pour un email inconnu ne lève pas d'erreur (anti-énumération)")
+    void testDemanderReinitialisationEmailInconnuSilencieux() {
+        when(utilisateurRepository.trouverParEmail("inconnu@njangi.cm")).thenReturn(Optional.empty());
+
+        assertDoesNotThrow(() -> authService.demanderReinitialisationMotDePasse(new MotDePasseOublieRequest("inconnu@njangi.cm")));
+        verify(otpService, never()).genererEtEnvoyer(anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("Réinitialisation mot de passe réussie après vérification OTP email")
+    void testReinitialiserMotDePasse() {
+        Utilisateur u = new Utilisateur();
+        u.setId(UUID.randomUUID());
+        u.setEmail("alice@njangi.cm");
+        u.setStatut(StatutUtilisateur.ACTIF);
+        u.setMotDePasseHash("ancien_hash");
+
+        when(otpService.verifierOtp("alice@njangi.cm", "654321")).thenReturn(true);
+        when(utilisateurRepository.trouverParEmail("alice@njangi.cm")).thenReturn(Optional.of(u));
+        when(passwordEncoder.encode("NouveauPass123!")).thenReturn("nouveau_hash");
+        when(utilisateurRepository.sauvegarder(any(Utilisateur.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        authService.reinitialiserMotDePasse(new ReinitialiserMotDePasseRequest("Alice@Njangi.cm", "654321", "NouveauPass123!"));
+
+        assertEquals("nouveau_hash", u.getMotDePasseHash());
+        verify(utilisateurRepository).sauvegarder(u);
+    }
+
+    @Test
+    @DisplayName("Résolution batch des profils utilisateurs par liste d'IDs")
+    void testTrouverUtilisateursParIds() {
+        UUID id1 = UUID.randomUUID();
+        UUID id2 = UUID.randomUUID();
+
+        Utilisateur u1 = new Utilisateur();
+        u1.setId(id1);
+        u1.setNom("Fokou");
+        u1.setPrenom("Ghislain");
+        u1.setEmail("ghislain@kopsdev.com");
+        u1.setStatut(StatutUtilisateur.ACTIF);
+
+        Utilisateur u2 = new Utilisateur();
+        u2.setId(id2);
+        u2.setNom("Mbarga");
+        u2.setPrenom("Alice");
+        u2.setTelephone("+237699123456");
+        u2.setStatut(StatutUtilisateur.ACTIF);
+
+        when(utilisateurRepository.trouverParIds(java.util.List.of(id1, id2))).thenReturn(java.util.List.of(u1, u2));
+
+        java.util.List<UtilisateurDto> result = authService.trouverUtilisateursParIds(java.util.List.of(id1, id2));
+
+        assertEquals(2, result.size());
+        assertEquals("ghislain@kopsdev.com", result.get(0).email());
+        assertEquals("Alice", result.get(1).prenom());
     }
 }

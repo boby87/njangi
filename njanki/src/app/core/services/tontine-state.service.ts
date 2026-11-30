@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Observable, catchError, finalize, forkJoin, map, of, tap } from 'rxjs';
+import { Observable, catchError, finalize, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { AuthService } from './auth.service';
 import { ApiService } from './api.service';
 import {
@@ -66,6 +66,41 @@ interface BackendGroupeMembreDto {
   role: RoleMembre;
   statut?: string;
   dateAdhesion?: string;
+}
+
+interface BackendSessionDto {
+  id: string;
+  groupeId: string;
+  libelle: string;
+  dateDebut?: string;
+  dateFin?: string;
+  montantCagnotteParSeance?: number;
+  nombreToursTotal?: number;
+  statut?: string;
+}
+
+interface BackendMandatDto {
+  id: string;
+  groupeId: string;
+  presidentMembreId: string;
+  tresorierMembreId: string;
+  secretaireMembreId: string;
+  dateDebut?: string;
+  dateFin?: string;
+  actif?: boolean;
+  statut?: string;
+}
+
+export interface GroupeApercuInvitation {
+  id: string;
+  nom: string;
+  description: string;
+  typeSiege: TypeSiege;
+  adresseSiege?: string;
+  frequenceReunion: FrequenceReunion;
+  montantCotisationPrincipale?: number;
+  nombreMembresMax: number;
+  codeInvitation: string;
 }
 
 export interface MembreGroupeItem extends Membre {
@@ -1035,6 +1070,102 @@ export class TontineStateService {
       });
   }
 
+  consulterGroupeParCode(codeInvitation: string): Observable<GroupeApercuInvitation | null> {
+    const code = codeInvitation.trim().toUpperCase();
+    if (!code) {
+      return of(null);
+    }
+    return this.apiService.get<BackendGroupeDto>(`/groupes/code/${encodeURIComponent(code)}`).pipe(
+      map((res) => {
+        const g = res?.data;
+        if (!g?.id) {
+          return null;
+        }
+        return {
+          id: g.id,
+          nom: g.nom,
+          description: g.description || '',
+          typeSiege: g.typeSiege || 'ROTATIF',
+          adresseSiege: g.adresseSiege,
+          frequenceReunion: g.frequenceReunion || 'MENSUELLE',
+          montantCotisationPrincipale: g.montantCotisationPrincipale
+            ? Number(g.montantCotisationPrincipale)
+            : undefined,
+          nombreMembresMax: g.nombreMembresMax || 15,
+          codeInvitation: g.codeInvitation || code,
+        };
+      }),
+      catchError(() => of(null))
+    );
+  }
+
+  creerEtDemarrerSession(
+    groupeId: string,
+    payload: {
+      libelle: string;
+      dateDebut: string;
+      dateFin?: string;
+      montantCagnotteParSeance: number;
+      nombreToursTotal: number;
+    }
+  ): Observable<{ succes: boolean; message: string }> {
+    return this.apiService
+      .post<BackendSessionDto>(`/groupes/${groupeId}/sessions`, {
+        libelle: payload.libelle.trim(),
+        dateDebut: payload.dateDebut,
+        dateFin: payload.dateFin || null,
+        montantCagnotteParSeance: payload.montantCagnotteParSeance,
+        nombreToursTotal: payload.nombreToursTotal,
+      })
+      .pipe(
+        switchMap((createdRes) => {
+          const sessionId = createdRes?.data?.id;
+          if (!sessionId) {
+            return of({ succes: false, message: 'Impossible de créer la session.' });
+          }
+          return this.apiService
+            .put<BackendSessionDto>(`/groupes/sessions/${sessionId}/demarrer`, {})
+            .pipe(
+              map((startedRes) => {
+                const s = startedRes?.data || createdRes.data;
+                if (s) {
+                  this.appliquerSessionActiveAuGroupe(groupeId, s);
+                }
+                return { succes: true, message: `Session « ${payload.libelle} » démarrée avec succès !` };
+              })
+            );
+        }),
+        catchError((err: Error) =>
+          of({
+            succes: false,
+            message: err.message || 'Impossible de démarrer la session financière.',
+          })
+        )
+      );
+  }
+
+  private appliquerSessionActiveAuGroupe(groupeId: string, s: BackendSessionDto): void {
+    const sessionMapped: SessionTontine = {
+      id: s.id,
+      groupeId,
+      numeroSession: 1,
+      libelle: s.libelle,
+      dateDebut: s.dateDebut || '',
+      dateFinPrevue: s.dateFin || '',
+      montantPotParTourXaf: Number(s.montantCagnotteParSeance ?? 0),
+      montantSecoursXaf: 5000,
+      montantReserveXaf: 2000,
+      nombreToursPrevu: s.nombreToursTotal,
+      estActive: s.statut === 'EN_COURS',
+      totalCollecteXaf: 0,
+      totalDistribueXaf: 0,
+    };
+
+    this.groupes.update((list) =>
+      list.map((g) => (g.id === groupeId ? { ...g, sessionActive: sessionMapped } : g))
+    );
+  }
+
   rejoindreGroupeParCode(codeInvitation: string): Observable<{ succes: boolean; message: string }> {
     const code = codeInvitation.trim().toUpperCase();
     const membreId = this.authService.utilisateur().id;
@@ -1075,6 +1206,12 @@ export class TontineStateService {
             return of(null);
           })
         ),
+      sessionActive: this.apiService
+        .get<BackendSessionDto>(`/groupes/${groupeId}/sessions/active`)
+        .pipe(catchError(() => of(null))),
+      mandatActif: this.apiService
+        .get<BackendMandatDto>(`/groupes/${groupeId}/bureau/actif`)
+        .pipe(catchError(() => of(null))),
       cotisations: this.apiService
         .get<BackendCotisationDto[]>(`/cotisations/groupe/${groupeId}`)
         .pipe(
@@ -1148,6 +1285,7 @@ export class TontineStateService {
         });
 
         this.membresGroupeActif.set(mappedMembresGroupe);
+        this.enrichirProfilsMembresGroupe(groupeId, mappedMembresGroupe);
         if (mappedMembresGroupe.length > 0) {
           this.groupes.update((list) =>
             list.map((g) =>
@@ -1184,6 +1322,49 @@ export class TontineStateService {
               return { ...s, adhesions };
             });
           }
+        }
+
+        // Session active réelle (ms-gouvernance)
+        const sessionServer = result.sessionActive?.data;
+        if (sessionServer?.id) {
+          this.appliquerSessionActiveAuGroupe(groupeId, sessionServer);
+        } else {
+          this.groupes.update((list) =>
+            list.map((g) => (g.id === groupeId ? { ...g, sessionActive: undefined } : g))
+          );
+        }
+
+        // Mandat de bureau actif réel (ms-gouvernance)
+        const mandatServer = result.mandatActif?.data;
+        if (mandatServer?.id) {
+          const resolveNom = (id: string): string => {
+            const m = mappedMembresGroupe.find((item) => item.id === id);
+            return m ? `${m.prenom} ${m.nom}`.trim() : this.nomCompletMembre(id);
+          };
+          const mandatMapped: MandatBureau = {
+            id: mandatServer.id,
+            groupeId,
+            presidentMembreId: mandatServer.presidentMembreId,
+            presidentNom: resolveNom(mandatServer.presidentMembreId),
+            tresorierMembreId: mandatServer.tresorierMembreId,
+            tresorierNom: resolveNom(mandatServer.tresorierMembreId),
+            secretaireMembreId: mandatServer.secretaireMembreId,
+            secretaireNom: resolveNom(mandatServer.secretaireMembreId),
+            dateDebut: mandatServer.dateDebut || '',
+            dateFinPrevue: mandatServer.dateFin || '',
+            estActif: Boolean(mandatServer.actif ?? true),
+          };
+          this.groupes.update((list) =>
+            list.map((g) =>
+              g.id === groupeId ? { ...g, mandatActif: mandatMapped, premierBureauElu: true } : g
+            )
+          );
+        } else {
+          this.groupes.update((list) =>
+            list.map((g) =>
+              g.id === groupeId ? { ...g, mandatActif: undefined, premierBureauElu: false } : g
+            )
+          );
         }
 
         const cotisationsData = this.extraireListe<BackendCotisationDto>(result.cotisations);
@@ -1830,6 +2011,188 @@ export class TontineStateService {
       return response;
     }
     return Array.isArray(response.data) ? response.data : [];
+  }
+
+  modifierRoleMembre(
+    groupeId: string,
+    membreId: string,
+    nouveauRole: RoleMembre
+  ): Observable<{ succes: boolean; message: string }> {
+    if (this.authService.estModeDemo()) {
+      this.membresGroupeActif.update((list) =>
+        list.map((m) => (m.id === membreId ? { ...m, role: nouveauRole } : m))
+      );
+      return of({ succes: true, message: `Rôle mis à jour en ${nouveauRole} (mode démo).` });
+    }
+
+    return this.apiService
+      .put<BackendGroupeMembreDto>(`/groupes/${groupeId}/membres/${membreId}/role`, {
+        role: nouveauRole,
+      })
+      .pipe(
+        map((res) => {
+          const roleFinal = res.data?.role || nouveauRole;
+          this.membresGroupeActif.update((list) =>
+            list.map((m) => (m.id === membreId ? { ...m, role: roleFinal } : m))
+          );
+          if (this.authService.utilisateur().id === membreId) {
+            this.authService.changerRoleActifDansGroupe(groupeId, roleFinal);
+          }
+          return {
+            succes: true,
+            message: res.message || `Rôle mis à jour avec succès (${roleFinal}).`,
+          };
+        }),
+        catchError((err: Error) =>
+          of({
+            succes: false,
+            message: err.message || 'Impossible de modifier le rôle de ce membre.',
+          })
+        )
+      );
+  }
+
+  retirerMembreDuGroupe(
+    groupeId: string,
+    membreId: string
+  ): Observable<{ succes: boolean; message: string }> {
+    if (this.authService.estModeDemo()) {
+      this.membresGroupeActif.update((list) => list.filter((m) => m.id !== membreId));
+      return of({ succes: true, message: 'Membre retiré du groupe (mode démo).' });
+    }
+
+    return this.apiService
+      .delete<void>(`/groupes/${groupeId}/membres/${membreId}`)
+      .pipe(
+        map((res) => {
+          this.membresGroupeActif.update((list) => list.filter((m) => m.id !== membreId));
+          const nouvelEffectif = this.membresGroupeActif().length;
+          this.groupes.update((list) =>
+            list.map((g) =>
+              g.id === groupeId ? { ...g, nombreMembresActuels: nouvelEffectif } : g
+            )
+          );
+          return {
+            succes: true,
+            message: res.message || 'Membre retiré de la tontine avec succès.',
+          };
+        }),
+        catchError((err: Error) =>
+          of({
+            succes: false,
+            message: err.message || 'Impossible de retirer ce membre de la tontine.',
+          })
+        )
+      );
+  }
+
+  private enrichirProfilsMembresGroupe(
+    groupeId: string,
+    membresInitiaux: MembreGroupeItem[]
+  ): void {
+    if (this.authService.estModeDemo() || membresInitiaux.length === 0) {
+      return;
+    }
+
+    const ids = Array.from(new Set(membresInitiaux.map((m) => m.id).filter(Boolean)));
+    if (ids.length === 0) {
+      return;
+    }
+
+    interface BackendUtilisateurBatchDto {
+      id: string;
+      telephone?: string | null;
+      email?: string | null;
+      nom?: string | null;
+      prenom?: string | null;
+      photoUrl?: string | null;
+      ville?: string | null;
+      pays?: string | null;
+      statut?: string | null;
+    }
+
+    this.apiService
+      .post<BackendUtilisateurBatchDto[]>('/auth/utilisateurs/batch', ids)
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((res) => {
+        const profils = this.extraireListe<BackendUtilisateurBatchDto>(res);
+        if (profils.length === 0) {
+          return;
+        }
+
+        const profilMap = new Map(profils.map((p) => [p.id, p]));
+
+        this.membresGroupeActif.update((list) =>
+          list.map((item) => {
+            const p = profilMap.get(item.id);
+            if (!p) {
+              return item;
+            }
+            return {
+              ...item,
+              nom: p.nom?.trim() || item.nom,
+              prenom: p.prenom?.trim() || item.prenom,
+              email: p.email?.trim() || item.email,
+              telephone: p.telephone?.trim() || item.telephone,
+              avatarUrl: p.photoUrl?.trim() || item.avatarUrl,
+              ville: p.ville?.trim() || item.ville,
+              pays: p.pays?.trim() || item.pays,
+              estVerifieKyc: p.statut === 'ACTIF' || item.estVerifieKyc,
+            };
+          })
+        );
+
+        // Mettre également à jour l'annuaire local et les noms du mandat actif
+        this.membres.update((annuaire) => {
+          const byId = new Map(annuaire.map((m) => [m.id, m]));
+          for (const p of profils) {
+            const existant = byId.get(p.id);
+            byId.set(p.id, {
+              id: p.id,
+              authUtilisateurId: p.id,
+              nom: p.nom?.trim() || existant?.nom || 'Membre',
+              prenom: p.prenom?.trim() || existant?.prenom || '',
+              telephone: p.telephone?.trim() || existant?.telephone || '',
+              email: p.email?.trim() || existant?.email || '',
+              avatarUrl: p.photoUrl?.trim() || existant?.avatarUrl || DEFAULT_AVATAR,
+              ville: p.ville?.trim() || existant?.ville || '',
+              pays: p.pays?.trim() || existant?.pays || 'Cameroun',
+              dateInscription: existant?.dateInscription || '',
+              estVerifieKyc: p.statut === 'ACTIF' || existant?.estVerifieKyc || false,
+            });
+          }
+          return Array.from(byId.values());
+        });
+
+        this.groupes.update((list) =>
+          list.map((g) => {
+            if (g.id !== groupeId || !g.mandatActif) {
+              return g;
+            }
+            const m = g.mandatActif;
+            const resolve = (id: string, fallback: string): string => {
+              const p = profilMap.get(id);
+              if (!p) {
+                return fallback;
+              }
+              const full = `${p.prenom || ''} ${p.nom || ''}`.trim();
+              return full || fallback;
+            };
+            return {
+              ...g,
+              mandatActif: {
+                ...m,
+                presidentNom: resolve(m.presidentMembreId, m.presidentNom),
+                tresorierNom: resolve(m.tresorierMembreId, m.tresorierNom),
+                secretaireNom: resolve(m.secretaireMembreId, m.secretaireNom),
+              },
+            };
+          })
+        );
+      });
   }
 
   private nomCompletMembre(membreId?: string): string {

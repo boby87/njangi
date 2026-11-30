@@ -16,7 +16,7 @@
 | Domaine | Statut global | Points clés restants |
 |---|---|---|
 | **Architecture & Socle Technique** | `✅ Fait` | Java 25, Spring Boot 4.0.10, 4 MS + Eureka + Gateway JWT, Docker Compose, 155+ tests |
-| **Authentification & SSO (`F-01`–`F-02`)** | `🟡 Partiel` | Google Sign-In OIDC RS256 ✅ ; reste : SMS OTP réel, KYC upload, auto-logout inactivité, page Inscription Web |
+| **Authentification & SSO (`F-01`–`F-02`)** | `🟡 Partiel` | Google Sign-In OIDC RS256 ✅, Auth Email complète (Inscription, Connexion, OTP Email, Mot de passe oublié + SMTP réel) ✅ ; reste : SMS OTP réel, KYC upload, auto-logout inactivité |
 | **Groupes, Sessions & Mandats (`F-03`–`F-06`)** | `🟡 Partiel` | CRUD groupes/sessions/mandats/démotion créateur ✅ ; reste : invitations WhatsApp/SMS/lien + approbation + vote pot |
 | **Cotisations, Paiements & Pot (`F-07`–`F-11`)** | `🟡 Partiel` | ACID Cash/MoMo + idempotence + webhooks + pénalités ✅ ; reste : connecteurs réels MTN MoMo / Orange Money, upload stockage reçu physique, reçu PDF |
 | **Social Njangi (`F-12`–`F-14`)** | `🟡 Partiel` | Multi-cotisations & PV texte ✅ ; reste : export PDF réel des PV, chat de groupe (`F-14`) |
@@ -33,9 +33,9 @@
 
 | ID | Fonctionnalité | Priorité | Backend | Web (`njanki/`) | Détails & Reste à faire |
 |---|---|---|---|---|---|
-| **F-01** | Inscription téléphone (E.164/`+237`) & email | P0 | `✅ Fait` | `🟡 Partiel` | API `/api/v1/auth/inscrire` + normalisation `+237`/Diaspora ✅ ; ajouter un écran dédié d'inscription complète & édition de profil côté Web |
+| **F-01** | Inscription téléphone (E.164/`+237`) & email + Profil | P0 | `✅ Fait` | `✅ Fait` | API `/api/v1/auth/inscrire` (email seul ou téléphone + email) + onglet **Créer un compte** sur `/login` + page `/profil` (liaison téléphone OTP + tontines/rôles) ✅ |
 | **F-01b** | Vérification KYC (upload CNI/Passeport) | P2 | `🟡 Partiel` | `⬜ À faire` | Champ `estVerifieKyc` présent ; manque upload sécurisé de pièce d'identité + workflow de validation |
-| **F-02a** | Connexion mot de passe + OTP | P0 | `✅ Fait` | `✅ Fait` | Flux OTP complet via Gateway ✅ ; brancher un vrai fournisseur SMS (Twilio / Orange SMS / Nexah Cameroun) à la place du code simulé |
+| **F-02a** | Connexion Email & mot de passe + OTP (Email/SMS) + Mot de passe oublié | P0 | `✅ Fait` | `✅ Fait` | Connexion Email/Mot de passe, OTP Email via SMTP HTML (`ms-engagement`), réinitialisation `/mot-de-passe/oublie` & `/reinitialiser`, code dev `123456` désactivable (`NJANGI_OTP_ALLOW_DEV_CODE`) ✅ ; reste : vrai fournisseur SMS Cameroun |
 | **F-02b** | Connexion SSO **Google OIDC** | P0 | `✅ Fait` | `✅ Fait` | Vérification cryptographique RS256 JWKS (`GoogleOidcTokenVerifierAdapter`) + GIS Web + liaison téléphone OTP en 2 étapes ✅ |
 | **F-02c** | Autres SSO (Facebook / Apple / Microsoft) | P2 | `🟡 Partiel` | `⬜ À faire` | Port hexagonal `SocialTokenVerifierPort` prêt ; implémenter adaptateurs Graph API / Apple OIDC si besoin |
 | **F-02d** | Déconnexion auto après inactivité + Refresh Token | P1 | `⬜ À faire` | `⬜ À faire` | Ajouter Refresh Token + timer d'inactivité côté Web |
@@ -45,7 +45,7 @@
 | ID | Fonctionnalité | Priorité | Backend | Web (`njanki/`) | Détails & Reste à faire |
 |---|---|---|---|---|---|
 | **F-03** | Création de groupe (Siège Fixe vs Rotatif, fréquence, règles pénalités) | P0 | `✅ Fait` | `✅ Fait` | CRUD complet + siège fixe/rotatif + barèmes ; ajouter upload photo de groupe et choix de langue (FR/EN) |
-| **F-04** | Invitation des membres (lien partageable WhatsApp/SMS, email, approbation) | P0 | `🟡 Partiel` | `⬜ À faire` | Adhésion directe par `ms-identite` ✅ ; créer tokens d'invitation partageables (`GET/POST /invitations`), page publique `/rejoindre/:code` et file d'approbation par le Président/Créateur |
+| **F-04** | Invitation des membres (lien partageable WhatsApp/SMS, email, approbation) | P0 | `✅ Fait` | `✅ Fait` | Code `NJG-...` + page partageable `/rejoindre/:code` (avec redirection auto post-login) + bouton copie lien WhatsApp ✅ ; option future : approbation manuelle avant intégration |
 | **F-05a** | Multi-groupes & rôles dynamiques (Créateur, Président, Trésorier, Secrétaire, Membre, Auditeur) | P0 | `✅ Fait` | `✅ Fait` | Rôle par groupe dans `identite.adhesion_groupe` + bascule automatique d'interface ✅ ; renforcer les contrôles RBAC serveur par rôle sur les endpoints sensibles (`ms-gouvernance` / `ms-finances`) |
 | **F-05b** | Distinction Session vs Mandat & démotion auto du Créateur | P0 | `✅ Fait` | `✅ Fait` | Élection du 1er bureau rétrograde automatiquement le Créateur en `MEMBRE` ✅ |
 | **F-06** | Ordre de réception du pot (manuel, tirage au sort, vote, priorités) | P1 | `🟡 Partiel` | `🟡 Partiel` | Planification & attribution du tour de pot ✅ ; ajouter tirage au sort cryptographique, vote des membres et échange de tour (urgences) |
@@ -80,9 +80,9 @@
 
 | ID | Fonctionnalité | Priorité | Backend | Web (`njanki/`) | Détails & Reste à faire |
 |---|---|---|---|---|---|
-| **F-15** | Notifications In-App & Push (centre de notifications Web + FCM) | P1 | `🟡 Partiel` | `⬜ À faire` | Persistance Kafka → `engagement.notification` ✅ ; ajouter **cloche de notifications** dans la navbar Web + connecteur Firebase FCM réel |
+| **F-15** | Notifications In-App & Push (centre de notifications Web + FCM) | P1 | `🟡 Partiel` | `✅ Fait` | Persistance Kafka → `engagement.notification` + cloche In-App temps réel dans la navbar Web (compteur + marquage lu) ✅ ; reste : connecteur Firebase FCM réel |
 | **F-16** | Notifications SMS réelles (OTP + fallback hors-ligne) | P0 | `🟡 Partiel` | `N/A` | Architecture prête dans `ms-engagement` ; brancher passerelle SMS Cameroun (Nexah / Orange SMS API / Twilio) |
-| **F-17** | Notifications Email réelles (convocations, PV, récap mensuel) | P1 | `🟡 Partiel` | `N/A` | `spring-boot-starter-mail` présent ; configurer SMTP (Brevo/Resend/Postmark) + templates HTML + scheduler rappels `J-3 / J-1 / Jour J` |
+| **F-17** | Notifications Email réelles (OTP, bienvenue, reset, convocations, PV) | P1 | `🟡 Partiel` | `N/A` | SMTP réel (Gmail/Brevo/Resend) + templates HTML (`EmailService`) câblés sur `OTP_DEMANDE`, `RESET_MOT_DE_PASSE` et `UTILISATEUR_INSCRIT` ✅ ; reste : scheduler rappels `J-3 / J-1 / Jour J` et envoi PV PDF |
 
 ### 3.7 Tableaux de bord & Statistiques (`ms-engagement` · `njanki/`)
 
@@ -128,9 +128,10 @@
    - [ ] Fix concurrence `uq_stat_groupe_session` dans `ms-engagement`
    - [ ] Upload réel de preuve photo reçu cash (stockage fichiers) (`F-07a`)
 2. **Sprint B — Parcours Utilisateur Complet Web (P0)**
-   - [ ] Page Inscription + Édition de profil utilisateur (`F-01`)
-   - [ ] Système d'invitations par lien partageable (WhatsApp/SMS) + approbation (`F-04`)
-   - [ ] Centre de notifications In-App (cloche dans la navbar) (`F-15`)
+   - [x] Vraies Sessions & Mandats branchés sur `ms-gouvernance` + démarrage Session #1 depuis `groupe-detail`
+   - [x] Page Profil utilisateur (`/profil`) avec liaison Mobile Money OTP (`F-01`)
+   - [x] Système d'invitations par lien partageable (`/rejoindre/:code`) + bouton lien WhatsApp (`F-04`)
+   - [x] Centre de notifications In-App (cloche dans la navbar branchée sur `ms-engagement`) (`F-15`)
 3. **Sprint C — Intégrations Réelles Cameroun (P0/P1)**
    - [ ] Fournisseur SMS réel pour OTP (`F-16`) + SMTP réel pour Emails (`F-17`)
    - [ ] Connecteurs API **MTN MoMo** & **Orange Money** + signature webhooks (`F-07b`)

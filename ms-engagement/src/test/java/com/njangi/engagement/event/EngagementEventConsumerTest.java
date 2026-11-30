@@ -75,6 +75,84 @@ class EngagementEventConsumerTest {
     }
 
     @Test
+    @DisplayName("identite.events [OTP_DEMANDE] par email sans destinataireId -> envoi Canal.EMAIL avec UUID déterministe")
+    void testIdentiteOtpDemandeParEmailSansDestinataireId() {
+        DomainEvent event = new DomainEvent(
+                UUID.randomUUID(),
+                "OTP_DEMANDE",
+                "ms-identite",
+                null,
+                null,
+                Instant.now(),
+                Map.of("identifiant", "alice@njangi.cm", "codeOtp", "739104", "canal", "EMAIL", "email", "alice@njangi.cm")
+        );
+
+        consumer.onIdentiteEvent(event);
+
+        ArgumentCaptor<EnvoyerNotificationRequest> captor = ArgumentCaptor.forClass(EnvoyerNotificationRequest.class);
+        verify(notificationService).envoyer(captor.capture());
+        EnvoyerNotificationRequest req = captor.getValue();
+        assertThat(req.destinataireId()).isNotNull();
+        assertThat(req.canal()).isEqualTo(Canal.EMAIL);
+        assertThat(req.type()).isEqualTo("OTP_DEMANDE");
+        assertThat(req.contenu()).contains("739104");
+        assertThat(req.destinataireContact()).isEqualTo("alice@njangi.cm");
+    }
+
+    @Test
+    @DisplayName("identite.events [OTP_DEMANDE] motif RESET_MOT_DE_PASSE -> envoi email de réinitialisation")
+    void testIdentiteOtpResetMotDePasseParEmail() {
+        DomainEvent event = new DomainEvent(
+                UUID.randomUUID(),
+                "OTP_DEMANDE",
+                "ms-identite",
+                null,
+                null,
+                Instant.now(),
+                Map.of(
+                        "identifiant", "alice@njangi.cm",
+                        "code", "991122",
+                        "canal", "EMAIL",
+                        "email", "alice@njangi.cm",
+                        "motif", "RESET_MOT_DE_PASSE"
+                )
+        );
+
+        consumer.onIdentiteEvent(event);
+
+        ArgumentCaptor<EnvoyerNotificationRequest> captor = ArgumentCaptor.forClass(EnvoyerNotificationRequest.class);
+        verify(notificationService).envoyer(captor.capture());
+        EnvoyerNotificationRequest req = captor.getValue();
+        assertThat(req.canal()).isEqualTo(Canal.EMAIL);
+        assertThat(req.type()).isEqualTo("OTP_RESET_MOT_DE_PASSE");
+        assertThat(req.titre()).containsIgnoringCase("réinitialisation");
+        assertThat(req.contenu()).contains("991122");
+        assertThat(req.destinataireContact()).isEqualTo("alice@njangi.cm");
+    }
+
+    @Test
+    @DisplayName("identite.events [UTILISATEUR_INSCRIT] avec email -> notification IN_APP + email de bienvenue")
+    void testIdentiteUtilisateurInscritAvecEmail() {
+        DomainEvent event = new DomainEvent(
+                UUID.randomUUID(),
+                "UTILISATEUR_INSCRIT",
+                "ms-identite",
+                null,
+                acteurId,
+                Instant.now(),
+                Map.of("nomComplet", "Alice Mbarga", "identifiant", "alice@njangi.cm", "email", "alice@njangi.cm")
+        );
+
+        consumer.onIdentiteEvent(event);
+
+        ArgumentCaptor<EnvoyerNotificationRequest> captor = ArgumentCaptor.forClass(EnvoyerNotificationRequest.class);
+        verify(notificationService, times(2)).envoyer(captor.capture());
+        assertThat(captor.getAllValues())
+                .extracting(EnvoyerNotificationRequest::canal)
+                .containsExactlyInAnyOrder(Canal.IN_APP, Canal.EMAIL);
+    }
+
+    @Test
     @DisplayName("identite.events [UTILISATEUR_INSCRIT] -> notification bienvenue + stats si groupeId présent")
     void testIdentiteUtilisateurInscrit() {
         DomainEvent event = new DomainEvent(

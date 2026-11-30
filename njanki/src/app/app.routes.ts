@@ -8,6 +8,13 @@ export const routes: Routes = [
     loadComponent: () => import('./features/auth/login/login.component').then(m => m.LoginComponent)
   },
   {
+    path: 'rejoindre/:code',
+    loadComponent: () =>
+      import('./features/groupes/rejoindre-groupe/rejoindre-groupe.component').then(
+        m => m.RejoindreGroupeComponent
+      )
+  },
+  {
     path: '',
     canActivate: [authGuard],
     loadComponent: () => import('./layout/main-layout/main-layout.component').then(m => m.MainLayoutComponent),
@@ -32,6 +39,10 @@ export const routes: Routes = [
       {
         path: 'groupes/:id',
         loadComponent: () => import('./features/groupes/groupe-detail/groupe-detail.component').then(m => m.GroupeDetailComponent)
+      },
+      {
+        path: 'membres',
+        loadComponent: () => import('./features/membres/membre-list/membre-list.component').then(m => m.MembreListComponent)
       },
       {
         path: 'reunions',
@@ -60,6 +71,10 @@ export const routes: Routes = [
       {
         path: 'statistiques',
         loadComponent: () => import('./features/statistiques/statistiques.component').then(m => m.StatistiquesComponent)
+      },
+      {
+        path: 'profil',
+        loadComponent: () => import('./features/profil/profil.component').then(m => m.ProfilComponent)
       }
     ]
   },

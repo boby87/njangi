@@ -90,6 +90,27 @@ public class GroupeController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok("Membre ajouté avec succès", dto));
     }
 
+    @PutMapping("/{id}/membres/{membreId}/role")
+    @Operation(summary = "Modifier le rôle d'un membre dans une tontine (Président / Créateur)")
+    public ResponseEntity<ApiResponse<GroupeMembreDto>> modifierRoleMembre(
+            @PathVariable UUID id,
+            @PathVariable UUID membreId,
+            @Valid @RequestBody ModifierRoleMembreRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        GroupeMembreDto dto = groupeService.modifierRoleMembre(id, membreId, request.role(), acteurId);
+        return ResponseEntity.ok(ApiResponse.ok("Rôle du membre mis à jour avec succès", dto));
+    }
+
+    @DeleteMapping("/{id}/membres/{membreId}")
+    @Operation(summary = "Retirer un membre d'une tontine (Président / Créateur)")
+    public ResponseEntity<ApiResponse<Void>> retirerMembre(
+            @PathVariable UUID id,
+            @PathVariable UUID membreId,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        groupeService.retirerMembre(id, membreId, acteurId);
+        return ResponseEntity.ok(ApiResponse.ok("Membre retiré de la tontine", null));
+    }
+
     @PostMapping("/rejoindre")
     @Operation(summary = "Rejoindre une tontine en saisissant un code d'invitation")
     public ResponseEntity<ApiResponse<GroupeMembreDto>> rejoindreParCode(

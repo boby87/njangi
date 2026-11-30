@@ -12,6 +12,7 @@ import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.UUID;
 
@@ -110,43 +111,85 @@ public class EngagementEventConsumer {
     // -------------------------------------------------------------------------
 
     private void handleOtpDemande(DomainEvent event, Map<String, Object> payload) {
+        String code = extractString(payload, "code",
+                extractString(payload, "codeOtp",
+                        extractString(payload, "otp", "******")));
+        String identifiant = extractString(payload, "identifiant", null);
+        String email = extractString(payload, "email",
+                (identifiant != null && identifiant.contains("@")) ? identifiant : null);
+        String telephone = extractString(payload, "telephone",
+                (identifiant != null && !identifiant.contains("@")) ? identifiant : null);
+        String canalStr = extractString(payload, "canal", email != null ? "EMAIL" : "SMS");
+        String motif = extractString(payload, "motif", "CONNEXION");
+
+        boolean isEmail = "EMAIL".equalsIgnoreCase(canalStr) || (email != null && email.contains("@"));
+        String contact = isEmail ? email : telephone;
+
         UUID destinataireId = resolveDestinataire(event, payload, "utilisateurId", "membreId", "destinataireId");
         if (destinataireId == null) {
-            log.warn("OTP_DEMANDE sans destinataireId exploitable, ignoré");
-            return;
+            if (contact == null || contact.isBlank()) {
+                log.warn("OTP_DEMANDE sans destinataireId ni contact exploitable, ignoré");
+                return;
+            }
+            destinataireId = UUID.nameUUIDFromBytes(("otp:" + contact.toLowerCase()).getBytes(StandardCharsets.UTF_8));
         }
-        String code = extractString(payload, "code", extractString(payload, "otp", "******"));
-        String telephone = extractString(payload, "telephone", null);
+
+        boolean isReset = "RESET_MOT_DE_PASSE".equalsIgnoreCase(motif);
+        String titre = isReset
+                ? "Réinitialisation de votre mot de passe Njangi"
+                : (isEmail ? "Votre code de connexion Njangi : " + code : "Code de vérification Njangi");
+        String contenu = isReset
+                ? "Votre code de réinitialisation de mot de passe Njangi est : " + code
+                + ". Il expire dans 5 minutes. Si vous n'êtes pas à l'origine de cette demande, ignorez ce message."
+                : "Votre code OTP Njangi est : " + code + ". Il expire dans 5 minutes. Ne le partagez jamais.";
 
         notificationService.envoyer(new EnvoyerNotificationRequest(
                 destinataireId,
                 event.groupeId(),
-                Canal.SMS,
-                "OTP_DEMANDE",
-                "Code de vérification Njangi",
-                "Votre code OTP Njangi est : " + code + ". Il expire dans 5 minutes. Ne le partagez jamais.",
+                isEmail ? Canal.EMAIL : Canal.SMS,
+                isReset ? "OTP_RESET_MOT_DE_PASSE" : "OTP_DEMANDE",
+                titre,
+                contenu,
                 null,
                 "OTP",
-                telephone
+                contact
         ));
     }
 
     private void handleUtilisateurInscrit(DomainEvent event, Map<String, Object> payload) {
         UUID destinataireId = resolveDestinataire(event, payload, "utilisateurId", "membreId", "destinataireId");
         String nom = extractString(payload, "nomComplet", extractString(payload, "prenom", "Membre"));
+        String identifiant = extractString(payload, "identifiant", null);
+        String email = extractString(payload, "email",
+                (identifiant != null && identifiant.contains("@")) ? identifiant : null);
 
         if (destinataireId != null) {
+            String messageBienvenue = "Bonjour " + nom + ", votre compte Njangi a été créé avec succès. Rejoignez ou créez votre tontine dès maintenant.";
             notificationService.envoyer(new EnvoyerNotificationRequest(
                     destinataireId,
                     event.groupeId(),
                     Canal.IN_APP,
                     "UTILISATEUR_INSCRIT",
                     "Bienvenue sur Njangi !",
-                    "Bonjour " + nom + ", votre compte Njangi a été créé avec succès. Rejoignez ou créez votre tontine dès maintenant.",
+                    messageBienvenue,
                     destinataireId.toString(),
                     "UTILISATEUR",
-                    extractString(payload, "email", extractString(payload, "telephone", null))
+                    email != null ? email : extractString(payload, "telephone", null)
             ));
+
+            if (email != null && email.contains("@")) {
+                notificationService.envoyer(new EnvoyerNotificationRequest(
+                        destinataireId,
+                        event.groupeId(),
+                        Canal.EMAIL,
+                        "UTILISATEUR_INSCRIT_EMAIL",
+                        "Bienvenue sur la Plateforme Njangi !",
+                        messageBienvenue,
+                        destinataireId.toString(),
+                        "UTILISATEUR",
+                        email
+                ));
+            }
         }
 
         if (event.groupeId() != null) {

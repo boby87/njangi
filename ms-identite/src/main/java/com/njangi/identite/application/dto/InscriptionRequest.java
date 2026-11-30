@@ -6,18 +6,17 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-@Schema(description = "Requête d'inscription d'un nouvel utilisateur")
+@Schema(description = "Requête d'inscription d'un nouvel utilisateur (par email et/ou téléphone)")
 public record InscriptionRequest(
-        @Schema(description = "Numéro de téléphone au format international E.164 (ex: +237699123456 ou +33612345678) ou local", example = "+237699123456")
-        @NotBlank(message = "Le numéro de téléphone est obligatoire")
-        @Pattern(regexp = "^(\\+[1-9][0-9]{6,14}|[236][0-9]{8})$", message = "Format de numéro de téléphone invalide (attendu: E.164 ex: +237699123456 ou +33612345678)")
+        @Schema(description = "Numéro de téléphone optionnel si l'email est renseigné (format E.164 ex: +237699123456 ou local)", example = "+237699123456")
+        @Pattern(regexp = "^$|^(\\+[1-9][0-9]{6,14}|[236][0-9]{8})$", message = "Format de numéro de téléphone invalide (attendu: E.164 ex: +237699123456 ou +33612345678)")
         String telephone,
 
-        @Schema(description = "Adresse email de l'utilisateur", example = "jp.mbarga@njangi.cm")
+        @Schema(description = "Adresse email de l'utilisateur (obligatoire si le téléphone n'est pas renseigné)", example = "jp.mbarga@njangi.cm")
         @Email(message = "Format d'email invalide")
         String email,
 
-        @Schema(description = "Mot de passe", example = "Secret123!")
+        @Schema(description = "Mot de passe (minimum 6 caractères)", example = "Secret123!")
         @NotBlank(message = "Le mot de passe est obligatoire")
         @Size(min = 6, message = "Le mot de passe doit contenir au moins 6 caractères")
         String motDePasse,

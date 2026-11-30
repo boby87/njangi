@@ -45,6 +45,7 @@ public class SecurityConfig {
                     "/api/v1/auth/login",
                     "/api/v1/auth/connexion",
                     "/api/v1/auth/otp/**",
+                    "/api/v1/auth/mot-de-passe/**",
                     "/api/v1/auth/social/login",
                     "/api/v1/auth/social/connexion",
                     "/api/v1/auth/social/config",

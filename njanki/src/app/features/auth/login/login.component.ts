@@ -12,12 +12,19 @@ import {
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ProblemDetail } from '@shared/models/api-response.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { GoogleSsoService } from '../../../core/services/google-sso.service';
 import { environment } from '../../../../environments/environment';
+
+type OngletPrincipal = 'CONNEXION' | 'INSCRIPTION';
+type MethodeConnexion = 'EMAIL_MOT_DE_PASSE' | 'OTP';
+type EtapeAuth = 'PRINCIPAL' | 'OTP' | 'MOT_DE_PASSE_OUBLIE' | 'LIER_TELEPHONE';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const PHONE_REGEX = /^(\+[1-9][0-9]{6,14}|[236][0-9]{8})$/;
 
 @Component({
   selector: 'app-login',
@@ -30,6 +37,7 @@ import { environment } from '../../../../environments/environment';
 export class LoginComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly googleSsoService = inject(GoogleSsoService);
+  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly platformId = inject(PLATFORM_ID);
@@ -39,15 +47,42 @@ export class LoginComponent implements OnInit {
 
   readonly isDemoMode = !environment.production;
 
-  // État du formulaire en Signal Forms purs
-  readonly telephoneOuEmail = signal<string>('');
-  readonly codeOtp = signal<string>('');
-  readonly etape = signal<'IDENTIFIANT' | 'OTP' | 'LIER_TELEPHONE'>('IDENTIFIANT');
+  // Navigation dans les vues d'authentification
+  readonly onglet = signal<OngletPrincipal>('CONNEXION');
+  readonly methodeConnexion = signal<MethodeConnexion>('EMAIL_MOT_DE_PASSE');
+  readonly etape = signal<EtapeAuth>('PRINCIPAL');
+
+  // Messages globaux & état de chargement
   readonly messageErreur = signal<string>('');
   readonly messageInfo = signal<string>('');
   readonly chargement = signal<boolean>(false);
 
-  // Authentification SSO Google OIDC
+  // Formulaire Connexion Email & Mot de passe (Signal Forms purs)
+  readonly emailConnexion = signal<string>('');
+  readonly motDePasseConnexion = signal<string>('');
+  readonly afficherMotDePasseConnexion = signal<boolean>(false);
+
+  // Formulaire Connexion OTP (Email ou Téléphone)
+  readonly telephoneOuEmail = signal<string>('');
+  readonly codeOtp = signal<string>('');
+
+  // Formulaire Inscription par Email
+  readonly prenomInscription = signal<string>('');
+  readonly nomInscription = signal<string>('');
+  readonly emailInscription = signal<string>('');
+  readonly telephoneInscription = signal<string>('');
+  readonly motDePasseInscription = signal<string>('');
+  readonly confirmationMotDePasse = signal<string>('');
+  readonly afficherMotDePasseInscription = signal<boolean>(false);
+
+  // Formulaire Mot de passe oublié (reset par code OTP email)
+  readonly emailReset = signal<string>('');
+  readonly codeOtpReset = signal<string>('');
+  readonly nouveauMotDePasseReset = signal<string>('');
+  readonly confirmationReset = signal<string>('');
+  readonly otpResetEnvoye = signal<boolean>(false);
+
+  // Authentification SSO Google OIDC & liaison téléphone
   readonly isSocialLoading = signal<boolean>(false);
   readonly googleOidcPret = signal<boolean>(false);
   readonly googleDevFallbackActif = signal<boolean>(false);
@@ -55,24 +90,59 @@ export class LoginComponent implements OnInit {
   readonly codeOtpLiaison = signal<string>('');
   readonly otpLiaisonEnvoye = signal<boolean>(false);
 
-  // Validation réactive avec computed()
-  readonly isIdentifiantValide = computed(() => {
+  // Validations réactives (computed)
+  readonly isConnexionMotDePasseValide = computed(() => {
+    const id = this.emailConnexion().trim();
+    const pwd = this.motDePasseConnexion();
+    const idValide = EMAIL_REGEX.test(id) || PHONE_REGEX.test(id);
+    return idValide && pwd.length >= 6;
+  });
+
+  readonly isIdentifiantOtpValide = computed(() => {
     const val = this.telephoneOuEmail().trim();
-    return (val.startsWith('+') && val.length >= 9) || val.length === 9 || val.includes('@');
+    return EMAIL_REGEX.test(val) || PHONE_REGEX.test(val);
   });
 
-  readonly isOtpValide = computed(() => {
-    return this.codeOtp().trim().length === 6;
+  readonly isIdentifiantOtpEmail = computed(() => this.telephoneOuEmail().trim().includes('@'));
+
+  readonly isOtpValide = computed(() => this.codeOtp().trim().length === 6);
+
+  readonly isInscriptionValide = computed(() => {
+    const prenom = this.prenomInscription().trim();
+    const nom = this.nomInscription().trim();
+    const email = this.emailInscription().trim();
+    const tel = this.telephoneInscription().trim();
+    const pwd = this.motDePasseInscription();
+    const confirm = this.confirmationMotDePasse();
+
+    const telValide = tel.length === 0 || PHONE_REGEX.test(tel);
+    return (
+      prenom.length >= 2 &&
+      nom.length >= 2 &&
+      EMAIL_REGEX.test(email) &&
+      telValide &&
+      pwd.length >= 6 &&
+      pwd === confirm
+    );
   });
 
-  readonly isTelephoneLiaisonValide = computed(() => {
-    const val = this.telephoneLiaison().trim();
-    return (val.startsWith('+') && val.length >= 9) || val.length === 9;
+  readonly motsDePasseInscriptionDifferents = computed(() => {
+    const confirm = this.confirmationMotDePasse();
+    return confirm.length > 0 && this.motDePasseInscription() !== confirm;
   });
 
-  readonly isOtpLiaisonValide = computed(() => {
-    return this.codeOtpLiaison().trim().length === 6;
+  readonly isEmailResetValide = computed(() => EMAIL_REGEX.test(this.emailReset().trim()));
+
+  readonly isConfirmationResetValide = computed(() => {
+    const code = this.codeOtpReset().trim();
+    const pwd = this.nouveauMotDePasseReset();
+    const confirm = this.confirmationReset();
+    return this.isEmailResetValide() && code.length === 6 && pwd.length >= 6 && pwd === confirm;
   });
+
+  readonly isTelephoneLiaisonValide = computed(() => PHONE_REGEX.test(this.telephoneLiaison().trim()));
+
+  readonly isOtpLiaisonValide = computed(() => this.codeOtpLiaison().trim().length === 6);
 
   ngOnInit(): void {
     if (!isPlatformBrowser(this.platformId)) {
@@ -102,32 +172,132 @@ export class LoginComponent implements OnInit {
       });
   }
 
-  onIdentifiantInput(val: string): void {
-    this.telephoneOuEmail.set(val);
-    this.messageErreur.set('');
-  }
-
-  onOtpInput(val: string): void {
-    this.codeOtp.set(val);
-    this.messageErreur.set('');
-  }
-
-  onTelephoneLiaisonInput(val: string): void {
-    this.telephoneLiaison.set(val);
+  // Bascules d'onglets et modes
+  choisirOnglet(cible: OngletPrincipal): void {
+    this.onglet.set(cible);
+    this.etape.set('PRINCIPAL');
     this.messageErreur.set('');
     this.messageInfo.set('');
   }
 
-  onOtpLiaisonInput(val: string): void {
-    this.codeOtpLiaison.set(val);
+  choisirMethodeConnexion(methode: MethodeConnexion): void {
+    this.methodeConnexion.set(methode);
+    this.messageErreur.set('');
+    this.messageInfo.set('');
+  }
+
+  ouvrirMotDePasseOublie(): void {
+    const prefill = this.emailConnexion().trim();
+    if (EMAIL_REGEX.test(prefill)) {
+      this.emailReset.set(prefill);
+    }
+    this.otpResetEnvoye.set(false);
+    this.codeOtpReset.set('');
+    this.nouveauMotDePasseReset.set('');
+    this.confirmationReset.set('');
+    this.messageErreur.set('');
+    this.messageInfo.set('');
+    this.etape.set('MOT_DE_PASSE_OUBLIE');
+  }
+
+  retourPrincipal(): void {
+    this.etape.set('PRINCIPAL');
+    this.messageErreur.set('');
+    this.messageInfo.set('');
+  }
+
+  // Gestionnaires d'entrées typés (zéro any)
+  private lireValeur(event: Event): string {
+    return (event.target as HTMLInputElement | null)?.value ?? '';
+  }
+
+  onEmailConnexionInput(event: Event): void {
+    this.emailConnexion.set(this.lireValeur(event));
     this.messageErreur.set('');
   }
 
-  remplirNumeroDemo(): void {
-    if (this.isDemoMode) {
-      this.telephoneOuEmail.set('+237699123456');
-      this.messageErreur.set('');
-    }
+  onMotDePasseConnexionInput(event: Event): void {
+    this.motDePasseConnexion.set(this.lireValeur(event));
+    this.messageErreur.set('');
+  }
+
+  toggleAfficherMotDePasseConnexion(): void {
+    this.afficherMotDePasseConnexion.update((v) => !v);
+  }
+
+  onIdentifiantOtpInput(event: Event): void {
+    this.telephoneOuEmail.set(this.lireValeur(event));
+    this.messageErreur.set('');
+  }
+
+  onOtpInput(event: Event): void {
+    this.codeOtp.set(this.lireValeur(event));
+    this.messageErreur.set('');
+  }
+
+  onPrenomInscriptionInput(event: Event): void {
+    this.prenomInscription.set(this.lireValeur(event));
+    this.messageErreur.set('');
+  }
+
+  onNomInscriptionInput(event: Event): void {
+    this.nomInscription.set(this.lireValeur(event));
+    this.messageErreur.set('');
+  }
+
+  onEmailInscriptionInput(event: Event): void {
+    this.emailInscription.set(this.lireValeur(event));
+    this.messageErreur.set('');
+  }
+
+  onTelephoneInscriptionInput(event: Event): void {
+    this.telephoneInscription.set(this.lireValeur(event));
+    this.messageErreur.set('');
+  }
+
+  onMotDePasseInscriptionInput(event: Event): void {
+    this.motDePasseInscription.set(this.lireValeur(event));
+    this.messageErreur.set('');
+  }
+
+  onConfirmationMotDePasseInput(event: Event): void {
+    this.confirmationMotDePasse.set(this.lireValeur(event));
+    this.messageErreur.set('');
+  }
+
+  toggleAfficherMotDePasseInscription(): void {
+    this.afficherMotDePasseInscription.update((v) => !v);
+  }
+
+  onEmailResetInput(event: Event): void {
+    this.emailReset.set(this.lireValeur(event));
+    this.messageErreur.set('');
+  }
+
+  onCodeOtpResetInput(event: Event): void {
+    this.codeOtpReset.set(this.lireValeur(event));
+    this.messageErreur.set('');
+  }
+
+  onNouveauMotDePasseResetInput(event: Event): void {
+    this.nouveauMotDePasseReset.set(this.lireValeur(event));
+    this.messageErreur.set('');
+  }
+
+  onConfirmationResetInput(event: Event): void {
+    this.confirmationReset.set(this.lireValeur(event));
+    this.messageErreur.set('');
+  }
+
+  onTelephoneLiaisonInput(event: Event): void {
+    this.telephoneLiaison.set(this.lireValeur(event));
+    this.messageErreur.set('');
+    this.messageInfo.set('');
+  }
+
+  onOtpLiaisonInput(event: Event): void {
+    this.codeOtpLiaison.set(this.lireValeur(event));
+    this.messageErreur.set('');
   }
 
   accederDemo(): void {
@@ -136,15 +306,92 @@ export class LoginComponent implements OnInit {
     }
   }
 
-  demanderOtp(): void {
-    if (!this.isIdentifiantValide()) {
+  // 1. Connexion classique Email (ou Téléphone) + Mot de passe
+  soumettreConnexionMotDePasse(event: Event): void {
+    event.preventDefault();
+    if (!this.isConnexionMotDePasseValide()) {
+      this.messageErreur.set('Veuillez saisir une adresse email (ou téléphone) valide et votre mot de passe.');
+      return;
+    }
+
+    this.messageErreur.set('');
+    this.messageInfo.set('');
+    this.chargement.set(true);
+
+    this.authService
+      .connexionMotDePasse(this.emailConnexion().trim(), this.motDePasseConnexion())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (succes) => {
+          this.chargement.set(false);
+          if (succes) {
+            this.naviguerApresConnexion();
+          } else {
+            this.messageErreur.set('Identifiant ou mot de passe incorrect.');
+          }
+        },
+        error: (err: unknown) => {
+          this.chargement.set(false);
+          this.messageErreur.set(
+            this.extraireMessageErreur(err, 'Identifiant ou mot de passe incorrect.')
+          );
+        },
+      });
+  }
+
+  // 2. Inscription par Email + Mot de passe (téléphone optionnel)
+  soumettreInscription(event: Event): void {
+    event.preventDefault();
+    if (!this.isInscriptionValide()) {
       this.messageErreur.set(
-        'Veuillez saisir un numéro de téléphone international (+237..., +33...) ou un email valide.'
+        'Vérifiez tous les champs obligatoires (email valide, mot de passe de 6 caractères minimum identique à la confirmation).'
       );
       return;
     }
 
     this.messageErreur.set('');
+    this.messageInfo.set('');
+    this.chargement.set(true);
+
+    this.authService
+      .inscrire({
+        email: this.emailInscription().trim().toLowerCase(),
+        motDePasse: this.motDePasseInscription(),
+        nom: this.nomInscription().trim(),
+        prenom: this.prenomInscription().trim(),
+        telephone: this.telephoneInscription().trim() || undefined,
+        pays: 'Cameroun',
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (succes) => {
+          this.chargement.set(false);
+          if (succes) {
+            this.naviguerApresConnexion();
+          } else {
+            this.messageErreur.set('Impossible de finaliser la création du compte.');
+          }
+        },
+        error: (err: unknown) => {
+          this.chargement.set(false);
+          this.messageErreur.set(
+            this.extraireMessageErreur(err, "Erreur lors de l'inscription. Vérifiez si cet email existe déjà.")
+          );
+        },
+      });
+  }
+
+  // 3. Connexion sans mot de passe par code OTP (Email ou Téléphone)
+  demanderOtp(): void {
+    if (!this.isIdentifiantOtpValide()) {
+      this.messageErreur.set(
+        'Veuillez saisir une adresse email valide ou un numéro de téléphone (+237..., +33...).'
+      );
+      return;
+    }
+
+    this.messageErreur.set('');
+    this.messageInfo.set('');
     this.chargement.set(true);
 
     this.authService
@@ -153,7 +400,7 @@ export class LoginComponent implements OnInit {
       .subscribe({
         next: () => {
           this.chargement.set(false);
-          this.codeOtp.set(this.isDemoMode ? '123456' : '');
+          this.codeOtp.set('');
           this.etape.set('OTP');
         },
         error: (err: unknown) => {
@@ -184,7 +431,7 @@ export class LoginComponent implements OnInit {
         next: (succes) => {
           this.chargement.set(false);
           if (succes) {
-            this.router.navigate(['/dashboard']);
+            this.naviguerApresConnexion();
           } else {
             this.messageErreur.set('Code OTP incorrect ou expiré.');
           }
@@ -198,6 +445,77 @@ export class LoginComponent implements OnInit {
       });
   }
 
+  // 4. Mot de passe oublié (envoi code email + confirmation)
+  demanderCodeReset(): void {
+    if (!this.isEmailResetValide()) {
+      this.messageErreur.set('Veuillez saisir une adresse email valide.');
+      return;
+    }
+
+    this.messageErreur.set('');
+    this.messageInfo.set('');
+    this.chargement.set(true);
+
+    this.authService
+      .demanderReinitialisationMotDePasse(this.emailReset().trim())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => {
+          this.chargement.set(false);
+          this.otpResetEnvoye.set(true);
+          this.messageInfo.set(
+            res.message ||
+              'Si un compte existe pour cet email, un code à 6 chiffres vient d’être envoyé dans votre boîte mail.'
+          );
+        },
+        error: (err: unknown) => {
+          this.chargement.set(false);
+          this.messageErreur.set(
+            this.extraireMessageErreur(err, "Impossible d'envoyer le code de réinitialisation.")
+          );
+        },
+      });
+  }
+
+  confirmerResetMotDePasse(event: Event): void {
+    event.preventDefault();
+    if (!this.isConfirmationResetValide()) {
+      this.messageErreur.set(
+        'Vérifiez le code à 6 chiffres et saisissez un nouveau mot de passe identique (6 caractères minimum).'
+      );
+      return;
+    }
+
+    this.messageErreur.set('');
+    this.chargement.set(true);
+
+    const emailCible = this.emailReset().trim().toLowerCase();
+
+    this.authService
+      .reinitialiserMotDePasse(emailCible, this.codeOtpReset().trim(), this.nouveauMotDePasseReset())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.chargement.set(false);
+          this.emailConnexion.set(emailCible);
+          this.motDePasseConnexion.set('');
+          this.onglet.set('CONNEXION');
+          this.methodeConnexion.set('EMAIL_MOT_DE_PASSE');
+          this.etape.set('PRINCIPAL');
+          this.messageInfo.set(
+            'Mot de passe réinitialisé avec succès ! Connectez-vous maintenant avec votre nouveau mot de passe.'
+          );
+        },
+        error: (err: unknown) => {
+          this.chargement.set(false);
+          this.messageErreur.set(
+            this.extraireMessageErreur(err, 'Code OTP incorrect ou expiré. Veuillez réessayer.')
+          );
+        },
+      });
+  }
+
+  // 5. Connexion Google OIDC + liaison téléphone optionnelle
   connexionGoogleFallbackOuPrompt(): void {
     this.messageErreur.set('');
 
@@ -208,7 +526,7 @@ export class LoginComponent implements OnInit {
 
     if (!this.googleDevFallbackActif()) {
       this.messageErreur.set(
-        'Google Sign-In nécessite la variable GOOGLE_CLIENT_ID côté serveur (voir SSO_GOOGLE_GUIDE.md).'
+        'Google Sign-In nécessite la variable GOOGLE_WEB_CLIENT_ID côté serveur (voir SSO_GOOGLE_GUIDE.md).'
       );
       return;
     }
@@ -227,7 +545,7 @@ export class LoginComponent implements OnInit {
           if (resultat.telephoneRequis) {
             this.etape.set('LIER_TELEPHONE');
           } else {
-            this.router.navigate(['/dashboard']);
+            this.naviguerApresConnexion();
           }
         },
         error: (err: unknown) => {
@@ -256,7 +574,7 @@ export class LoginComponent implements OnInit {
           if (resultat.telephoneRequis) {
             this.etape.set('LIER_TELEPHONE');
           } else {
-            this.router.navigate(['/dashboard']);
+            this.naviguerApresConnexion();
           }
         },
         error: (err: unknown) => {
@@ -290,7 +608,7 @@ export class LoginComponent implements OnInit {
         next: () => {
           this.chargement.set(false);
           this.otpLiaisonEnvoye.set(true);
-          this.codeOtpLiaison.set(this.isDemoMode ? '123456' : '');
+          this.codeOtpLiaison.set('');
           this.messageInfo.set(
             `Code OTP envoyé au ${this.telephoneLiaison().trim()}. Saisissez-le pour confirmer la liaison.`
           );
@@ -332,7 +650,7 @@ export class LoginComponent implements OnInit {
         next: (succes) => {
           this.chargement.set(false);
           if (succes) {
-            this.router.navigate(['/dashboard']);
+            this.naviguerApresConnexion();
           } else {
             this.messageErreur.set('Impossible de lier ce numéro de téléphone.');
           }
@@ -347,13 +665,16 @@ export class LoginComponent implements OnInit {
   }
 
   ignorerLiaisonTelephone(): void {
-    this.router.navigate(['/dashboard']);
+    this.naviguerApresConnexion();
   }
 
-  retourIdentifiant(): void {
-    this.etape.set('IDENTIFIANT');
-    this.messageErreur.set('');
-    this.messageInfo.set('');
+  private naviguerApresConnexion(): void {
+    const redirect = this.route.snapshot.queryParamMap.get('redirect');
+    if (redirect && redirect.startsWith('/')) {
+      this.router.navigateByUrl(redirect);
+      return;
+    }
+    this.router.navigate(['/dashboard']);
   }
 
   private extraireMessageErreur(error: unknown, fallback: string): string {

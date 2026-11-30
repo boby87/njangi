@@ -176,7 +176,61 @@ public class GroupeService {
         if (!groupeRepository.existsById(groupeId)) {
             throw new NotFoundException("Groupe", groupeId);
         }
-        return groupeMembreRepository.findByGroupeId(groupeId).stream().map(this::toMembreDto).toList();
+        return groupeMembreRepository.findByGroupeId(groupeId).stream()
+                .filter(gm -> gm.getStatut() != StatutMembreGroupe.RADIE && gm.getStatut() != StatutMembreGroupe.DEMISSIONNAIRE)
+                .map(this::toMembreDto)
+                .toList();
+    }
+
+    @Transactional
+    public GroupeMembreDto modifierRoleMembre(UUID groupeId, UUID membreId, RoleMembre nouveauRole, UUID acteurId) {
+        if (!groupeRepository.existsById(groupeId)) {
+            throw new NotFoundException("Groupe", groupeId);
+        }
+        verifierAutoriteGestionMembres(groupeId, acteurId);
+
+        GroupeMembre cible = groupeMembreRepository.findByGroupeIdAndMembreId(groupeId, membreId)
+                .orElseThrow(() -> new NotFoundException("Membre du groupe", membreId));
+
+        if (cible.getStatut() == StatutMembreGroupe.RADIE) {
+            throw new BusinessException("Impossible de modifier le rôle d'un membre radié");
+        }
+
+        cible.setRole(nouveauRole);
+        GroupeMembre saved = groupeMembreRepository.save(cible);
+        log.info("Rôle du membre {} dans le groupe {} mis à jour -> {}", membreId, groupeId, nouveauRole);
+        return toMembreDto(saved);
+    }
+
+    @Transactional
+    public void retirerMembre(UUID groupeId, UUID membreId, UUID acteurId) {
+        if (!groupeRepository.existsById(groupeId)) {
+            throw new NotFoundException("Groupe", groupeId);
+        }
+        verifierAutoriteGestionMembres(groupeId, acteurId);
+
+        if (acteurId != null && acteurId.equals(membreId)) {
+            throw new BusinessException("Vous ne pouvez pas vous retirer vous-même de la tontine");
+        }
+
+        GroupeMembre cible = groupeMembreRepository.findByGroupeIdAndMembreId(groupeId, membreId)
+                .orElseThrow(() -> new NotFoundException("Membre du groupe", membreId));
+
+        cible.setStatut(StatutMembreGroupe.RADIE);
+        cible.setDateFin(LocalDateTime.now());
+        groupeMembreRepository.save(cible);
+        log.info("Membre {} retiré (RADIE) du groupe {} par {}", membreId, groupeId, acteurId);
+    }
+
+    private void verifierAutoriteGestionMembres(UUID groupeId, UUID acteurId) {
+        if (acteurId == null) {
+            return;
+        }
+        GroupeMembre acteur = groupeMembreRepository.findByGroupeIdAndMembreId(groupeId, acteurId)
+                .orElseThrow(() -> new BusinessException("Vous n'êtes pas membre de cette tontine"));
+        if (acteur.getRole() != RoleMembre.PRESIDENT && acteur.getRole() != RoleMembre.CREATEUR) {
+            throw new BusinessException("Seul le Président ou le Créateur du groupe peut gérer les rôles et les membres");
+        }
     }
 
     private String genererCodeInvitation(String nom) {

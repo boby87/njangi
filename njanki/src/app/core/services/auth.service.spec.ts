@@ -256,4 +256,80 @@ describe('AuthService', () => {
     expect(service.estConnecte()).toBe(true);
     expect(service.utilisateur().email).toBe('mbarga@gmail.com');
   });
+
+  it('registers a new user by email and password via POST /auth/inscrire', () => {
+    let created = false;
+    service
+      .inscrire({
+        email: 'Alice.Mbarga@Njangi.cm',
+        motDePasse: 'Secret123!',
+        nom: 'Mbarga',
+        prenom: 'Alice',
+      })
+      .subscribe((ok) => {
+        created = ok;
+      });
+
+    const req = httpMock.expectOne(`${environment.apiUrl}/auth/inscrire`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({
+      email: 'alice.mbarga@njangi.cm',
+      motDePasse: 'Secret123!',
+      nom: 'Mbarga',
+      prenom: 'Alice',
+      pays: 'Cameroun',
+    });
+
+    req.flush({
+      success: true,
+      message: 'Compte Njangi créé avec succès',
+      data: {
+        accessToken: 'jwt-email-signup',
+        utilisateur: {
+          id: 'usr-email-1',
+          email: 'alice.mbarga@njangi.cm',
+          nom: 'Mbarga',
+          prenom: 'Alice',
+          statut: 'ACTIF',
+        },
+      },
+    });
+
+    const adhReq = httpMock.expectOne(
+      `${environment.apiUrl}/membres/utilisateurs/usr-email-1/adhesions`
+    );
+    adhReq.flush([]);
+
+    expect(created).toBe(true);
+    expect(service.estConnecte()).toBe(true);
+    expect(service.utilisateur().email).toBe('alice.mbarga@njangi.cm');
+  });
+
+  it('requests and confirms password reset by email OTP', () => {
+    let requested = false;
+    service.demanderReinitialisationMotDePasse('Alice@Njangi.cm').subscribe((res) => {
+      requested = res.success;
+    });
+
+    const forgotReq = httpMock.expectOne(`${environment.apiUrl}/auth/mot-de-passe/oublie`);
+    expect(forgotReq.request.method).toBe('POST');
+    expect(forgotReq.request.body).toEqual({ email: 'alice@njangi.cm' });
+    forgotReq.flush({ success: true, message: 'Code envoyé', data: null });
+    expect(requested).toBe(true);
+
+    let resetDone = false;
+    service.reinitialiserMotDePasse('Alice@Njangi.cm', '482910', 'NouveauPass123!').subscribe((res) => {
+      resetDone = res.success;
+    });
+
+    const resetReq = httpMock.expectOne(`${environment.apiUrl}/auth/mot-de-passe/reinitialiser`);
+    expect(resetReq.request.method).toBe('POST');
+    expect(resetReq.request.body).toEqual({
+      email: 'alice@njangi.cm',
+      codeOtp: '482910',
+      nouveauMotDePasse: 'NouveauPass123!',
+    });
+    resetReq.flush({ success: true, message: 'Mot de passe réinitialisé', data: null });
+    expect(resetDone).toBe(true);
+  });
 });

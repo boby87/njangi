@@ -7,6 +7,8 @@ import com.njangi.identite.infrastructure.adapter.out.persistence.mapper.AuthJpa
 import com.njangi.identite.infrastructure.adapter.out.persistence.repository.SpringDataUtilisateurRepository;
 import org.springframework.stereotype.Component;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -29,6 +31,16 @@ public class UtilisateurJpaAdapter implements UtilisateurRepositoryPort {
     @Override
     public Optional<Utilisateur> trouverParId(UUID id) {
         return repository.findById(id).map(AuthJpaMapper::toDomain);
+    }
+
+    @Override
+    public List<Utilisateur> trouverParIds(Collection<UUID> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return repository.findAllById(ids).stream()
+                .map(AuthJpaMapper::toDomain)
+                .toList();
     }
 
     @Override

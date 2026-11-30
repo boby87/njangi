@@ -1,7 +1,8 @@
-import { Component, computed, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '@core/services/auth.service';
+import { NotificationService } from '@core/services/notification.service';
 import { TontineStateService } from '@core/services/tontine-state.service';
 import { RoleBadgeComponent } from '@shared/ui/role-badge/role-badge.component';
 
@@ -16,6 +17,7 @@ import { RoleBadgeComponent } from '@shared/ui/role-badge/role-badge.component';
 export class NavbarComponent {
   readonly authService = inject(AuthService);
   readonly tontineService = inject(TontineStateService);
+  readonly notificationService = inject(NotificationService);
 
   readonly utilisateur = this.authService.utilisateur;
   readonly estModeDemo = this.authService.estModeDemo;
@@ -24,6 +26,10 @@ export class NavbarComponent {
   readonly groupeActif = this.tontineService.groupeActif;
   readonly roleActif = this.tontineService.roleActif;
   readonly sessionActive = this.tontineService.sessionActive;
+
+  readonly notifications = this.notificationService.notifications;
+  readonly nonLuesCount = this.notificationService.nonLuesCount;
+  readonly showNotifications = signal<boolean>(false);
 
   readonly nomAffiche = computed<string>(() => {
     const u = this.utilisateur();
@@ -47,6 +53,26 @@ export class NavbarComponent {
     if (select && select.value) {
       this.authService.setGroupeActif(select.value);
     }
+  }
+
+  toggleNotifications(): void {
+    const next = !this.showNotifications();
+    this.showNotifications.set(next);
+    if (next) {
+      this.notificationService.chargerNotifications();
+    }
+  }
+
+  fermerNotifications(): void {
+    this.showNotifications.set(false);
+  }
+
+  marquerNotificationLue(id: string): void {
+    this.notificationService.marquerCommeLue(id);
+  }
+
+  marquerToutesLues(): void {
+    this.notificationService.marquerToutesLues();
   }
 
   onDeconnecter(): void {

@@ -45,12 +45,15 @@ export class CreateurViewComponent {
 
   copierCodeInvitation(): void {
     const code = this.groupe().codeInvitation || this.groupe().id;
-    const texte = `Rejoignez notre tontine "${this.groupe().nom}" sur Njangi avec le code d'invitation : ${code}`;
+    const lien = isPlatformBrowser(this.platformId)
+      ? `${window.location.origin}/rejoindre/${code}`
+      : `/rejoindre/${code}`;
+    const texte = `Rejoignez notre tontine "${this.groupe().nom}" sur Njangi : ${lien} (code : ${code})`;
     if (isPlatformBrowser(this.platformId) && navigator.clipboard) {
-      navigator.clipboard.writeText(code);
+      navigator.clipboard.writeText(lien);
     }
     this.errorMessage.set('');
-    this.feedbackMessage.set(`Code copié (${code}) — ${texte}`);
+    this.feedbackMessage.set(`Lien d'invitation copié ! ${texte}`);
   }
 
   elirePremierBureau(): void {
