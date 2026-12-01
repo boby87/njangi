@@ -137,6 +137,10 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-njangi_secret}
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      NJANGI_PREUVES_DIR: /app/uploads/preuves
+      NJANGI_RBAC_ENABLED: ${NJANGI_RBAC_ENABLED:-true}
+    volumes:
+      - finances_uploads:/app/uploads
     depends_on:
       postgres:
         condition: service_healthy
@@ -180,6 +184,7 @@ services:
 volumes:
   postgres_data:
   kafka_data:
+  finances_uploads:
 
 networks:
   njangi-network:

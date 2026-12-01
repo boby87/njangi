@@ -4,6 +4,7 @@ import com.njangi.finances.common.ApiResponse;
 import com.njangi.finances.penalite.dto.InfligerPenaliteRequest;
 import com.njangi.finances.penalite.dto.PenaliteDto;
 import com.njangi.finances.penalite.service.PenaliteService;
+import com.njangi.finances.security.FinancesRbacService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -20,32 +21,43 @@ import java.util.UUID;
 public class PenaliteController {
 
     private final PenaliteService penaliteService;
+    private final FinancesRbacService rbacService;
 
-    public PenaliteController(PenaliteService penaliteService) {
+    public PenaliteController(PenaliteService penaliteService, FinancesRbacService rbacService) {
         this.penaliteService = penaliteService;
+        this.rbacService = rbacService;
     }
 
     @PostMapping
-    @Operation(summary = "Infliger une pénalité à un membre (résolution automatique du montant via le barème)")
+    @Operation(summary = "Infliger une pénalité à un membre (Président / Trésorier / Créateur)")
     public ResponseEntity<ApiResponse<PenaliteDto>> infligerPenalite(
-            @Valid @RequestBody InfligerPenaliteRequest request) {
+            @Valid @RequestBody InfligerPenaliteRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        rbacService.verifierRole(request.groupeId(), acteurId, "PRESIDENT", "TRESORIER", "CREATEUR");
         PenaliteDto dto = penaliteService.infligerPenalite(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success(dto, "Pénalité infligée avec succès"));
     }
 
     @PutMapping("/{id}/payer")
-    @Operation(summary = "Enregistrer le règlement d'une pénalité")
-    public ResponseEntity<ApiResponse<PenaliteDto>> payer(@PathVariable UUID id) {
+    @Operation(summary = "Enregistrer le règlement d'une pénalité (Trésorier / Président / Créateur)")
+    public ResponseEntity<ApiResponse<PenaliteDto>> payer(
+            @PathVariable UUID id,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        PenaliteDto existante = penaliteService.obtenirParId(id);
+        rbacService.verifierRole(existante.groupeId(), acteurId, "TRESORIER", "PRESIDENT", "CREATEUR");
         PenaliteDto dto = penaliteService.payer(id);
         return ResponseEntity.ok(ApiResponse.success(dto, "Règlement de la pénalité enregistré avec succès"));
     }
 
     @PutMapping("/{id}/annuler")
-    @Operation(summary = "Annuler ou dispenser une pénalité avec motif")
+    @Operation(summary = "Annuler ou dispenser une pénalité avec motif (Président / Trésorier / Créateur)")
     public ResponseEntity<ApiResponse<PenaliteDto>> annuler(
             @PathVariable UUID id,
-            @RequestParam(required = false) String motif) {
+            @RequestParam(required = false) String motif,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        PenaliteDto existante = penaliteService.obtenirParId(id);
+        rbacService.verifierRole(existante.groupeId(), acteurId, "PRESIDENT", "TRESORIER", "CREATEUR");
         PenaliteDto dto = penaliteService.annuler(id, motif);
         return ResponseEntity.ok(ApiResponse.success(dto, "Pénalité annulée avec succès"));
     }

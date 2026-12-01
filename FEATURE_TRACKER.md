@@ -54,7 +54,7 @@
 
 | ID | Fonctionnalité | Priorité | Backend | Web (`njanki/`) | Détails & Reste à faire |
 |---|---|---|---|---|---|
-| **F-07a** | Paiement Cash par Trésorier + preuve photo obligatoire | P0 | `✅ Fait` | `🟡 Partiel` | Règle métier `PreuveCashObligatoireException` + transaction ACID ✅ ; remplacer l'URL statique par un vrai endpoint **multipart upload** (stockage local LuxVps/MinIO) + aperçu sécurisé |
+| **F-07a** | Paiement Cash par Trésorier + preuve photo obligatoire | P0 | `✅ Fait` | `✅ Fait` | Règle métier + transaction ACID + upload multipart sécurisé (`/api/v1/paiements/preuves/upload`, MIME/magic-bytes, max 5 Mo, volume persistant `finances_uploads`) & aperçu Web ✅ |
 | **F-07b** | Intégration réelle **MTN MoMo Cameroun** & **Orange Money** | P0 | `🟡 Partiel` | `🟡 Partiel` | Clé d'idempotence + webhooks prêts dans `ms-finances` ; brancher les APIs opérateurs réelles (Collections / Disbursements MTN MoMo & Orange Money WebPay + vérification signature webhook) |
 | **F-07c** | Paiement carte bancaire Diaspora (Stripe / CinetPay) | P2 | `⬜ À faire` | `⬜ À faire` | Adaptateur paiement carte pour membres de la diaspora (EUR/USD → XAF) |
 | **F-07d** | Reçu numérique PDF certifié par paiement | P1 | `⬜ À faire` | `⬜ À faire` | Génération PDF téléchargeable (OpenPDF/iText) avec QR code de vérification |
@@ -102,7 +102,7 @@
 | **F-23a** | Chiffrement TLS 1.3 (HTTPS) & Reverse Proxy LuxVps | P0 | `⬜ À faire` | Nginx/Caddy + Let's Encrypt pour `njangi.cm` et `api.njangi.cm` |
 | **F-23b** | 2FA (OTP/PIN) sur transactions sensibles (décaissement du pot) | P1 | `⬜ À faire` | Exiger une confirmation OTP avant tout versement de pot |
 | **F-23c** | Audit log immuable des actions sensibles | P1 | `⬜ À faire` | Table d'audit (qui a validé/sanctionné/modifié quoi et quand) |
-| **F-23d** | Contrôle RBAC fin côté microservices (`@PreAuthorize` / rôle dans le groupe) | P0 | `⬜ À faire` | Vérifier côté serveur que seul un Trésorier valide un paiement, seul un Président inflige une sanction, etc. |
+| **F-23d** | Contrôle RBAC fin côté microservices (rôle par groupe via `X-User-Id`) | P0 | `✅ Fait` | `RbacGouvernanceService` (`ms-gouvernance`) + `FinancesRbacService` via Eureka (`ms-finances`) avec RFC 9457 HTTP 403 ✅ |
 | **F-24** | Conformité RGPD (consentement CGU, export données, suppression compte) | P1 | `⬜ À faire` | Pages mentions légales/confidentialité FR+EN + endpoints export JSON & anonymisation compte |
 | **F-25** | Accessibilité WCAG 2.1 AA + i18n FR/EN + Mode Clair/Sombre | P1 | `🟡 Partiel` | Contraste WCAG AA renforcé ✅ ; ajouter toggle Clair/Sombre (lisibilité plein soleil) + traduction EN |
 
@@ -124,9 +124,9 @@
 ## 4. Prochains Sprints Recommandés (Ordre Optimal vers la Mise en Production)
 
 1. **Sprint A — Sécurité & Fiabilité Backend (P0)**
-   - [ ] Contrôle RBAC par rôle de groupe dans `ms-gouvernance` et `ms-finances` (`F-23d`)
-   - [ ] Fix concurrence `uq_stat_groupe_session` dans `ms-engagement`
-   - [ ] Upload réel de preuve photo reçu cash (stockage fichiers) (`F-07a`)
+   - [x] Contrôle RBAC par rôle de groupe dans `ms-gouvernance` et `ms-finances` (`F-23d`)
+   - [x] Fix concurrence `uq_stat_groupe_session` dans `ms-engagement` (upsert atomique + verrou `FOR UPDATE`)
+   - [x] Upload réel de preuve photo/PDF reçu cash (`F-07a`, stockage persistant + validation magic bytes + UI Web)
 2. **Sprint B — Parcours Utilisateur Complet Web (P0)**
    - [x] Vraies Sessions & Mandats branchés sur `ms-gouvernance` + démarrage Session #1 depuis `groupe-detail`
    - [x] Page Profil utilisateur (`/profil`) avec liaison Mobile Money OTP (`F-01`)

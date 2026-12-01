@@ -1,7 +1,9 @@
 package com.njangi.gouvernance.controller;
 
 import com.njangi.gouvernance.dto.*;
+import com.njangi.gouvernance.entity.RoleMembre;
 import com.njangi.gouvernance.service.GroupeService;
+import com.njangi.gouvernance.service.RbacGouvernanceService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -18,9 +20,11 @@ import java.util.UUID;
 public class GroupeController {
 
     private final GroupeService groupeService;
+    private final RbacGouvernanceService rbacService;
 
-    public GroupeController(GroupeService groupeService) {
+    public GroupeController(GroupeService groupeService, RbacGouvernanceService rbacService) {
         this.groupeService = groupeService;
+        this.rbacService = rbacService;
     }
 
     @GetMapping
@@ -67,10 +71,12 @@ public class GroupeController {
     }
 
     @PutMapping("/{id}")
-    @Operation(summary = "Modifier les paramètres d'un groupe existant")
+    @Operation(summary = "Modifier les paramètres d'un groupe existant (Président / Créateur)")
     public ResponseEntity<ApiResponse<GroupeDto>> update(
             @PathVariable UUID id,
-            @Valid @RequestBody ModifierGroupeRequest request) {
+            @Valid @RequestBody ModifierGroupeRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        rbacService.verifierRole(id, acteurId, RoleMembre.PRESIDENT, RoleMembre.CREATEUR);
         GroupeDto dto = groupeService.update(id, request);
         return ResponseEntity.ok(ApiResponse.ok("Paramètres de la tontine mis à jour", dto));
     }
@@ -79,6 +85,14 @@ public class GroupeController {
     @Operation(summary = "Lister tous les membres adhérents à une tontine")
     public ResponseEntity<ApiResponse<List<GroupeMembreDto>>> getMembres(@PathVariable UUID id) {
         return ResponseEntity.ok(ApiResponse.ok(groupeService.getMembres(id)));
+    }
+
+    @GetMapping("/{id}/membres/{membreId}/role")
+    @Operation(summary = "Consulter le rôle et le statut d'un membre dans une tontine (utilisé par le contrôle RBAC)")
+    public ResponseEntity<ApiResponse<GroupeMembreDto>> getRoleMembre(
+            @PathVariable UUID id,
+            @PathVariable UUID membreId) {
+        return ResponseEntity.ok(ApiResponse.ok(rbacService.obtenirRoleMembre(id, membreId)));
     }
 
     @PostMapping("/{id}/membres")

@@ -231,4 +231,24 @@ class StatistiqueServiceTest {
         assertThatThrownBy(() -> statistiqueService.findByGroupeAndSession(groupeId, sessionId))
                 .isInstanceOf(StatistiqueNotFoundException.class);
     }
+
+    @Test
+    @DisplayName("Upsert atomique (ensureRowExists + verrou FOR UPDATE) utilisé sur les écritures concurrentes")
+    void testAtomicUpsertEtVerrouLigne() {
+        StatistiqueGroupe stat = new StatistiqueGroupe();
+        stat.setGroupeId(groupeId);
+        stat.setSessionId(sessionId);
+
+        when(statistiqueRepository.findByGroupeIdAndSessionIdForUpdate(groupeId, sessionId))
+                .thenReturn(Optional.of(stat));
+        when(statistiqueRepository.save(any(StatistiqueGroupe.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+
+        statistiqueService.enregistrerCotisation(groupeId, sessionId, BigDecimal.valueOf(15000), "ORANGE_MONEY");
+
+        verify(statistiqueRepository).ensureRowExists(groupeId, sessionId);
+        verify(statistiqueRepository).findByGroupeIdAndSessionIdForUpdate(groupeId, sessionId);
+        assertThat(stat.getTotalCollecte()).isEqualByComparingTo("15000");
+        assertThat(stat.getTotalMomo()).isEqualByComparingTo("15000");
+    }
 }

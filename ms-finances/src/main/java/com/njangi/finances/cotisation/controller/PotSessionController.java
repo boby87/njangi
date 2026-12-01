@@ -6,6 +6,7 @@ import com.njangi.finances.cotisation.dto.DecaisserPotRequest;
 import com.njangi.finances.cotisation.dto.PlanifierTourPotRequest;
 import com.njangi.finances.cotisation.dto.PotSessionDto;
 import com.njangi.finances.cotisation.service.PotSessionService;
+import com.njangi.finances.security.FinancesRbacService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -22,34 +23,44 @@ import java.util.UUID;
 public class PotSessionController {
 
     private final PotSessionService potSessionService;
+    private final FinancesRbacService rbacService;
 
-    public PotSessionController(PotSessionService potSessionService) {
+    public PotSessionController(PotSessionService potSessionService, FinancesRbacService rbacService) {
         this.potSessionService = potSessionService;
+        this.rbacService = rbacService;
     }
 
     @PostMapping("/planifier")
-    @Operation(summary = "Planifier le tour de passage du pot pour une session complète")
+    @Operation(summary = "Planifier le tour de passage du pot pour une session complète (Président / Trésorier / Créateur)")
     public ResponseEntity<ApiResponse<List<PotSessionDto>>> planifierTourPot(
-            @Valid @RequestBody PlanifierTourPotRequest request) {
+            @Valid @RequestBody PlanifierTourPotRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        rbacService.verifierRole(request.groupeId(), acteurId, "PRESIDENT", "TRESORIER", "CREATEUR");
         List<PotSessionDto> dtos = potSessionService.planifierTourPot(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success(dtos, dtos.size() + " tours de pot planifiés avec succès"));
     }
 
     @PutMapping("/{id}/attribuer")
-    @Operation(summary = "Attribuer le pot rotatif à un bénéficiaire lors d'une réunion")
+    @Operation(summary = "Attribuer le pot rotatif à un bénéficiaire lors d'une réunion (Président / Trésorier / Créateur)")
     public ResponseEntity<ApiResponse<PotSessionDto>> attribuerPot(
             @PathVariable UUID id,
-            @Valid @RequestBody AttribuerPotRequest request) {
+            @Valid @RequestBody AttribuerPotRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        PotSessionDto pot = potSessionService.obtenirParId(id);
+        rbacService.verifierRole(pot.groupeId(), acteurId, "PRESIDENT", "TRESORIER", "CREATEUR");
         PotSessionDto dto = potSessionService.attribuerPot(id, request);
         return ResponseEntity.ok(ApiResponse.success(dto, "Pot attribué avec succès"));
     }
 
     @PutMapping("/{id}/decaisser")
-    @Operation(summary = "Enregistrer le décaissement du pot par le trésorier (Cash ou Mobile Money)")
+    @Operation(summary = "Enregistrer le décaissement du pot par le Trésorier (Trésorier / Président / Créateur)")
     public ResponseEntity<ApiResponse<PotSessionDto>> decaisserPot(
             @PathVariable UUID id,
-            @Valid @RequestBody DecaisserPotRequest request) {
+            @Valid @RequestBody DecaisserPotRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        PotSessionDto pot = potSessionService.obtenirParId(id);
+        rbacService.verifierRole(pot.groupeId(), acteurId, "TRESORIER", "PRESIDENT", "CREATEUR");
         PotSessionDto dto = potSessionService.decaisserPot(id, request);
         return ResponseEntity.ok(ApiResponse.success(dto, "Décaissement du pot enregistré avec succès"));
     }

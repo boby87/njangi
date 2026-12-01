@@ -3,6 +3,7 @@ package com.njangi.finances.paiement.controller;
 import com.njangi.finances.common.ApiResponse;
 import com.njangi.finances.paiement.dto.*;
 import com.njangi.finances.paiement.service.PaiementService;
+import com.njangi.finances.security.FinancesRbacService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -19,9 +20,11 @@ import java.util.UUID;
 public class PaiementController {
 
     private final PaiementService paiementService;
+    private final FinancesRbacService rbacService;
 
-    public PaiementController(PaiementService paiementService) {
+    public PaiementController(PaiementService paiementService, FinancesRbacService rbacService) {
         this.paiementService = paiementService;
+        this.rbacService = rbacService;
     }
 
     @PostMapping("/cash")
@@ -34,10 +37,13 @@ public class PaiementController {
     }
 
     @PutMapping("/{id}/valider-cash")
-    @Operation(summary = "Valider ou rejeter un paiement en espèces (action réservée au trésorier, met à jour la cotisation ACID)")
+    @Operation(summary = "Valider ou rejeter un paiement en espèces (action réservée au Trésorier / Président, ACID)")
     public ResponseEntity<ApiResponse<PaiementDto>> validerPaiementCash(
             @PathVariable UUID id,
-            @Valid @RequestBody ValiderPaiementCashRequest request) {
+            @Valid @RequestBody ValiderPaiementCashRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        PaiementDto existant = paiementService.obtenirParId(id);
+        rbacService.verifierRole(existant.groupeId(), acteurId, "TRESORIER", "PRESIDENT", "CREATEUR");
         PaiementDto dto = paiementService.validerPaiementCash(id, request);
         String message = request.valide() ? "Paiement Cash validé avec succès" : "Paiement Cash rejeté";
         return ResponseEntity.ok(ApiResponse.success(dto, message));

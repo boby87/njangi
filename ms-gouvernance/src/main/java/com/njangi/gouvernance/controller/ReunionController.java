@@ -1,8 +1,10 @@
 package com.njangi.gouvernance.controller;
 
 import com.njangi.gouvernance.dto.*;
+import com.njangi.gouvernance.entity.RoleMembre;
 import com.njangi.gouvernance.entity.StatutReunion;
 import com.njangi.gouvernance.service.PresenceService;
+import com.njangi.gouvernance.service.RbacGouvernanceService;
 import com.njangi.gouvernance.service.ReunionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -21,10 +23,14 @@ public class ReunionController {
 
     private final ReunionService reunionService;
     private final PresenceService presenceService;
+    private final RbacGouvernanceService rbacService;
 
-    public ReunionController(ReunionService reunionService, PresenceService presenceService) {
+    public ReunionController(ReunionService reunionService,
+                             PresenceService presenceService,
+                             RbacGouvernanceService rbacService) {
         this.reunionService = reunionService;
         this.presenceService = presenceService;
+        this.rbacService = rbacService;
     }
 
     @GetMapping
@@ -54,53 +60,70 @@ public class ReunionController {
     }
 
     @PostMapping
-    @Operation(summary = "Planifier une nouvelle réunion de tontine")
-    public ResponseEntity<ApiResponse<ReunionDto>> create(@Valid @RequestBody CreateReunionRequest request) {
+    @Operation(summary = "Planifier une nouvelle réunion de tontine (Président / Secrétaire / Créateur)")
+    public ResponseEntity<ApiResponse<ReunionDto>> create(
+            @Valid @RequestBody CreateReunionRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        rbacService.verifierRole(request.groupeId(), acteurId, RoleMembre.PRESIDENT, RoleMembre.SECRETAIRE, RoleMembre.CREATEUR);
         ReunionDto dto = reunionService.create(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok("Réunion planifiée avec succès", dto));
     }
 
     @PutMapping("/{id}")
-    @Operation(summary = "Modifier une réunion existante")
+    @Operation(summary = "Modifier une réunion existante (Président / Secrétaire / Créateur)")
     public ResponseEntity<ApiResponse<ReunionDto>> update(
             @PathVariable UUID id,
-            @Valid @RequestBody UpdateReunionRequest request) {
+            @Valid @RequestBody UpdateReunionRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        rbacService.verifierRoleParReunion(id, acteurId, RoleMembre.PRESIDENT, RoleMembre.SECRETAIRE, RoleMembre.CREATEUR);
         return ResponseEntity.ok(ApiResponse.ok("Réunion mise à jour", reunionService.update(id, request)));
     }
 
     @PutMapping("/{id}/demarrer")
-    @Operation(summary = "Démarrer la séance en direct (passe le statut à EN_COURS)")
-    public ResponseEntity<ApiResponse<ReunionDto>> demarrer(@PathVariable UUID id) {
+    @Operation(summary = "Démarrer la séance en direct (Président / Secrétaire / Créateur)")
+    public ResponseEntity<ApiResponse<ReunionDto>> demarrer(
+            @PathVariable UUID id,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        rbacService.verifierRoleParReunion(id, acteurId, RoleMembre.PRESIDENT, RoleMembre.SECRETAIRE, RoleMembre.CREATEUR);
         return ResponseEntity.ok(ApiResponse.ok("Séance démarrée en direct", reunionService.demarrerReunion(id)));
     }
 
     @PutMapping("/{id}/cloturer")
-    @Operation(summary = "Clôturer la séance et enregistrer le procès-verbal final (passe à TERMINEE)")
+    @Operation(summary = "Clôturer la séance et enregistrer le procès-verbal final (Président / Secrétaire / Créateur)")
     public ResponseEntity<ApiResponse<ReunionDto>> cloturer(
             @PathVariable UUID id,
-            @RequestBody(required = false) CloturerReunionRequest request) {
+            @RequestBody(required = false) CloturerReunionRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        rbacService.verifierRoleParReunion(id, acteurId, RoleMembre.PRESIDENT, RoleMembre.SECRETAIRE, RoleMembre.CREATEUR);
         return ResponseEntity.ok(ApiResponse.ok("Réunion clôturée avec succès", reunionService.terminerReunion(id, request)));
     }
 
     @PutMapping("/{id}/annuler")
-    @Operation(summary = "Annuler une réunion")
-    public ResponseEntity<ApiResponse<ReunionDto>> annuler(@PathVariable UUID id) {
+    @Operation(summary = "Annuler une réunion (Président / Créateur)")
+    public ResponseEntity<ApiResponse<ReunionDto>> annuler(
+            @PathVariable UUID id,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        rbacService.verifierRoleParReunion(id, acteurId, RoleMembre.PRESIDENT, RoleMembre.CREATEUR);
         return ResponseEntity.ok(ApiResponse.ok("Réunion annulée", reunionService.annulerReunion(id)));
     }
 
     @PutMapping("/{id}/ordre-du-jour")
-    @Operation(summary = "Mettre à jour l'ordre du jour officiel (par le Président)")
+    @Operation(summary = "Mettre à jour l'ordre du jour officiel (Président / Secrétaire / Créateur)")
     public ResponseEntity<ApiResponse<ReunionDto>> updateOrdreJour(
             @PathVariable UUID id,
-            @Valid @RequestBody UpdateOrdreJourRequest request) {
+            @Valid @RequestBody UpdateOrdreJourRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        rbacService.verifierRoleParReunion(id, acteurId, RoleMembre.PRESIDENT, RoleMembre.SECRETAIRE, RoleMembre.CREATEUR);
         return ResponseEntity.ok(ApiResponse.ok("Ordre du jour mis à jour", reunionService.updateOrdreJour(id, request.ordreJour())));
     }
 
     @PutMapping("/{id}/compte-rendu")
-    @Operation(summary = "Rédiger ou modifier le compte-rendu / PV (par le Secrétaire)")
+    @Operation(summary = "Rédiger ou modifier le compte-rendu / PV (Secrétaire / Président / Créateur)")
     public ResponseEntity<ApiResponse<ReunionDto>> updateCompteRendu(
             @PathVariable UUID id,
-            @RequestBody CloturerReunionRequest request) {
+            @RequestBody CloturerReunionRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        rbacService.verifierRoleParReunion(id, acteurId, RoleMembre.SECRETAIRE, RoleMembre.PRESIDENT, RoleMembre.CREATEUR);
         return ResponseEntity.ok(ApiResponse.ok("Compte-rendu mis à jour", reunionService.updateCompteRendu(id, request.compteRendu())));
     }
 
@@ -117,19 +140,23 @@ public class ReunionController {
     }
 
     @PostMapping("/{id}/presences")
-    @Operation(summary = "Enregistrer la présence d'un membre individuel")
+    @Operation(summary = "Enregistrer la présence d'un membre individuel (Secrétaire / Président / Créateur)")
     public ResponseEntity<ApiResponse<PresenceDto>> enregistrerPresence(
             @PathVariable UUID id,
-            @Valid @RequestBody EnregistrerPresenceRequest request) {
+            @Valid @RequestBody EnregistrerPresenceRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        rbacService.verifierRoleParReunion(id, acteurId, RoleMembre.SECRETAIRE, RoleMembre.PRESIDENT, RoleMembre.CREATEUR);
         PresenceDto dto = presenceService.enregistrerPresence(id, request);
         return ResponseEntity.ok(ApiResponse.ok("Présence enregistrée", dto));
     }
 
     @PostMapping("/{id}/presences/batch")
-    @Operation(summary = "Émarger l'appel complet des membres en une seule requête (Batch)")
+    @Operation(summary = "Émarger l'appel complet des membres en une seule requête (Secrétaire / Président / Créateur)")
     public ResponseEntity<ApiResponse<List<PresenceDto>>> enregistrerPresencesBatch(
             @PathVariable UUID id,
-            @Valid @RequestBody BatchPresencesRequest request) {
+            @Valid @RequestBody BatchPresencesRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        rbacService.verifierRoleParReunion(id, acteurId, RoleMembre.SECRETAIRE, RoleMembre.PRESIDENT, RoleMembre.CREATEUR);
         List<PresenceDto> list = presenceService.enregistrerPresencesBatch(id, request);
         return ResponseEntity.ok(ApiResponse.ok("Émargement par lot enregistré", list));
     }

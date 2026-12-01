@@ -227,9 +227,11 @@ public class GroupeService {
             return;
         }
         GroupeMembre acteur = groupeMembreRepository.findByGroupeIdAndMembreId(groupeId, acteurId)
-                .orElseThrow(() -> new BusinessException("Vous n'êtes pas membre de cette tontine"));
+                .orElseThrow(() -> new com.njangi.gouvernance.exception.ForbiddenException(
+                        "Accès refusé : vous n'êtes pas membre de cette tontine"));
         if (acteur.getRole() != RoleMembre.PRESIDENT && acteur.getRole() != RoleMembre.CREATEUR) {
-            throw new BusinessException("Seul le Président ou le Créateur du groupe peut gérer les rôles et les membres");
+            throw new com.njangi.gouvernance.exception.ForbiddenException(
+                    "Accès refusé : seul le Président ou le Créateur du groupe peut gérer les rôles et les membres");
         }
     }
 
