@@ -2,7 +2,9 @@ package com.njangi.engagement.notification.controller;
 
 import com.njangi.engagement.common.ApiResponse;
 import com.njangi.engagement.notification.dto.EnvoyerNotificationRequest;
+import com.njangi.engagement.notification.dto.EnvoyerRelanceEmailRequest;
 import com.njangi.engagement.notification.dto.NotificationDto;
+import com.njangi.engagement.notification.entity.Canal;
 import com.njangi.engagement.notification.service.NotificationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -32,6 +34,42 @@ public class NotificationController {
         NotificationDto dto = notificationService.envoyer(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success(dto, "Notification envoyée avec succès"));
+    }
+
+    @PostMapping("/relance-email")
+    @Operation(summary = "Envoyer une relance ou convocation par Email (SMTP) + In-App (F-17)")
+    public ResponseEntity<ApiResponse<NotificationDto>> envoyerRelanceEmail(
+            @Valid @RequestBody EnvoyerRelanceEmailRequest request) {
+        NotificationDto inApp = notificationService.envoyer(new EnvoyerNotificationRequest(
+                request.destinataireId(),
+                request.groupeId(),
+                Canal.IN_APP,
+                "RELANCE_COTISATION",
+                request.sujet(),
+                request.message(),
+                request.referenceObjet(),
+                request.typeObjet() != null ? request.typeObjet() : "RELANCE",
+                request.email()
+        ));
+
+        if (request.email() != null && !request.email().isBlank()) {
+            NotificationDto emailDto = notificationService.envoyer(new EnvoyerNotificationRequest(
+                    request.destinataireId(),
+                    request.groupeId(),
+                    Canal.EMAIL,
+                    "RELANCE_COTISATION_EMAIL",
+                    request.sujet(),
+                    request.message(),
+                    request.referenceObjet(),
+                    request.typeObjet() != null ? request.typeObjet() : "RELANCE",
+                    request.email().trim()
+            ));
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(ApiResponse.success(emailDto, "Relance envoyée par Email et notification In-App"));
+        }
+
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success(inApp, "Notification In-App de relance envoyée (aucun email renseigné)"));
     }
 
     @GetMapping("/destinataire/{destinataireId}")

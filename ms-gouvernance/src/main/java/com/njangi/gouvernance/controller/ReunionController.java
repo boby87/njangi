@@ -3,13 +3,17 @@ package com.njangi.gouvernance.controller;
 import com.njangi.gouvernance.dto.*;
 import com.njangi.gouvernance.entity.RoleMembre;
 import com.njangi.gouvernance.entity.StatutReunion;
+import com.njangi.gouvernance.service.GroupeService;
 import com.njangi.gouvernance.service.PresenceService;
+import com.njangi.gouvernance.service.PvPdfService;
 import com.njangi.gouvernance.service.RbacGouvernanceService;
 import com.njangi.gouvernance.service.ReunionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -24,13 +28,19 @@ public class ReunionController {
     private final ReunionService reunionService;
     private final PresenceService presenceService;
     private final RbacGouvernanceService rbacService;
+    private final GroupeService groupeService;
+    private final PvPdfService pvPdfService;
 
     public ReunionController(ReunionService reunionService,
                              PresenceService presenceService,
-                             RbacGouvernanceService rbacService) {
+                             RbacGouvernanceService rbacService,
+                             GroupeService groupeService,
+                             PvPdfService pvPdfService) {
         this.reunionService = reunionService;
         this.presenceService = presenceService;
         this.rbacService = rbacService;
+        this.groupeService = groupeService;
+        this.pvPdfService = pvPdfService;
     }
 
     @GetMapping
@@ -131,6 +141,21 @@ public class ReunionController {
     @Operation(summary = "Calculer le quorum et statistiques de présence de la séance")
     public ResponseEntity<ApiResponse<QuorumDto>> calculerQuorum(@PathVariable UUID id) {
         return ResponseEntity.ok(ApiResponse.ok(presenceService.calculerQuorum(id)));
+    }
+
+    @GetMapping(value = "/{id}/pv-pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    @Operation(summary = "Télécharger le Procès-Verbal (PV) officiel de la réunion au format PDF (F-13)")
+    public ResponseEntity<byte[]> telechargerPvPdf(@PathVariable UUID id) {
+        ReunionDto reunion = reunionService.findById(id);
+        GroupeDto groupe = groupeService.findById(reunion.groupeId());
+        QuorumDto quorum = presenceService.calculerQuorum(id);
+        List<PresenceDto> presences = presenceService.getPresences(id);
+        byte[] pdfBytes = pvPdfService.genererPvPdf(reunion, groupe, quorum, presences);
+        String filename = "pv-njangi-" + id.toString().substring(0, 8) + ".pdf";
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                .body(pdfBytes);
     }
 
     @GetMapping("/{id}/presences")

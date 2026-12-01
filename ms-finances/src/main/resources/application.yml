@@ -69,6 +69,10 @@ njangi:
     enabled: ${NJANGI_RBAC_ENABLED:true}
   services:
     gouvernance-url: ${MS_GOUVERNANCE_URL:http://ms-gouvernance}
+  webhooks:
+    verify-signature: ${NJANGI_WEBHOOK_VERIFY_SIGNATURE:false}
+    mtn-secret: ${MTN_MOMO_WEBHOOK_SECRET:}
+    orange-secret: ${ORANGE_MONEY_WEBHOOK_SECRET:}
 
 springdoc:
   api-docs:

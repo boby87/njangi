@@ -3,11 +3,15 @@ package com.njangi.finances.paiement.controller;
 import com.njangi.finances.common.ApiResponse;
 import com.njangi.finances.paiement.dto.*;
 import com.njangi.finances.paiement.service.PaiementService;
+import com.njangi.finances.paiement.service.RecuPdfService;
+import com.njangi.finances.paiement.service.WebhookSignatureVerifier;
 import com.njangi.finances.security.FinancesRbacService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -21,10 +25,17 @@ public class PaiementController {
 
     private final PaiementService paiementService;
     private final FinancesRbacService rbacService;
+    private final RecuPdfService recuPdfService;
+    private final WebhookSignatureVerifier webhookSignatureVerifier;
 
-    public PaiementController(PaiementService paiementService, FinancesRbacService rbacService) {
+    public PaiementController(PaiementService paiementService,
+                              FinancesRbacService rbacService,
+                              RecuPdfService recuPdfService,
+                              WebhookSignatureVerifier webhookSignatureVerifier) {
         this.paiementService = paiementService;
         this.rbacService = rbacService;
+        this.recuPdfService = recuPdfService;
+        this.webhookSignatureVerifier = webhookSignatureVerifier;
     }
 
     @PostMapping("/cash")
@@ -59,12 +70,26 @@ public class PaiementController {
     }
 
     @PostMapping("/webhooks/{operateur}")
-    @Operation(summary = "Webhook de notification idempotent pour MTN MoMo et Orange Money")
+    @Operation(summary = "Webhook de notification idempotent pour MTN MoMo et Orange Money (avec vérification HMAC-SHA256)")
     public ResponseEntity<ApiResponse<PaiementDto>> traiterWebhook(
             @PathVariable String operateur,
-            @Valid @RequestBody WebhookPaiementRequest request) {
+            @Valid @RequestBody WebhookPaiementRequest request,
+            @RequestHeader(value = "X-Njangi-Webhook-Signature", required = false) String signature) {
+        webhookSignatureVerifier.verifier(operateur, request, signature);
         PaiementDto dto = paiementService.traiterWebhook(operateur, request);
         return ResponseEntity.ok(ApiResponse.success(dto, "Notification webhook traitée avec succès"));
+    }
+
+    @GetMapping(value = "/{id}/recu-pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    @Operation(summary = "Télécharger le reçu de paiement PDF certifié avec empreinte SHA-256 (F-07d)")
+    public ResponseEntity<byte[]> telechargerRecuPdf(@PathVariable UUID id) {
+        PaiementDto paiement = paiementService.obtenirParId(id);
+        byte[] pdfBytes = recuPdfService.genererRecuPdf(paiement);
+        String filename = "recu-njangi-" + (paiement.reference() != null ? paiement.reference() : id) + ".pdf";
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                .body(pdfBytes);
     }
 
     @GetMapping("/{id}")

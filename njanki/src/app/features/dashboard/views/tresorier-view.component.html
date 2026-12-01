@@ -105,6 +105,17 @@
 
   </div>
 
+  @if (actionMessage()) {
+    <div class="p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-200 text-xs" role="status">
+      ✓ {{ actionMessage() }}
+    </div>
+  }
+  @if (actionErreur()) {
+    <div class="p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-200 text-xs" role="alert">
+      ⚠️ {{ actionErreur() }}
+    </div>
+  }
+
   <!-- Tableaux de travail du Trésorier -->
   <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
     
@@ -139,9 +150,10 @@
                 <app-amount-badge [amount]="cot.montantAttenduXaf" variant="danger" size="md"></app-amount-badge>
                 <button 
                   type="button" 
-                  (click)="relancerMembre(cot.membreNom)"
-                  class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 transition-colors">
-                  Relancer SMS
+                  (click)="relancerMembre(cot)"
+                  [disabled]="actionEnCoursId() === cot.id"
+                  class="px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-200 bg-amber-600/20 hover:bg-amber-600/35 border border-amber-500/35 transition-colors disabled:opacity-50">
+                  {{ actionEnCoursId() === cot.id ? 'Envoi...' : '✉️ Relancer Email' }}
                 </button>
               </div>
             </div>
@@ -178,8 +190,16 @@
               </div>
             </div>
 
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-1.5">
               <app-amount-badge [amount]="pay.montantXaf" variant="success" size="sm"></app-amount-badge>
+              <button
+                type="button"
+                (click)="telechargerRecuPdf(pay.id, pay.referenceTransaction)"
+                [disabled]="actionEnCoursId() === pay.id"
+                title="Télécharger le reçu PDF certifié"
+                class="px-2 py-1 rounded-lg text-[10px] font-semibold bg-emerald-600/20 text-emerald-300 hover:bg-emerald-600/35 border border-emerald-500/30 transition-colors disabled:opacity-50">
+                📄 PDF
+              </button>
               @if (pay.preuveUrl) {
                 <button 
                   type="button" 

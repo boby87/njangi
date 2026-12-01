@@ -1,6 +1,9 @@
-import { Component, computed, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { AuthService } from '@core/services/auth.service';
+import { DocumentPdfService } from '@core/services/document-pdf.service';
 import { TontineStateService } from '@core/services/tontine-state.service';
 import { AmountBadgeComponent } from '@shared/ui/amount-badge/amount-badge.component';
 import { StatusBadgeComponent } from '@shared/ui/status-badge/status-badge.component';
@@ -15,6 +18,9 @@ import { StatusBadgeComponent } from '@shared/ui/status-badge/status-badge.compo
 })
 export class MembreViewComponent {
   readonly tontineService = inject(TontineStateService);
+  private readonly authService = inject(AuthService);
+  private readonly documentPdfService = inject(DocumentPdfService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly groupe = this.tontineService.groupeActif;
   readonly mesCotisations = this.tontineService.mesCotisations;
@@ -22,6 +28,8 @@ export class MembreViewComponent {
   readonly potEnCours = this.tontineService.potEnCours;
   readonly stats = this.tontineService.statsGroupeActif;
   readonly prochaineReunion = this.tontineService.prochaineReunion;
+
+  readonly telechargementId = signal<string | null>(null);
 
   readonly derniersMouvements = computed(() => {
     const gid = this.groupe().id;
@@ -40,4 +48,15 @@ export class MembreViewComponent {
     const total = this.stats().soldeTotal;
     return total > 0 ? Math.max(0, 100 - this.pourcentageCash()) : 0;
   });
+
+  telechargerRecuPdf(paiementId: string, reference?: string): void {
+    if (this.authService.estModeDemo()) {
+      return;
+    }
+    this.telechargementId.set(paiementId);
+    this.documentPdfService
+      .telechargerRecuPaiement(paiementId, reference)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.telechargementId.set(null));
+  }
 }

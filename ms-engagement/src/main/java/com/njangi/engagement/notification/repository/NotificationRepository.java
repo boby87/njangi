@@ -20,6 +20,8 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
 
     List<Notification> findByDestinataireIdAndStatut(UUID destinataireId, StatutNotification statut);
 
+    List<Notification> findByStatut(StatutNotification statut);
+
     long countByDestinataireIdAndLueFalse(UUID destinataireId);
 
     @Modifying

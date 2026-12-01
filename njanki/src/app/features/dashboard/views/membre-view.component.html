@@ -264,6 +264,14 @@
             </div>
             <div class="flex items-center gap-2 shrink-0">
               <app-amount-badge [amount]="pay.montantXaf" [variant]="pay.statut === 'VALIDE' ? 'success' : 'warning'" size="sm"></app-amount-badge>
+              <button
+                type="button"
+                (click)="telechargerRecuPdf(pay.id, pay.referenceTransaction)"
+                [disabled]="telechargementId() === pay.id"
+                title="Télécharger le reçu PDF certifié"
+                class="px-2 py-1 rounded-lg text-[10px] font-semibold bg-emerald-600/20 text-emerald-300 hover:bg-emerald-600/35 border border-emerald-500/30 transition-colors disabled:opacity-50">
+                📄 PDF
+              </button>
             </div>
           </div>
         } @empty {

@@ -1,0 +1,96 @@
+import { Injectable, PLATFORM_ID, inject } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
+import { Observable, catchError, map, of } from 'rxjs';
+import { ApiResponse } from '@shared/models/api-response.model';
+import { environment } from '../../../environments/environment';
+
+export interface RelanceEmailPayload {
+  destinataireId: string;
+  groupeId?: string;
+  email?: string;
+  sujet: string;
+  message: string;
+  typeObjet?: string;
+  referenceObjet?: string;
+}
+
+@Injectable({
+  providedIn: 'root',
+})
+export class DocumentPdfService {
+  private readonly http = inject(HttpClient);
+  private readonly platformId = inject(PLATFORM_ID);
+
+  telechargerRecuPaiement(
+    paiementId: string,
+    reference?: string
+  ): Observable<{ succes: boolean; message: string }> {
+    const filename = `recu-njangi-${reference || paiementId.substring(0, 8)}.pdf`;
+    return this.telechargerBlob(
+      `${environment.apiUrl}/paiements/${paiementId}/recu-pdf`,
+      filename
+    );
+  }
+
+  telechargerPvReunion(
+    reunionId: string,
+    numeroOrdre?: number
+  ): Observable<{ succes: boolean; message: string }> {
+    const suffix = numeroOrdre ? `seance-${numeroOrdre}` : reunionId.substring(0, 8);
+    const filename = `pv-njangi-${suffix}.pdf`;
+    return this.telechargerBlob(
+      `${environment.apiUrl}/reunions/${reunionId}/pv-pdf`,
+      filename
+    );
+  }
+
+  envoyerRelanceEmail(
+    payload: RelanceEmailPayload
+  ): Observable<{ succes: boolean; message: string }> {
+    return this.http
+      .post<ApiResponse<unknown>>(`${environment.apiUrl}/notifications/relance-email`, payload)
+      .pipe(
+        map((res) => ({
+          succes: Boolean(res?.success ?? true),
+          message: res?.message || 'Relance envoyée avec succès.',
+        })),
+        catchError((err: { error?: { detail?: string; message?: string }; message?: string }) =>
+          of({
+            succes: false,
+            message:
+              err?.error?.detail ||
+              err?.error?.message ||
+              "Impossible d'envoyer la relance par email.",
+          })
+        )
+      );
+  }
+
+  private telechargerBlob(
+    url: string,
+    filename: string
+  ): Observable<{ succes: boolean; message: string }> {
+    return this.http.get(url, { responseType: 'blob' }).pipe(
+      map((blob) => {
+        if (isPlatformBrowser(this.platformId)) {
+          const objectUrl = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = objectUrl;
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          setTimeout(() => URL.revokeObjectURL(objectUrl), 2000);
+        }
+        return { succes: true, message: `Document ${filename} téléchargé.` };
+      }),
+      catchError(() =>
+        of({
+          succes: false,
+          message: 'Impossible de générer le PDF pour cet élément (vérifiez la connexion serveur).',
+        })
+      )
+    );
+  }
+}

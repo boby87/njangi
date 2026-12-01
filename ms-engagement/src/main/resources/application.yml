@@ -72,6 +72,9 @@ njangi:
   mail:
     from: ${SMTP_FROM:no-reply@njangi.cm}
     from-name: ${SMTP_FROM_NAME:Plateforme Njangi}
+  scheduler:
+    enabled: ${NJANGI_SCHEDULER_ENABLED:true}
+    rappels-cron: ${NJANGI_RAPPELS_CRON:0 0 8 * * *}
 
 eureka:
   client:

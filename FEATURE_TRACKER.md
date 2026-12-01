@@ -57,7 +57,7 @@
 | **F-07a** | Paiement Cash par Trésorier + preuve photo obligatoire | P0 | `✅ Fait` | `✅ Fait` | Règle métier + transaction ACID + upload multipart sécurisé (`/api/v1/paiements/preuves/upload`, MIME/magic-bytes, max 5 Mo, volume persistant `finances_uploads`) & aperçu Web ✅ |
 | **F-07b** | Intégration réelle **MTN MoMo Cameroun** & **Orange Money** | P0 | `🟡 Partiel` | `🟡 Partiel` | Clé d'idempotence + webhooks prêts dans `ms-finances` ; brancher les APIs opérateurs réelles (Collections / Disbursements MTN MoMo & Orange Money WebPay + vérification signature webhook) |
 | **F-07c** | Paiement carte bancaire Diaspora (Stripe / CinetPay) | P2 | `⬜ À faire` | `⬜ À faire` | Adaptateur paiement carte pour membres de la diaspora (EUR/USD → XAF) |
-| **F-07d** | Reçu numérique PDF certifié par paiement | P1 | `⬜ À faire` | `⬜ À faire` | Génération PDF téléchargeable (OpenPDF/iText) avec QR code de vérification |
+| **F-07d** | Reçu numérique PDF certifié par paiement | P1 | `✅ Fait` | `✅ Fait` | OpenPDF (`GET /api/v1/paiements/{id}/recu-pdf`) avec empreinte SHA-256 + boutons téléchargement Web Trésorier & Membre ✅ |
 | **F-08** | Suivi des cotisations multi-caisses (Pot, Secours, Réserve) | P0 | `✅ Fait` | `✅ Fait` | Statuts `EN_ATTENTE`, `PARTIEL`, `PAYE`, `EN_RETARD`, `PENALISE` ✅ ; ajouter génération automatique en début de séance + rappels automatiques |
 | **F-09** | Gestion des pénalités (barèmes, auto/manuel, historique) | P0 | `✅ Fait` | `✅ Fait` | Barèmes + sanction auto sur retard + règlement ACID ✅ |
 
@@ -73,7 +73,7 @@
 | ID | Fonctionnalité | Priorité | Backend | Web (`njanki/`) | Détails & Reste à faire |
 |---|---|---|---|---|---|
 | **F-12** | Cotisations événementielles (mariage, deuil, maladie, montant libre) | P1 | `🟡 Partiel` | `🟡 Partiel` | Types de cotisations configurables (`SECOURS_DECES`, etc.) ✅ ; ajouter cotisations ponctuelles à montant libre et participation optionnelle |
-| **F-13** | Réunion live, émargement, quorum & Compte-rendu PDF | P1 | `🟡 Partiel` | `🟡 Partiel` | Émargement, ordre du jour, quorum, rédaction PV ✅ ; ajouter **export PDF réel** du procès-verbal + envoi automatique par email à la clôture |
+| **F-13** | Réunion live, émargement, quorum & Compte-rendu PDF | P1 | `✅ Fait` | `✅ Fait` | Émargement, ordre du jour, quorum, rédaction PV + export PDF officiel (`GET /api/v1/reunions/{id}/pv-pdf`) & bouton Web ✅ |
 | **F-14** | Chat de groupe (messages, annonces épinglées, partage documents) | P2 | `⬜ À faire` | `⬜ À faire` | Messagerie WebSocket/SSE par groupe + annonces épinglées du Président |
 
 ### 3.6 Notifications Multi-Canaux (`ms-engagement`)
@@ -82,7 +82,7 @@
 |---|---|---|---|---|---|
 | **F-15** | Notifications In-App & Push (centre de notifications Web + FCM) | P1 | `🟡 Partiel` | `✅ Fait` | Persistance Kafka → `engagement.notification` + cloche In-App temps réel dans la navbar Web (compteur + marquage lu) ✅ ; reste : connecteur Firebase FCM réel |
 | **F-16** | Notifications SMS réelles (OTP + fallback hors-ligne) | P0 | `🟡 Partiel` | `N/A` | Architecture prête dans `ms-engagement` ; brancher passerelle SMS Cameroun (Nexah / Orange SMS API / Twilio) |
-| **F-17** | Notifications Email réelles (OTP, bienvenue, reset, convocations, PV) | P1 | `🟡 Partiel` | `N/A` | SMTP réel (Gmail/Brevo/Resend) + templates HTML (`EmailService`) câblés sur `OTP_DEMANDE`, `RESET_MOT_DE_PASSE` et `UTILISATEUR_INSCRIT` ✅ ; reste : scheduler rappels `J-3 / J-1 / Jour J` et envoi PV PDF |
+| **F-17** | Notifications Email réelles (OTP, bienvenue, reset, relances, rappels) | P1 | `✅ Fait` | `✅ Fait` | SMTP réel LWS/Brevo/Gmail + templates HTML + relance directe (`POST /api/v1/notifications/relance-email`) + scheduler de reprise (`RappelNotificationScheduler`) ✅ |
 
 ### 3.7 Tableaux de bord & Statistiques (`ms-engagement` · `njanki/`)
 
@@ -133,9 +133,9 @@
    - [x] Système d'invitations par lien partageable (`/rejoindre/:code`) + bouton lien WhatsApp (`F-04`)
    - [x] Centre de notifications In-App (cloche dans la navbar branchée sur `ms-engagement`) (`F-15`)
 3. **Sprint C — Intégrations Réelles Cameroun (P0/P1)**
-   - [ ] Fournisseur SMS réel pour OTP (`F-16`) + SMTP réel pour Emails (`F-17`)
-   - [ ] Connecteurs API **MTN MoMo** & **Orange Money** + signature webhooks (`F-07b`)
-   - [ ] Export PDF réel (PV de réunion `F-13` & Reçus de paiement `F-07d`)
+   - [x] SMTP réel pour Emails (`F-17`, LWS/Brevo/Gmail + relance directe + scheduler reprise) ; reste : fournisseur SMS réel OTP (`F-16`)
+   - [x] Sécurité webhooks Mobile Money HMAC-SHA256 (`F-07b`) ; reste : connecteurs live opérateurs MTN MoMo / Orange Money WebPay
+   - [x] Export PDF réel (PV de réunion `F-13` & Reçus de paiement certifiés SHA-256 `F-07d`)
 4. **Sprint D — Déploiement Production LuxVps (P0)**
    - [ ] `docker-compose.prod.yml` + Reverse-proxy HTTPS (Caddy/Nginx) + backups PostgreSQL (`F-23a`)
    - [ ] CI/CD GitHub Actions + Conformité RGPD (`F-24`) + Mode Clair/Sombre (`F-25`)
