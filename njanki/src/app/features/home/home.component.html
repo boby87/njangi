@@ -1,0 +1,539 @@
+<div class="min-h-screen bg-slate-950 text-slate-100 relative overflow-x-hidden">
+
+  <!-- Halos décoratifs subtils émeraude & or -->
+  <div class="pointer-events-none absolute -top-40 -left-32 w-[28rem] h-[28rem] rounded-full bg-emerald-600/15 blur-3xl"></div>
+  <div class="pointer-events-none absolute top-40 -right-40 w-[30rem] h-[30rem] rounded-full bg-amber-500/10 blur-3xl"></div>
+
+  <!-- ================= BARRE DE NAVIGATION PUBLIQUE ================= -->
+  <header class="sticky top-0 z-40 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-xl">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+
+      <!-- Marque Njangi -->
+      <a routerLink="/" class="flex items-center gap-2.5 group shrink-0">
+        <app-brand-logo size="md" class="group-hover:scale-105 transition-transform"></app-brand-logo>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-lg font-extrabold tracking-tight text-white font-heading">NJANGI</span>
+            <span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">CMR</span>
+          </div>
+          <p class="text-[10px] text-slate-400 hidden sm:block font-medium">
+            {{ i18n.isEn() ? 'Governance & Rotating Savings' : 'Gouvernance & Tontines' }}
+          </p>
+        </div>
+      </a>
+
+      <!-- Liens de sections (desktop) -->
+      <nav class="hidden lg:flex items-center gap-6 text-xs font-semibold text-slate-300">
+        <a href="#apercu" class="hover:text-emerald-400 transition-colors">
+          {{ i18n.isEn() ? 'Interactive Preview' : 'Aperçu en direct' }}
+        </a>
+        <a href="#piliers" class="hover:text-emerald-400 transition-colors">
+          {{ i18n.isEn() ? 'Features' : 'Fonctionnalités' }}
+        </a>
+        <a href="#gouvernance" class="hover:text-emerald-400 transition-colors">
+          {{ i18n.isEn() ? 'Roles & Security' : 'Rôles & Sécurité' }}
+        </a>
+        <a routerLink="/legal" class="hover:text-emerald-400 transition-colors">
+          {{ i18n.isEn() ? 'GDPR & Terms' : 'RGPD & CGU' }}
+        </a>
+      </nav>
+
+      <!-- Actions : FR/EN + Thème + Auth -->
+      <div class="flex items-center gap-2 sm:gap-2.5">
+        <button
+          type="button"
+          (click)="i18n.toggleLang()"
+          title="Français / English"
+          aria-label="Changer la langue / Switch language"
+          class="h-9 px-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-bold text-slate-200 transition-colors">
+          {{ i18n.isEn() ? 'FR' : 'EN' }}
+        </button>
+
+        <button
+          type="button"
+          (click)="themeService.toggleTheme()"
+          [title]="themeService.isLight() ? i18n.t('nav.themeToDark') : i18n.t('nav.themeToLight')"
+          [attr.aria-label]="themeService.isLight() ? i18n.t('nav.themeToDark') : i18n.t('nav.themeToLight')"
+          class="w-9 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 flex items-center justify-center text-sm text-slate-200 transition-colors">
+          {{ themeService.isLight() ? '🌙' : '☀️' }}
+        </button>
+
+        @if (estConnecte()) {
+          <a
+            routerLink="/dashboard"
+            class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-950/50 transition-all inline-flex items-center gap-1.5">
+            <span>{{ i18n.isEn() ? 'My workspace' : 'Mon espace' }}</span>
+            <span>→</span>
+          </a>
+        } @else {
+          <a
+            routerLink="/login"
+            class="hidden sm:inline-flex px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-700/80 transition-colors">
+            {{ i18n.isEn() ? 'Sign in' : 'Connexion' }}
+          </a>
+          <a
+            routerLink="/login"
+            [queryParams]="{ tab: 'inscription' }"
+            class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-950/50 transition-all">
+            {{ i18n.isEn() ? 'Create group' : 'Créer ma tontine' }}
+          </a>
+        }
+      </div>
+    </div>
+  </header>
+
+  <main class="relative z-10">
+
+    <!-- ================= HERO & APERÇU INTERACTIF ================= -->
+    <section id="apercu" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-16 lg:pt-16 lg:pb-24">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+
+        <!-- Colonne gauche : Promesse, CTAs & Code invitation -->
+        <div class="lg:col-span-6 space-y-6 animate-fade-in">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-xs font-semibold">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span>
+              {{ i18n.isEn()
+                ? 'Cameroon & Diaspora · Rotating Savings & Governance'
+                : 'Cameroun & Diaspora · Épargne Rotative & Gouvernance' }}
+            </span>
+          </div>
+
+          <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white font-heading leading-[1.12] tracking-tight">
+            @if (!i18n.isEn()) {
+              Pilotez votre <span class="bg-gradient-to-r from-emerald-400 via-emerald-300 to-amber-300 bg-clip-text text-transparent">Njangi</span> avec une transparence financière absolue.
+            } @else {
+              Run your <span class="bg-gradient-to-r from-emerald-400 via-emerald-300 to-amber-300 bg-clip-text text-transparent">Njangi</span> with complete financial transparency.
+            }
+          </h1>
+
+          <p class="text-sm sm:text-base text-slate-300 leading-relaxed max-w-xl">
+            @if (!i18n.isEn()) {
+              Réunions en direct, multi-cotisations (pot rotatif, secours, caisse de réserve), tour de pot équitable, paiements Cash ou Mobile Money (MTN MoMo &amp; Orange Money) et reçus PDF certifiés SHA-256 — le tout en <strong class="text-amber-300">XAF</strong>.
+            } @else {
+              Live meetings, multi-fund contributions (rotating pot, emergency, reserve), fair pot turns, Cash or Mobile Money (MTN MoMo &amp; Orange Money) payments, and SHA-256 certified PDF receipts — natively in <strong class="text-amber-300">XAF</strong>.
+            }
+          </p>
+
+          <!-- Boutons principaux -->
+          <div class="flex flex-wrap items-center gap-3 pt-1">
+            @if (estConnecte()) {
+              <a
+                routerLink="/dashboard"
+                class="px-6 py-3.5 rounded-2xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-500 shadow-xl shadow-emerald-950/60 transition-all inline-flex items-center gap-2">
+                <span>{{ i18n.isEn() ? 'Open my dashboard' : 'Accéder à mon tableau de bord' }}</span>
+                <span>→</span>
+              </a>
+              <a
+                routerLink="/groupes/creer"
+                class="px-5 py-3.5 rounded-2xl text-sm font-semibold text-slate-100 bg-slate-900 hover:bg-slate-800 border border-slate-700 transition-colors">
+                {{ i18n.isEn() ? '+ New group' : '+ Créer une tontine' }}
+              </a>
+            } @else {
+              <a
+                routerLink="/login"
+                [queryParams]="{ tab: 'inscription' }"
+                class="px-6 py-3.5 rounded-2xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-500 shadow-xl shadow-emerald-950/60 transition-all inline-flex items-center gap-2">
+                <span>{{ i18n.isEn() ? 'Start my Njangi for free' : 'Démarrer ma tontine gratuitement' }}</span>
+                <span>→</span>
+              </a>
+              <a
+                routerLink="/login"
+                class="px-5 py-3.5 rounded-2xl text-sm font-semibold text-slate-100 bg-slate-900 hover:bg-slate-800 border border-slate-700 transition-colors">
+                {{ i18n.isEn() ? 'Sign in (Google / Email / OTP)' : 'Se connecter' }}
+              </a>
+            }
+          </div>
+
+          <!-- Rejoindre rapidement avec un code d'invitation (Signal Form pur) -->
+          <form
+            (submit)="rejoindreParCode($event)"
+            class="p-3 rounded-2xl bg-slate-900/80 border border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 max-w-lg"
+            novalidate>
+            <div class="flex-1 flex items-center gap-2 px-2">
+              <span class="text-amber-400 text-sm shrink-0">🎟️</span>
+              <label for="home-invite-code" class="sr-only">Code d'invitation tontine</label>
+              <input
+                id="home-invite-code"
+                type="text"
+                [value]="codeInvitation()"
+                (input)="onCodeInvitationInput($event)"
+                [placeholder]="i18n.isEn() ? 'Have an invite code? e.g. NJG-AKWA' : 'Un code d’invitation ? ex. NJG-AKWA'"
+                class="w-full bg-transparent text-xs sm:text-sm font-mono uppercase tracking-wider text-slate-100 placeholder:text-slate-400 outline-none py-1.5"
+              />
+            </div>
+            <button
+              type="submit"
+              [disabled]="!codeValide()"
+              class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-500 disabled:opacity-45 disabled:cursor-not-allowed transition-colors shrink-0">
+              {{ i18n.isEn() ? 'Join group' : 'Rejoindre' }}
+            </button>
+          </form>
+
+          <!-- Indicateurs de confiance -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 text-[11px] text-slate-300">
+            <div class="flex items-center gap-1.5">
+              <span class="text-emerald-400 font-bold">✓</span>
+              <span>{{ i18n.isEn() ? '100% XAF native' : 'Devise XAF native' }}</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-emerald-400 font-bold">✓</span>
+              <span>{{ i18n.isEn() ? 'SHA-256 PDF receipts' : 'Reçus PDF SHA-256' }}</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-emerald-400 font-bold">✓</span>
+              <span>{{ i18n.isEn() ? '2FA pot payout' : '2FA décaissement' }}</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-emerald-400 font-bold">✓</span>
+              <span>{{ i18n.isEn() ? 'GDPR compliant' : 'Conforme RGPD' }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Colonne droite : Aperçu interactif d'une tontine Njangi -->
+        <div class="lg:col-span-6 animate-fade-in">
+          <div class="rounded-3xl bg-slate-900/90 border border-slate-800 shadow-2xl overflow-hidden">
+
+            <!-- Barre sélecteur de scénarios Njangi -->
+            <div class="px-5 py-3.5 border-b border-slate-800 bg-slate-950/70 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                  {{ i18n.isEn() ? 'Live Group Preview' : 'Aperçu interactif Njangi' }}
+                </span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                @for (sc of scenarios; track sc.id; let i = $index) {
+                  <button
+                    type="button"
+                    (click)="choisirScenario(i)"
+                    [class]="scenarioIndex() === i
+                      ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white shadow transition-all'
+                      : 'px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800/80 text-slate-300 hover:text-white transition-all'">
+                    {{ i === 0 ? 'Douala' : (i === 1 ? 'Diaspora' : '237') }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <!-- Contenu de la carte tontine simulée -->
+            <div class="p-5 sm:p-6 space-y-5">
+
+              <!-- En-tête du groupe simulé -->
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 class="text-lg font-extrabold text-white font-heading">
+                    {{ i18n.isEn() ? scenarioActif().nomEn : scenarioActif().nom }}
+                  </h2>
+                  <p class="text-xs text-slate-300 mt-0.5">
+                    {{ i18n.isEn() ? scenarioActif().siegeEn : scenarioActif().siege }} • {{ scenarioActif().nbMembres }} {{ i18n.isEn() ? 'members' : 'membres' }}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  (click)="simulerTourSuivant()"
+                  class="px-3 py-1.5 rounded-xl text-xs font-bold text-amber-300 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 transition-colors inline-flex items-center gap-1.5">
+                  <span>↻</span>
+                  <span>{{ i18n.isEn() ? 'Next turn' : 'Tour suivant' }} ({{ tourActuel() }}/{{ scenarioActif().nbMembres }})</span>
+                </button>
+              </div>
+
+              <!-- 3 KPIs financiers XAF -->
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="p-3.5 rounded-2xl bg-slate-950/75 border border-emerald-500/30">
+                  <p class="text-[11px] text-slate-300 font-medium">
+                    {{ i18n.isEn() ? 'Monthly Pot' : 'Pot de la séance' }}
+                  </p>
+                  <p class="text-lg font-extrabold text-emerald-400 font-heading mt-1">
+                    {{ formatXaf(potTotalXaf()) }}
+                  </p>
+                  <p class="text-[10px] text-slate-400 mt-0.5">
+                    {{ formatXaf(scenarioActif().cotisationXaf) }} × {{ scenarioActif().nbMembres }}
+                  </p>
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-slate-950/75 border border-amber-500/30">
+                  <p class="text-[11px] text-slate-300 font-medium">
+                    {{ i18n.isEn() ? 'Pot Recipient' : 'Bénéficiaire du tour' }} #{{ tourActuel() }}
+                  </p>
+                  <p class="text-sm font-bold text-white mt-1 truncate">
+                    {{ beneficiaireActif().nom }}
+                  </p>
+                  <p class="text-[10px] text-amber-300 mt-0.5">
+                    {{ beneficiaireActif().ville }} • 2FA OTP ✓
+                  </p>
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-slate-950/75 border border-slate-800">
+                  <p class="text-[11px] text-slate-300 font-medium">
+                    {{ i18n.isEn() ? 'Emergency Fund' : 'Caisse Secours' }}
+                  </p>
+                  <p class="text-base font-extrabold text-white font-heading mt-1">
+                    {{ formatXaf(caisseSecoursXaf()) }}
+                  </p>
+                  <p class="text-[10px] text-slate-400 mt-0.5">
+                    +{{ formatXaf(scenarioActif().secoursXaf) }}/{{ i18n.isEn() ? 'mbr' : 'mb' }}
+                  </p>
+                </div>
+              </div>
+
+              <!-- Barre de progression de la collecte -->
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="text-slate-300 font-medium">
+                    {{ i18n.isEn() ? 'Current collection progress' : 'Collecte de la séance en cours' }}
+                  </span>
+                  <span class="font-bold text-emerald-400">
+                    {{ formatXaf(montantCollecteActuelXaf()) }} ({{ progressionCollectePct() }}%)
+                  </span>
+                </div>
+                <div class="h-2.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                  <div
+                    class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-amber-400 transition-all duration-300"
+                    [style.width.%]="progressionCollectePct()">
+                  </div>
+                </div>
+              </div>
+
+              <!-- Liste aperçu des membres & paiements -->
+              <div class="rounded-2xl bg-slate-950/70 border border-slate-800 divide-y divide-slate-800/80">
+                @for (m of scenarioActif().membres; track m.nom) {
+                  <div class="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2">
+                        <span class="font-semibold text-white truncate">{{ m.nom }}</span>
+                        @if (m.nom === beneficiaireActif().nom) {
+                          <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold shrink-0">
+                            🏆 {{ i18n.isEn() ? 'POT' : 'POT' }}
+                          </span>
+                        }
+                      </div>
+                      <p class="text-[11px] text-slate-400">
+                        {{ i18n.isEn() ? m.roleEn : m.role }} • {{ m.ville }} • {{ m.canal }}
+                      </p>
+                    </div>
+
+                    @if (m.statut === 'PAYE') {
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
+                        ✓ {{ i18n.isEn() ? 'PAID' : 'PAYÉ' }}
+                      </span>
+                    } @else {
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0">
+                        ⏳ {{ i18n.isEn() ? 'PENDING' : 'EN ATTENTE' }}
+                      </span>
+                    }
+                  </div>
+                }
+              </div>
+
+              <!-- Pied de la carte : empreinte SHA-256 -->
+              <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1">
+                <span>🔐 {{ i18n.isEn() ? 'Immutable Audit Chain' : 'Journal d’audit immuable' }}</span>
+                <span class="font-mono text-emerald-400">SHA-256 · 8f3a…c91e</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ================= 4 PILIERS CLÉS NJANGI ================= -->
+    <section id="piliers" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 border-t border-slate-800/80">
+      <div class="max-w-2xl mb-10">
+        <p class="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-2">
+          {{ i18n.isEn() ? 'Built for real Cameroonian Njangis' : 'Conçu pour la réalité des tontines camerounaises' }}
+        </p>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-white font-heading">
+          {{ i18n.isEn()
+            ? 'Everything your board and members need, in one trusted place.'
+            : 'Tout ce dont votre bureau et vos membres ont besoin, sans tableur dispersé.' }}
+        </h2>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <article class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-3 glass-panel-hover">
+          <div class="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-xl">
+            🔄
+          </div>
+          <h3 class="text-base font-bold text-white font-heading">
+            {{ i18n.isEn() ? 'Rotating Pot & Multi-Funds' : 'Pot Rotatif & Multi-Caisses' }}
+          </h3>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            {{ i18n.isEn()
+              ? 'Manage rotating pot, emergency/bereavement fund, reserve savings, and flexible event contributions simultaneously.'
+              : 'Gérez en parallèle le pot rotatif, la caisse secours/décès, l’épargne de réserve et les collectes événementielles à montant libre.' }}
+          </p>
+        </article>
+
+        <article class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-3 glass-panel-hover">
+          <div class="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-xl">
+            💳
+          </div>
+          <h3 class="text-base font-bold text-white font-heading">
+            {{ i18n.isEn() ? 'Cash Proof & Mobile Money' : 'Cash Signé & Mobile Money' }}
+          </h3>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            {{ i18n.isEn()
+              ? 'Mandatory photo receipt for cash collections, MTN MoMo & Orange Money idempotency, and SHA-256 certified PDF receipts.'
+              : 'Preuve photo obligatoire sur tout encaissement Cash, idempotence MTN MoMo & Orange Money, et reçu numérique PDF certifié SHA-256.' }}
+          </p>
+        </article>
+
+        <article class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-3 glass-panel-hover">
+          <div class="w-11 h-11 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-xl">
+            📋
+          </div>
+          <h3 class="text-base font-bold text-white font-heading">
+            {{ i18n.isEn() ? 'Live Meetings & Official Minutes' : 'Séances Live, Quorum & PV PDF' }}
+          </h3>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            {{ i18n.isEn()
+              ? 'Fixed or rotating venue, real-time attendance roll-call, automatic contribution generation, and official PDF minutes.'
+              : 'Siège fixe ou rotatif, émargement en direct, génération automatique des cotisations et export du procès-verbal PDF officiel.' }}
+          </p>
+        </article>
+
+        <article class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-3 glass-panel-hover">
+          <div class="w-11 h-11 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-xl">
+            🛡️
+          </div>
+          <h3 class="text-base font-bold text-white font-heading">
+            {{ i18n.isEn() ? '2FA Security & Immutable Audit' : 'Sécurité 2FA & Audit Immuable' }}
+          </h3>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            {{ i18n.isEn()
+              ? 'OTP 2FA on pot disbursements, cryptographic SHA-256 audit log, Excel/PDF financial statements, and full GDPR rights.'
+              : 'Double authentification OTP pour décaisser le pot, journal d’audit chaîné SHA-256, bilans Excel/PDF et conformité RGPD complète.' }}
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ================= GOUVERNANCE PAR RÔLES DYNAMIQUES ================= -->
+    <section id="gouvernance" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 border-t border-slate-800/80">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div class="lg:col-span-5 space-y-4">
+          <p class="text-xs font-bold uppercase tracking-wider text-amber-400">
+            {{ i18n.isEn() ? 'Dynamic Role per Group' : 'Un rôle distinct par tontine' }}
+          </p>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-white font-heading">
+            {{ i18n.isEn()
+              ? 'Treasurer in Douala, Member in Diaspora — one account.'
+              : 'Trésorier à Douala, Membre dans une autre tontine : un seul compte.' }}
+          </h2>
+          <p class="text-sm text-slate-300 leading-relaxed">
+            {{ i18n.isEn()
+              ? 'Your interface and permissions automatically adapt to your elected mandate in each group.'
+              : 'L’interface et les droits d’action basculent automatiquement selon votre mandat élu dans le groupe actif.' }}
+          </p>
+
+          <!-- Boutons de sélection des rôles -->
+          <div class="flex flex-wrap gap-2 pt-2">
+            @for (r of roleShowcases; track r.key) {
+              <button
+                type="button"
+                (click)="choisirRole(r.key)"
+                [class]="roleActifKey() === r.key
+                  ? 'px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-md transition-all'
+                  : 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-all'">
+                {{ i18n.isEn() ? r.labelEn : r.labelFr }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="lg:col-span-7">
+          @if (roleShowcaseActif(); as activeRole) {
+            <div class="p-6 sm:p-8 rounded-3xl bg-slate-900/85 border border-slate-800 space-y-4 shadow-xl">
+              <div class="flex items-center justify-between gap-3 flex-wrap">
+                <span [class]="'px-3 py-1 rounded-full text-xs font-bold border ' + activeRole.badgeClass">
+                  {{ i18n.isEn() ? activeRole.labelEn : activeRole.labelFr }}
+                </span>
+                <span class="text-[11px] text-slate-400 font-mono">RBAC · X-User-Id</span>
+              </div>
+
+              <h3 class="text-xl font-bold text-white font-heading">
+                {{ i18n.isEn() ? activeRole.titleEn : activeRole.titleFr }}
+              </h3>
+              <p class="text-sm text-slate-300 leading-relaxed">
+                {{ i18n.isEn() ? activeRole.descEn : activeRole.descFr }}
+              </p>
+
+              <ul class="space-y-2.5 pt-2">
+                @for (pt of (i18n.isEn() ? activeRole.pointsEn : activeRole.pointsFr); track pt) {
+                  <li class="flex items-start gap-2.5 text-xs sm:text-sm text-slate-200">
+                    <span class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[11px] font-bold shrink-0 mt-0.5">✓</span>
+                    <span>{{ pt }}</span>
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= BANDEAU CTA FINAL ================= -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+      <div class="p-8 sm:p-10 rounded-3xl gradient-african-emerald border border-emerald-500/30 shadow-2xl flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+        <div class="space-y-2 max-w-2xl">
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-white font-heading">
+            {{ i18n.isEn()
+              ? 'Ready to launch your next Njangi session with zero friction?'
+              : 'Prêt à lancer votre prochaine session de tontine en toute sérénité ?' }}
+          </h2>
+          <p class="text-sm text-emerald-100 leading-relaxed">
+            {{ i18n.isEn()
+              ? 'Create your account in 30 seconds via Google or email, configure your group, and share your WhatsApp invitation link.'
+              : 'Créez votre compte en 30 secondes via Google ou email, paramétrez votre groupe et partagez le lien d’invitation WhatsApp.' }}
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 shrink-0">
+          @if (estConnecte()) {
+            <a
+              routerLink="/dashboard"
+              class="px-6 py-3.5 rounded-2xl text-sm font-bold text-slate-950 bg-amber-400 hover:bg-amber-300 shadow-lg transition-colors">
+              {{ i18n.isEn() ? 'Go to Dashboard →' : 'Ouvrir mon tableau de bord →' }}
+            </a>
+          } @else {
+            <a
+              routerLink="/login"
+              [queryParams]="{ tab: 'inscription' }"
+              class="px-6 py-3.5 rounded-2xl text-sm font-bold text-slate-950 bg-amber-400 hover:bg-amber-300 shadow-lg transition-colors">
+              {{ i18n.isEn() ? 'Create my account →' : 'Créer mon compte Njangi →' }}
+            </a>
+          }
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ================= PIED DE PAGE ================= -->
+  <footer class="border-t border-slate-800/80 bg-slate-950/90">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+      <div class="flex items-center gap-2.5">
+        <app-brand-logo size="sm"></app-brand-logo>
+        <span class="font-semibold text-slate-200">Njangi Platform</span>
+        <span>•</span>
+        <span>KopsDev · Cameroun (XAF)</span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-5">
+        <a routerLink="/legal" class="hover:text-emerald-400 transition-colors">
+          {{ i18n.t('sidebar.legal') }} (CGU v2026.1)
+        </a>
+        <a href="mailto:admin@kopsdev.com" class="hover:text-emerald-400 transition-colors">
+          admin&#64;kopsdev.com
+        </a>
+        <a [routerLink]="estConnecte() ? '/dashboard' : '/login'" class="hover:text-emerald-400 transition-colors font-semibold text-emerald-400">
+          {{ estConnecte() ? (i18n.isEn() ? 'Workspace' : 'Mon espace') : (i18n.isEn() ? 'Sign in' : 'Connexion') }}
+        </a>
+      </div>
+    </div>
+  </footer>
+
+</div>

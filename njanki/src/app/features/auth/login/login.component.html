@@ -6,22 +6,29 @@
 
   <div class="w-full max-w-md bg-slate-900/85 border border-slate-800 backdrop-blur-xl rounded-3xl p-7 sm:p-8 shadow-2xl relative z-10">
 
-    <!-- Accessibilité & Langue (F-25) -->
-    <div class="flex items-center justify-end gap-2 mb-3">
-      <button
-        type="button"
-        (click)="i18n.toggleLang()"
-        class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-200 transition-colors"
-        aria-label="Changer la langue / Switch language">
-        {{ i18n.isEn() ? 'FR' : 'EN' }}
-      </button>
-      <button
-        type="button"
-        (click)="themeService.toggleTheme()"
-        [title]="themeService.isLight() ? i18n.t('nav.themeToDark') : i18n.t('nav.themeToLight')"
-        class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-200 transition-colors">
-        {{ themeService.isLight() ? '🌙' : '☀️' }}
-      </button>
+    <!-- Retour Accueil + Accessibilité & Langue (F-25) -->
+    <div class="flex items-center justify-between gap-2 mb-3">
+      <a
+        routerLink="/"
+        class="text-[11px] font-semibold text-slate-300 hover:text-emerald-400 transition-colors">
+        ← {{ i18n.isEn() ? 'Home' : 'Accueil' }}
+      </a>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          (click)="i18n.toggleLang()"
+          class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-200 transition-colors"
+          aria-label="Changer la langue / Switch language">
+          {{ i18n.isEn() ? 'FR' : 'EN' }}
+        </button>
+        <button
+          type="button"
+          (click)="themeService.toggleTheme()"
+          [title]="themeService.isLight() ? i18n.t('nav.themeToDark') : i18n.t('nav.themeToLight')"
+          class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-200 transition-colors">
+          {{ themeService.isLight() ? '🌙' : '☀️' }}
+        </button>
+      </div>
     </div>
 
     <!-- Logo & Titre -->

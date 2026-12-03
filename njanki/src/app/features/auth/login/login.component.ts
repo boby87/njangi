@@ -152,6 +152,11 @@ export class LoginComponent implements OnInit {
   readonly isOtpLiaisonValide = computed(() => this.codeOtpLiaison().trim().length === 6);
 
   ngOnInit(): void {
+    const tabParam = this.route.snapshot.queryParamMap.get('tab');
+    if (tabParam && tabParam.toLowerCase() === 'inscription') {
+      this.onglet.set('INSCRIPTION');
+    }
+
     if (!isPlatformBrowser(this.platformId)) {
       return;
     }

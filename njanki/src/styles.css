@@ -80,7 +80,10 @@ html.theme-light body {
 
 /* Surfaces principales et cartes */
 html.theme-light .bg-slate-950,
+html.theme-light .bg-slate-950\/90,
+html.theme-light .bg-slate-950\/85,
 html.theme-light .bg-slate-950\/80,
+html.theme-light .bg-slate-950\/75,
 html.theme-light .bg-slate-950\/70,
 html.theme-light .bg-slate-950\/60,
 html.theme-light .bg-slate-950\/50,
@@ -162,9 +165,14 @@ html.theme-light .gradient-african-gold {
 html.theme-light button.bg-emerald-600 *,
 html.theme-light a.bg-emerald-600 *,
 html.theme-light button.bg-rose-600 *,
-html.theme-light .gradient-african-emerald *,
+html.theme-light .gradient-african-emerald *:not(.bg-amber-400):not(.bg-amber-300),
 html.theme-light .gradient-african-gold * {
   color: #ffffff !important;
+}
+
+html.theme-light a.bg-amber-400,
+html.theme-light button.bg-amber-400 {
+  color: #020617 !important;
 }
 
 /* Accents émeraude, ambre & rose ajustés pour contraste AA sur fond clair */

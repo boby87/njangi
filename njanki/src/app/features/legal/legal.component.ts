@@ -20,6 +20,6 @@ export class LegalComponent {
   readonly themeService = inject(ThemeService);
 
   readonly backRoute = computed<string>(() =>
-    this.authService.estConnecte() ? '/dashboard' : '/login'
+    this.authService.estConnecte() ? '/dashboard' : '/'
   );
 }
