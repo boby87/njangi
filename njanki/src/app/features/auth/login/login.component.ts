@@ -19,6 +19,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { GoogleSsoService } from '../../../core/services/google-sso.service';
 import { I18nService } from '../../../core/services/i18n.service';
 import { ThemeService } from '../../../core/services/theme.service';
+import { BrandLogoComponent } from '@shared/ui/brand-logo/brand-logo.component';
 import { environment } from '../../../../environments/environment';
 
 type OngletPrincipal = 'CONNEXION' | 'INSCRIPTION';
@@ -31,7 +32,7 @@ const PHONE_REGEX = /^(\+[1-9][0-9]{6,14}|[236][0-9]{8})$/;
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, BrandLogoComponent],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

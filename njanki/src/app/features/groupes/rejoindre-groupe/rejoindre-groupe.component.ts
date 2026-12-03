@@ -15,11 +15,12 @@ import {
   GroupeApercuInvitation,
   TontineStateService,
 } from '@core/services/tontine-state.service';
+import { BrandLogoComponent } from '@shared/ui/brand-logo/brand-logo.component';
 
 @Component({
   selector: 'app-rejoindre-groupe',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, BrandLogoComponent],
   templateUrl: './rejoindre-groupe.component.html',
   styleUrl: './rejoindre-groupe.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

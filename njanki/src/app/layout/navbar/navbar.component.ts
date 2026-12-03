@@ -6,12 +6,13 @@ import { I18nService } from '@core/services/i18n.service';
 import { NotificationService } from '@core/services/notification.service';
 import { ThemeService } from '@core/services/theme.service';
 import { TontineStateService } from '@core/services/tontine-state.service';
+import { BrandLogoComponent } from '@shared/ui/brand-logo/brand-logo.component';
 import { RoleBadgeComponent } from '@shared/ui/role-badge/role-badge.component';
 
 @Component({
   selector: 'app-navbar',
   standalone: true,
-  imports: [CommonModule, RouterLink, RoleBadgeComponent],
+  imports: [CommonModule, RouterLink, BrandLogoComponent, RoleBadgeComponent],
   templateUrl: './navbar.component.html',
   styleUrl: './navbar.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

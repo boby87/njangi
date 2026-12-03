@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Logo Njangi">
+  <defs>
+    <radialGradient id="nj-bg" cx="30%" cy="22%" r="85%">
+      <stop offset="0%" stop-color="#065f46" />
+      <stop offset="55%" stop-color="#022c22" />
+      <stop offset="100%" stop-color="#021712" />
+    </radialGradient>
+    <linearGradient id="nj-border" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24" />
+      <stop offset="50%" stop-color="#10b981" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+    <linearGradient id="nj-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a" />
+      <stop offset="50%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+    <linearGradient id="nj-emerald" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#059669" />
+      <stop offset="55%" stop-color="#10b981" />
+      <stop offset="100%" stop-color="#6ee7b7" />
+    </linearGradient>
+    <linearGradient id="nj-pillar" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#d1fae5" />
+    </linearGradient>
+  </defs>
+
+  <rect x="16" y="16" width="480" height="480" rx="116" fill="url(#nj-bg)" stroke="url(#nj-border)" stroke-width="14" />
+  <circle cx="256" cy="256" r="190" fill="none" stroke="#10b981" stroke-opacity="0.14" stroke-width="3" />
+
+  <path d="M 112.2 173 A 166 166 0 0 1 399.8 173" fill="none" stroke="url(#nj-gold)" stroke-width="24" stroke-linecap="round" />
+  <polygon points="415.6,210.2 378.1,179.7 415.4,156.4" fill="url(#nj-gold)" />
+
+  <path d="M 399.8 339 A 166 166 0 0 1 112.2 339" fill="none" stroke="url(#nj-emerald)" stroke-width="24" stroke-linecap="round" />
+  <polygon points="96.4,301.8 133.9,332.3 96.6,355.6" fill="url(#nj-emerald)" />
+
+  <polygon points="256,121 261.9,137.9 279.8,138.3 265.5,149.1 270.7,166.2 256,156 241.3,166.2 246.5,149.1 232.2,138.3 250.1,137.9" fill="url(#nj-gold)" />
+
+  <rect x="178" y="192" width="34" height="152" rx="10" fill="url(#nj-pillar)" />
+  <rect x="300" y="192" width="34" height="152" rx="10" fill="url(#nj-pillar)" />
+  <path d="M 188 192 L 214 192 L 324 344 L 298 344 Z" fill="url(#nj-gold)" />
+</svg>
