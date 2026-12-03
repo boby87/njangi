@@ -1,0 +1,233 @@
+<div class="space-y-6 animate-fade-in">
+
+  <!-- En-tête Auditeur (Lecture Seule Certifiée · F-21b) -->
+  <div class="p-6 rounded-2xl bg-gradient-to-br from-slate-900 via-sky-950/35 to-slate-900 border border-sky-700/40 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xl">
+    <div class="space-y-1.5">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-500/35 text-sky-300 text-xs font-bold">
+        <span>🔍</span>
+        <span>{{ i18n.isEn() ? 'AUDITOR VIEW — CERTIFIED READ-ONLY' : 'VUE AUDITEUR — LECTURE SEULE CERTIFIÉE' }}</span>
+      </div>
+      <h1 class="text-xl sm:text-2xl font-extrabold text-white font-heading">
+        {{ groupe().nom }} — {{ i18n.isEn() ? 'Financial Control & Audit Trail' : 'Commissariat aux Comptes & Audit' }}
+      </h1>
+      <p class="text-xs text-slate-300">
+        {{ i18n.isEn()
+          ? 'Independent verification of SHA-256 ledger integrity, receipts, collections and penalties.'
+          : 'Contrôle indépendant de la chaîne cryptographique SHA-256, des reçus, des encaissements et des pénalités.' }}
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2.5">
+      <button
+        type="button"
+        (click)="verifierIntegrite()"
+        [disabled]="verificationEnCours()"
+        class="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-sky-600 hover:bg-sky-500 disabled:opacity-50 shadow-lg transition-colors">
+        {{ verificationEnCours() ? 'Vérification...' : '🔐 Vérifier chaîne SHA-256' }}
+      </button>
+      <button
+        type="button"
+        (click)="exporterBilanPdf()"
+        [disabled]="exportEnCours() !== null"
+        class="px-3.5 py-2.5 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 transition-colors">
+        📄 Bilan PDF
+      </button>
+      <button
+        type="button"
+        (click)="exporterBilanCsv()"
+        [disabled]="exportEnCours() !== null"
+        class="px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-100 bg-slate-800 hover:bg-slate-700 border border-slate-700 disabled:opacity-50 transition-colors">
+        📊 Export Excel/CSV
+      </button>
+    </div>
+  </div>
+
+  @if (messageAction()) {
+    <div class="p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-200 text-xs font-medium" role="status">
+      ✓ {{ messageAction() }}
+    </div>
+  }
+  @if (erreurAction()) {
+    <div class="p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-200 text-xs font-medium" role="alert">
+      ⚠ {{ erreurAction() }}
+    </div>
+  }
+
+  <!-- Rapport d'intégrité SHA-256 -->
+  @if (auditIntegrite(); as report) {
+    <div
+      class="p-4 rounded-2xl border flex flex-wrap items-center justify-between gap-3 text-xs"
+      [class.bg-emerald-950/40]="report.integre"
+      [class.border-emerald-600/40]="report.integre"
+      [class.bg-rose-950/40]="!report.integre"
+      [class.border-rose-600/40]="!report.integre">
+      <div class="space-y-0.5">
+        <p class="font-bold text-white">
+          {{ report.integre ? '✅ Intégrité cryptographique confirmée' : '🚨 Rupture de chaîne détectée' }}
+        </p>
+        <p class="text-slate-300">
+          {{ report.totalEntrees }} entrées vérifiées • Dernière empreinte :
+          <span class="font-mono text-emerald-300">{{ report.dernierHash | slice:0:18 }}…</span>
+        </p>
+      </div>
+      <span class="px-2.5 py-1 rounded-full font-mono text-[11px] bg-slate-900 border border-slate-700 text-slate-200">
+        SHA-256
+      </span>
+    </div>
+  }
+
+  <!-- 4 KPIs de contrôle financier -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="p-5 rounded-2xl bg-slate-900/85 border border-slate-800 space-y-1.5">
+      <p class="text-xs text-slate-300 font-medium">Solde total caisse</p>
+      <app-amount-badge [amount]="stats().soldeTotal" variant="warning" size="lg"></app-amount-badge>
+      <p class="text-[11px] text-slate-400">Session : {{ session()?.libelle || 'En cours' }}</p>
+    </div>
+
+    <div class="p-5 rounded-2xl bg-slate-900/85 border border-slate-800 space-y-1.5">
+      <p class="text-xs text-slate-300 font-medium">Taux de recouvrement</p>
+      <p class="text-2xl font-extrabold text-emerald-400 font-heading">{{ stats().tauxCollecte }}%</p>
+      <p class="text-[11px] text-slate-400">{{ cotisations().length }} cotisations enregistrées</p>
+    </div>
+
+    <div class="p-5 rounded-2xl bg-slate-900/85 border border-slate-800 space-y-1.5">
+      <p class="text-xs text-slate-300 font-medium">Pénalités impayées</p>
+      <app-amount-badge [amount]="penalitesImpayeesXaf()" variant="danger" size="lg"></app-amount-badge>
+      <p class="text-[11px] text-slate-400">{{ stats().membresEnRetardCount }} membre(s) en retard</p>
+    </div>
+
+    <div class="p-5 rounded-2xl bg-slate-900/85 border border-slate-800 space-y-1.5">
+      <p class="text-xs text-slate-300 font-medium">Écritures d'audit SHA-256</p>
+      <p class="text-2xl font-extrabold text-sky-400 font-heading">{{ auditLogs().length }}</p>
+      <p class="text-[11px] text-slate-400">Journal immuable PostgreSQL</p>
+    </div>
+  </div>
+
+  <!-- Journal d'Audit Immuable Complet -->
+  <section class="p-6 rounded-2xl bg-slate-900/85 border border-slate-800 space-y-4">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+      <div>
+        <h2 class="text-base font-bold text-white font-heading">Journal d'Audit Immuable (SHA-256)</h2>
+        <p class="text-xs text-slate-300 mt-0.5">Toutes les opérations financières et de gouvernance horodatées</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <input
+          type="text"
+          [value]="rechercheAudit()"
+          (input)="onRechercheAuditInput($event)"
+          placeholder="Filtrer événement, hash, résumé..."
+          class="bg-slate-950/80 border border-slate-700 text-slate-100 placeholder:text-slate-400 text-xs rounded-xl px-3.5 py-2 outline-none focus:ring-2 focus:ring-sky-500"
+        />
+        <div class="flex items-center gap-1">
+          <button
+            type="button"
+            (click)="choisirSource('TOUS')"
+            [class]="filtreSource() === 'TOUS' ? 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-sky-600 text-white' : 'px-2.5 py-1.5 rounded-lg text-[11px] bg-slate-800 text-slate-300'">
+            Tous
+          </button>
+          <button
+            type="button"
+            (click)="choisirSource('ms-finances')"
+            [class]="filtreSource() === 'ms-finances' ? 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600 text-white' : 'px-2.5 py-1.5 rounded-lg text-[11px] bg-slate-800 text-slate-300'">
+            Finances
+          </button>
+          <button
+            type="button"
+            (click)="choisirSource('ms-gouvernance')"
+            [class]="filtreSource() === 'ms-gouvernance' ? 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-amber-600 text-white' : 'px-2.5 py-1.5 rounded-lg text-[11px] bg-slate-800 text-slate-300'">
+            Gouvernance
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs">
+        <thead class="text-[11px] uppercase tracking-wider text-slate-400 border-b border-slate-800">
+          <tr>
+            <th class="py-2.5 pr-3">Horodatage</th>
+            <th class="py-2.5 pr-3">Service</th>
+            <th class="py-2.5 pr-3">Événement</th>
+            <th class="py-2.5 pr-3">Résumé</th>
+            <th class="py-2.5">Empreinte SHA-256</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-800/70">
+          @if (auditChargement()) {
+            <tr>
+              <td colspan="5" class="py-8 text-center text-slate-300">Chargement du journal d'audit...</td>
+            </tr>
+          } @else {
+            @for (entry of auditLogsFiltres(); track entry.id) {
+              <tr class="hover:bg-slate-800/40">
+                <td class="py-2.5 pr-3 whitespace-nowrap text-slate-300 font-mono">
+                  {{ entry.occurredAt | date:'dd/MM/yyyy HH:mm' }}
+                </td>
+                <td class="py-2.5 pr-3 whitespace-nowrap">
+                  <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-200 font-mono text-[10px]">
+                    {{ entry.sourceService }}
+                  </span>
+                </td>
+                <td class="py-2.5 pr-3 whitespace-nowrap font-bold text-sky-300">
+                  {{ entry.eventType }}
+                </td>
+                <td class="py-2.5 pr-3 text-slate-200">{{ entry.resume }}</td>
+                <td class="py-2.5 whitespace-nowrap font-mono text-[11px] text-emerald-400" [title]="entry.hashEntree">
+                  {{ entry.hashEntree | slice:0:14 }}…
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="py-8 text-center text-slate-300">
+                  Aucune écriture d'audit ne correspond à ce filtre.
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Contrôle sur pièces : derniers paiements & reçus PDF certifiés -->
+  <section class="p-6 rounded-2xl bg-slate-900/85 border border-slate-800 space-y-4">
+    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+      <div>
+        <h2 class="text-base font-bold text-white font-heading">Contrôle sur Pièces — Derniers Paiements</h2>
+        <p class="text-xs text-slate-300 mt-0.5">Accès direct aux reçus numériques PDF SHA-256 (lecture seule)</p>
+      </div>
+      <a routerLink="/statistiques" class="text-xs font-semibold text-sky-400 hover:text-sky-300">
+        Statistiques détaillées →
+      </a>
+    </div>
+
+    <div class="divide-y divide-slate-800/80">
+      @for (p of derniersPaiements(); track p.id) {
+        <div class="py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div class="space-y-0.5">
+            <p class="font-semibold text-white">
+              {{ p.membreNom || 'Membre' }} — <span class="text-slate-300">{{ p.modePaiement }}</span>
+            </p>
+            <p class="text-[11px] text-slate-400 font-mono">
+              Réf : {{ p.referenceTransaction || p.id.substring(0, 8) }} • {{ p.datePaiement }}
+            </p>
+          </div>
+          <div class="flex items-center gap-3">
+            <app-amount-badge [amount]="p.montantXaf" variant="success" size="sm"></app-amount-badge>
+            <app-status-badge [status]="p.statut"></app-status-badge>
+            <button
+              type="button"
+              (click)="telechargerRecu(p.id, p.referenceTransaction)"
+              class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 transition-colors">
+              Reçu PDF
+            </button>
+          </div>
+        </div>
+      } @empty {
+        <p class="py-6 text-center text-xs text-slate-300">Aucun paiement enregistré sur cette session.</p>
+      }
+    </div>
+  </section>
+
+</div>

@@ -1,0 +1,263 @@
+<div class="space-y-5 animate-fade-in">
+
+  @if (!hasGroupes()) {
+    <div class="p-8 rounded-2xl bg-slate-900/90 border border-slate-800 text-center space-y-3">
+      <h1 class="text-xl font-bold text-white font-heading">{{ i18n.t('sidebar.chat') }}</h1>
+      <p class="text-xs text-slate-300">
+        {{ i18n.isEn() ? 'Join or create a group to access the group chat and pinned announcements.' : 'Rejoignez ou créez une tontine pour accéder au salon de discussion et aux annonces épinglées.' }}
+      </p>
+      <a
+        routerLink="/groupes/creer"
+        class="inline-flex px-4 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500">
+        {{ i18n.t('sidebar.createGroup') }}
+      </a>
+    </div>
+  } @else {
+
+    <!-- En-tête du salon -->
+    <div class="p-5 rounded-2xl bg-slate-900/90 border border-slate-800 flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <h1 class="text-xl font-extrabold text-white font-heading">
+            {{ i18n.isEn() ? 'Group Chat & Announcements' : 'Chat de Groupe & Annonces' }}
+          </h1>
+        </div>
+        <p class="text-xs text-slate-300 mt-0.5">
+          {{ groupeActif().nom }} • {{ i18n.isEn() ? 'Live sync every 4s' : 'Synchronisation temps réel (4s)' }}
+        </p>
+      </div>
+
+      <!-- Filtres rapides -->
+      <div class="flex items-center gap-1.5">
+        <button
+          type="button"
+          (click)="choisirFiltre('TOUS')"
+          [class]="filtre() === 'TOUS'
+            ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white'
+            : 'px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-800 text-slate-300 hover:text-white'">
+          {{ i18n.isEn() ? 'All' : 'Tous' }} ({{ messages().length }})
+        </button>
+        <button
+          type="button"
+          (click)="choisirFiltre('ANNONCE')"
+          [class]="filtre() === 'ANNONCE'
+            ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-600 text-white'
+            : 'px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-800 text-slate-300 hover:text-white'">
+          📌 {{ i18n.isEn() ? 'Announcements' : 'Annonces' }}
+        </button>
+        <button
+          type="button"
+          (click)="choisirFiltre('DOCUMENT')"
+          [class]="filtre() === 'DOCUMENT'
+            ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-600 text-white'
+            : 'px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-800 text-slate-300 hover:text-white'">
+          📎 {{ i18n.isEn() ? 'Documents' : 'Documents' }}
+        </button>
+      </div>
+    </div>
+
+    @if (erreur()) {
+      <div class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/35 text-rose-300 text-xs" role="alert">
+        {{ erreur() }}
+      </div>
+    }
+
+    <!-- Annonces épinglées du bureau -->
+    @if (annoncesEpinglees().length > 0) {
+      <section class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/35 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+            <span>📌</span>
+            <span>{{ i18n.isEn() ? 'Pinned Board Announcements' : 'Annonces épinglées du Bureau' }} ({{ annoncesEpinglees().length }})</span>
+          </h2>
+        </div>
+
+        <div class="space-y-2">
+          @for (ann of annoncesEpinglees(); track ann.id) {
+            <div class="p-3 rounded-xl bg-slate-950/75 border border-amber-500/25 flex items-start justify-between gap-3">
+              <div class="space-y-1 min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-xs font-bold text-white">{{ ann.auteurNom }}</span>
+                  <app-role-badge [role]="ann.auteurRole" size="sm"></app-role-badge>
+                  <span class="text-[10px] text-slate-400">{{ formatHeure(ann.createdAt) }}</span>
+                </div>
+                <p class="text-xs text-slate-200 leading-relaxed whitespace-pre-line">{{ ann.contenu }}</p>
+              </div>
+              @if (peutEpingler()) {
+                <button
+                  type="button"
+                  (click)="basculerEpingle(ann)"
+                  class="text-[11px] font-semibold text-amber-300 hover:text-amber-200 shrink-0 px-2 py-1 rounded-lg bg-amber-500/15">
+                  {{ i18n.isEn() ? 'Unpin' : 'Désépingler' }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- Fil de discussion -->
+    <div class="rounded-2xl bg-slate-900/85 border border-slate-800 overflow-hidden flex flex-col">
+      <div class="p-4 sm:p-5 space-y-3.5 max-h-[28rem] overflow-y-auto">
+        @if (chargement()) {
+          <div class="py-10 text-center text-xs text-slate-300">
+            {{ i18n.isEn() ? 'Loading group messages...' : 'Chargement des échanges du groupe...' }}
+          </div>
+        } @else {
+          @for (msg of messagesFiltres(); track msg.id) {
+            <article
+              class="flex flex-col gap-1"
+              [class.items-end]="estMonMessage(msg)"
+              [class.items-start]="!estMonMessage(msg)">
+
+              <div
+                class="max-w-2xl w-full sm:w-auto p-3.5 rounded-2xl border space-y-2"
+                [class.bg-emerald-950/40]="estMonMessage(msg) && msg.typeMessage !== 'ANNONCE'"
+                [class.border-emerald-700/50]="estMonMessage(msg) && msg.typeMessage !== 'ANNONCE'"
+                [class.bg-slate-950/80]="!estMonMessage(msg) && msg.typeMessage !== 'ANNONCE'"
+                [class.border-slate-800]="!estMonMessage(msg) && msg.typeMessage !== 'ANNONCE'"
+                [class.bg-amber-500/10]="msg.typeMessage === 'ANNONCE'"
+                [class.border-amber-500/40]="msg.typeMessage === 'ANNONCE'">
+
+                <div class="flex items-center justify-between gap-3 flex-wrap">
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold text-white">{{ msg.auteurNom }}</span>
+                    <app-role-badge [role]="msg.auteurRole" size="sm"></app-role-badge>
+                    @if (msg.typeMessage === 'ANNONCE') {
+                      <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">
+                        📣 {{ i18n.isEn() ? 'OFFICIAL' : 'ANNONCE' }}
+                      </span>
+                    }
+                    @if (msg.estEpingle) {
+                      <span class="text-xs" title="Épinglé">📌</span>
+                    }
+                  </div>
+
+                  <div class="flex items-center gap-2 text-[10px] text-slate-400">
+                    <span>{{ formatHeure(msg.createdAt) }}</span>
+                    @if (peutEpingler()) {
+                      <button
+                        type="button"
+                        (click)="basculerEpingle(msg)"
+                        class="hover:text-amber-300 transition-colors"
+                        [title]="msg.estEpingle ? 'Désépingler' : 'Épingler'">
+                        {{ msg.estEpingle ? '📌' : '📍' }}
+                      </button>
+                    }
+                    @if (peutSupprimer(msg)) {
+                      <button
+                        type="button"
+                        (click)="supprimer(msg)"
+                        class="hover:text-rose-400 transition-colors"
+                        title="Supprimer">
+                        ✕
+                      </button>
+                    }
+                  </div>
+                </div>
+
+                <p class="text-xs sm:text-sm text-slate-100 leading-relaxed whitespace-pre-line">
+                  {{ msg.contenu }}
+                </p>
+
+                @if (msg.pieceJointeUrl) {
+                  <a
+                    [href]="msg.pieceJointeUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700 hover:border-emerald-500/50 text-xs font-semibold text-emerald-300 transition-colors">
+                    <span>📎</span>
+                    <span>{{ msg.pieceJointeNom || (i18n.isEn() ? 'Open shared document' : 'Ouvrir le document partagé') }}</span>
+                    <span>↗</span>
+                  </a>
+                }
+              </div>
+            </article>
+          } @empty {
+            <div class="py-12 text-center text-xs text-slate-300 space-y-1">
+              <p class="text-base">💬</p>
+              <p>{{ i18n.isEn() ? 'No messages yet in this group. Start the conversation!' : 'Aucun message pour le moment dans cette tontine. Lancez la discussion !' }}</p>
+            </div>
+          }
+        }
+      </div>
+
+      <!-- Zone de rédaction (Signal Form pur) -->
+      <form (submit)="envoyer($event)" class="p-4 border-t border-slate-800 bg-slate-950/70 space-y-3" novalidate>
+        <div class="flex flex-wrap items-center gap-2">
+          @if (peutPublierAnnonce()) {
+            <button
+              type="button"
+              (click)="toggleModeAnnonce()"
+              [class]="modeAnnonce()
+                ? 'px-3 py-1 rounded-lg text-[11px] font-bold bg-amber-600 text-white'
+                : 'px-3 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-300 hover:text-white'">
+              📣 {{ i18n.isEn() ? 'Official announcement' : 'Annonce officielle' }}
+            </button>
+          }
+          @if (peutEpingler() && modeAnnonce()) {
+            <button
+              type="button"
+              (click)="toggleEpinglerDirect()"
+              [class]="epinglerDirect()
+                ? 'px-3 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white'
+                : 'px-3 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-300 hover:text-white'">
+              📌 {{ i18n.isEn() ? 'Pin immediately' : 'Épingler en haut' }}
+            </button>
+          }
+          <button
+            type="button"
+            (click)="toggleDocument()"
+            [class]="afficherDocument()
+              ? 'px-3 py-1 rounded-lg text-[11px] font-bold bg-sky-600 text-white'
+              : 'px-3 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-300 hover:text-white'">
+            📎 {{ i18n.isEn() ? 'Share document link' : 'Joindre un document' }}
+          </button>
+        </div>
+
+        @if (afficherDocument()) {
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 animate-fade-in">
+            <input
+              type="text"
+              [value]="pieceJointeNom()"
+              (input)="onPieceJointeNomInput($event)"
+              [placeholder]="i18n.isEn() ? 'Document title (e.g. Meeting PV PDF)' : 'Nom du document (ex. PV Séance Mars)'"
+              class="bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-400 text-xs rounded-xl px-3.5 py-2 outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+            <input
+              type="url"
+              [value]="pieceJointeUrl()"
+              (input)="onPieceJointeUrlInput($event)"
+              placeholder="https://... ou /api/v1/..."
+              class="bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-400 text-xs rounded-xl px-3.5 py-2 outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
+        }
+
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5">
+          <div class="flex-1">
+            <label for="chat-input" class="sr-only">Message</label>
+            <textarea
+              id="chat-input"
+              rows="2"
+              [value]="contenu()"
+              (input)="onContenuInput($event)"
+              [placeholder]="modeAnnonce()
+                ? (i18n.isEn() ? 'Write an official board announcement...' : 'Rédigez une annonce officielle pour les membres...')
+                : (i18n.isEn() ? 'Write a message to the group...' : 'Écrivez un message aux membres de la tontine...')"
+              class="w-full bg-slate-900 border border-slate-700 text-slate-100 placeholder:text-slate-400 text-sm rounded-xl px-4 py-2.5 outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
+            ></textarea>
+          </div>
+          <button
+            type="submit"
+            [disabled]="!formulaireValide() || envoiEnCours()"
+            class="px-5 py-3 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-45 disabled:cursor-not-allowed shadow-lg transition-colors shrink-0">
+            {{ envoiEnCours() ? '...' : (i18n.isEn() ? 'Send →' : 'Envoyer →') }}
+          </button>
+        </div>
+      </form>
+    </div>
+  }
+</div>

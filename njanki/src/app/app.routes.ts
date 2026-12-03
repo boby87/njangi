@@ -77,6 +77,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/statistiques/statistiques.component').then(m => m.StatistiquesComponent)
       },
       {
+        path: 'chat',
+        loadComponent: () => import('./features/chat/chat.component').then(m => m.ChatComponent)
+      },
+      {
         path: 'profil',
         loadComponent: () => import('./features/profil/profil.component').then(m => m.ProfilComponent)
       }

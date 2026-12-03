@@ -19,9 +19,9 @@
 | **Authentification & SSO (`F-01`–`F-02`)** | `🟡 Partiel` | Google Sign-In OIDC RS256 ✅, Auth Email + SMTP réel ✅, Refresh Token rotatif + auto-logout inactivité (`F-02d`) ✅ ; reste : SMS OTP réel, KYC upload |
 | **Groupes, Sessions & Mandats (`F-03`–`F-06`)** | `✅ Fait` | CRUD groupes/sessions/mandats/démotion créateur ✅, invitations `/rejoindre/:code` ✅, tirage au sort cryptographique `SecureRandom` & échange de tour (`F-06`) ✅ |
 | **Cotisations, Paiements & Pot (`F-07`–`F-11`)** | `🟡 Partiel` | ACID Cash + preuve upload ✅, reçu PDF SHA-256 ✅, génération auto sur `REUNION_DEMARREE` (`F-08`) ✅, frais de gestion + accusé réception pot (`F-10`) ✅ ; reste : connecteurs live MTN MoMo / Orange Money |
-| **Social Njangi (`F-12`–`F-14`)** | `🟡 Partiel` | Multi-cotisations + collectes événementielles à montant libre (`F-12`) ✅, PV PDF officiel (`F-13`) ✅ ; reste : chat de groupe (`F-14`) |
+| **Social Njangi (`F-12`–`F-14`)** | `✅ Fait` | Multi-cotisations + collectes événementielles à montant libre (`F-12`) ✅, PV PDF officiel (`F-13`) ✅, Chat de groupe temps réel, annonces épinglées & partage de documents (`F-14`) ✅ |
 | **Notifications (`F-15`–`F-17`)** | `🟡 Partiel` | Kafka consumer + In-App DB + SMTP réel + relances ✅ ; reste : fournisseur SMS réel, Web Push / FCM |
-| **Dashboards & Statistiques (`F-18`–`F-22`)** | `✅ Fait` | 5 vues par rôle + upsert atomique stats + export Excel/CSV & PDF certifié SHA-256 (`F-22`) ✅ ; reste (P2) : vue Auditeur dédiée |
+| **Dashboards & Statistiques (`F-18`–`F-22`)** | `✅ Fait` | 6 vues par rôle (dont **Auditeur** lecture seule certifiée `F-21b` ✅) + upsert atomique stats + export Excel/CSV & PDF certifié SHA-256 (`F-22`) ✅ |
 | **Sécurité, RGPD & Prod LuxVps (`F-23`–`F-25`)** | `✅ Fait` | TLS 1.3 Caddy LuxVps (`njangi.kopsdev.com`) ✅, CI/CD GitHub Actions ✅, RBAC serveur (`F-23d`) ✅, 2FA OTP (`F-23b`) ✅, Audit log SHA-256 (`F-23c`) ✅, RGPD (`F-24`) ✅, Mode Clair WCAG AA & i18n FR/EN (`F-25`) ✅ |
 | **Mobile Android / iOS** | `⏸️ En pause` | Retiré temporairement du workspace (`njanki-mobile/` conservé au commit `8f1ffc4`) |
 
@@ -74,7 +74,7 @@
 |---|---|---|---|---|---|
 | **F-12** | Cotisations événementielles (mariage, deuil, maladie, montant libre) | P1 | `✅ Fait` | `✅ Fait` | Collectes `EVENEMENTIELLE` à montant libre & participation optionnelle (`est_montant_libre`, `evenement_motif`, `montant_minimum`, `POST /evenementielle/contribuer`) + formulaires Signal Forms Web ✅ |
 | **F-13** | Réunion live, émargement, quorum & Compte-rendu PDF | P1 | `✅ Fait` | `✅ Fait` | Émargement, ordre du jour, quorum, rédaction PV + export PDF officiel (`GET /api/v1/reunions/{id}/pv-pdf`) & bouton Web ✅ |
-| **F-14** | Chat de groupe (messages, annonces épinglées, partage documents) | P2 | `⬜ À faire` | `⬜ À faire` | Messagerie WebSocket/SSE par groupe + annonces épinglées du Président |
+| **F-14** | Chat de groupe (messages, annonces épinglées, partage documents) | P2 | `✅ Fait` | `✅ Fait` | Migration `V2__chat_groupe.sql` (`ms-gouvernance`), API `/api/v1/groupes/{id}/chat/**` (RBAC annonces & épinglage bureau, soft-delete, validation URLs) + salon `/chat` temps réel (sync 4s) ✅ |
 
 ### 3.6 Notifications Multi-Canaux (`ms-engagement`)
 
@@ -92,7 +92,7 @@
 | **F-19** | Tableau de bord Trésorier | P0 | `✅ Fait` | `✅ Fait` | Suivi encaissements, retards, validations paiements ✅ |
 | **F-20** | Tableau de bord Président | P0 | `✅ Fait` | `✅ Fait` | Vue globale, réunions, sanctions, ordre du jour ✅ |
 | **F-21** | Tableau de bord Créateur | P0 | `✅ Fait` | `✅ Fait` | Paramétrage initial & lancement de l'élection du bureau ✅ |
-| **F-21b** | Tableau de bord Auditeur (lecture seule certifiée) | P2 | `🟡 Partiel` | `⬜ À faire` | Ajouter vue dédiée Auditeur avec journal d'audit complet |
+| **F-21b** | Tableau de bord Auditeur (lecture seule certifiée) | P2 | `✅ Fait` | `✅ Fait` | Vue `AuditeurViewComponent` (vérification chaîne SHA-256, filtrage journal d'audit immuable, contrôle sur pièces PDF & exports bilan PDF/CSV) ✅ |
 | **F-22** | Statistiques groupe & Export Excel / PDF | P1 | `✅ Fait` | `✅ Fait` | Calcul temps réel via Kafka + upsert atomique ✅ + export CSV UTF-8 BOM Excel (`/export/csv`) et PDF certifié SHA-256 (`/export/pdf`) + boutons Web ✅ |
 
 ### 3.8 Sécurité, RGPD, Accessibilité & Production (`F-23`–`F-25`)

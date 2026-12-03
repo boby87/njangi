@@ -11,6 +11,7 @@ import { TresorierViewComponent } from './views/tresorier-view.component';
 import { SecretaireViewComponent } from './views/secretaire-view.component';
 import { CreateurViewComponent } from './views/createur-view.component';
 import { MembreViewComponent } from './views/membre-view.component';
+import { AuditeurViewComponent } from './views/auditeur-view.component';
 
 @Component({
   selector: 'app-dashboard',
@@ -23,6 +24,7 @@ import { MembreViewComponent } from './views/membre-view.component';
     SecretaireViewComponent,
     CreateurViewComponent,
     MembreViewComponent,
+    AuditeurViewComponent,
   ],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',

@@ -149,6 +149,15 @@
           Créateur
         </button>
 
+        <button 
+          type="button"
+          (click)="simulerRole('AUDITEUR')"
+          [class.ring-2]="roleAffiche() === 'AUDITEUR'"
+          [class.ring-sky-500]="roleAffiche() === 'AUDITEUR'"
+          class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-sky-950/60 text-sky-200 border border-sky-700/60 hover:bg-sky-900/50 transition-all">
+          Auditeur
+        </button>
+
         @if (roleSimule()) {
           <button 
             type="button"
@@ -175,6 +184,9 @@
     }
     @case ('CREATEUR') {
       <app-createur-view></app-createur-view>
+    }
+    @case ('AUDITEUR') {
+      <app-auditeur-view></app-auditeur-view>
     }
     @default {
       <app-membre-view></app-membre-view>
