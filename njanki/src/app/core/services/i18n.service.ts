@@ -1,0 +1,163 @@
+import { Injectable, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+
+export type NjangiLang = 'fr' | 'en';
+
+const LANG_STORAGE_KEY = 'njangi_lang';
+
+const TRANSLATIONS: Record<NjangiLang, Record<string, string>> = {
+  fr: {
+    'brand.subtitle': 'Gouvernance & Tontines',
+    'nav.tontine': 'Tontine :',
+    'nav.createFirst': '+ Créer ma première tontine',
+    'nav.myRole': 'Mon rôle :',
+    'nav.seatRotating': 'Siège Rotatif',
+    'nav.seatFixed': 'Siège Fixe',
+    'nav.notifications': 'Notifications',
+    'nav.unread': 'non lue(s)',
+    'nav.readAll': 'Tout lire',
+    'nav.noNotifications': 'Aucune notification pour le moment.',
+    'nav.logout': 'Déconnexion',
+    'nav.themeToLight': 'Passer en mode clair (plein soleil)',
+    'nav.themeToDark': 'Passer en mode sombre',
+    'sidebar.activeSession': 'Session active',
+    'sidebar.notStarted': 'Non démarrée',
+    'sidebar.totalTreasury': 'Caisse totale :',
+    'sidebar.noActiveGroup': 'Aucune tontine active',
+    'sidebar.noActiveGroupHint': "Créez votre groupe ou entrez un code d'invitation.",
+    'sidebar.createGroup': '+ Créer une tontine',
+    'sidebar.dashboard': 'Tableau de Bord',
+    'sidebar.groups': 'Groupes & Mandats',
+    'sidebar.members': 'Membres',
+    'sidebar.meetings': 'Séances & PV',
+    'sidebar.contributions': 'Cotisations & Pot',
+    'sidebar.payments': 'Caisse & Reçus',
+    'sidebar.penalties': 'Pénalités',
+    'sidebar.statistics': 'Statistiques & Audit',
+    'sidebar.legal': 'Mentions & RGPD',
+    'profil.backDashboard': '← Tableau de bord',
+    'profil.logout': 'Déconnexion',
+    'profil.rgpdTitle': 'Confidentialité & Droits RGPD',
+    'profil.rgpdSubtitle': 'Accès, portabilité JSON et droit à l’oubli (Art. 15, 17 & 20 du RGPD)',
+    'profil.exportJson': 'Exporter mes données (JSON)',
+    'profil.exporting': 'Export en cours...',
+    'profil.deleteAccount': 'Supprimer / Anonymiser mon compte',
+    'profil.deleteConfirmTitle': 'Confirmer la suppression définitive',
+    'profil.deleteConfirmHint':
+      'Vos données personnelles (nom, email, téléphone, photo) seront définitivement anonymisées et toutes vos sessions révoquées. Les écritures financières passées restent conservées de façon anonyme pour la transparence comptable.',
+    'profil.deleteConfirmBtn': 'Oui, anonymiser définitivement',
+    'profil.cancel': 'Annuler',
+    'profil.viewLegal': 'Lire les CGU & Politique de confidentialité',
+    'legal.title': 'Mentions Légales, CGU & Confidentialité (RGPD)',
+    'legal.subtitle': 'Transparence, protection des données personnelles et gouvernance communautaire Njangi',
+    'legal.back': '← Retour',
+    'login.cguConsentPrefix': "J'accepte les",
+    'login.cguLink': 'CGU et la Politique de confidentialité (RGPD)',
+    'login.cguRequired': 'Veuillez accepter les CGU et la Politique de confidentialité pour créer votre compte.',
+  },
+  en: {
+    'brand.subtitle': 'Governance & Tontines',
+    'nav.tontine': 'Group:',
+    'nav.createFirst': '+ Create my first group',
+    'nav.myRole': 'My role:',
+    'nav.seatRotating': 'Rotating Venue',
+    'nav.seatFixed': 'Fixed Venue',
+    'nav.notifications': 'Notifications',
+    'nav.unread': 'unread',
+    'nav.readAll': 'Mark all read',
+    'nav.noNotifications': 'No notifications yet.',
+    'nav.logout': 'Sign out',
+    'nav.themeToLight': 'Switch to high-contrast light mode',
+    'nav.themeToDark': 'Switch to dark mode',
+    'sidebar.activeSession': 'Active session',
+    'sidebar.notStarted': 'Not started',
+    'sidebar.totalTreasury': 'Total treasury:',
+    'sidebar.noActiveGroup': 'No active group',
+    'sidebar.noActiveGroupHint': 'Create your group or join with an invitation code.',
+    'sidebar.createGroup': '+ Create a group',
+    'sidebar.dashboard': 'Dashboard',
+    'sidebar.groups': 'Groups & Terms',
+    'sidebar.members': 'Members',
+    'sidebar.meetings': 'Meetings & Minutes',
+    'sidebar.contributions': 'Contributions & Pot',
+    'sidebar.payments': 'Treasury & Receipts',
+    'sidebar.penalties': 'Penalties',
+    'sidebar.statistics': 'Statistics & Audit',
+    'sidebar.legal': 'Legal & GDPR',
+    'profil.backDashboard': '← Dashboard',
+    'profil.logout': 'Sign out',
+    'profil.rgpdTitle': 'Privacy & GDPR Rights',
+    'profil.rgpdSubtitle': 'Data access, JSON portability and right to erasure (GDPR Art. 15, 17 & 20)',
+    'profil.exportJson': 'Export my personal data (JSON)',
+    'profil.exporting': 'Exporting...',
+    'profil.deleteAccount': 'Delete / Anonymize my account',
+    'profil.deleteConfirmTitle': 'Confirm permanent account anonymization',
+    'profil.deleteConfirmHint':
+      'Your personal data (name, email, phone, photo) will be permanently anonymized and all active sessions revoked. Historical financial records remain anonymized for ledger integrity.',
+    'profil.deleteConfirmBtn': 'Yes, permanently anonymize',
+    'profil.cancel': 'Cancel',
+    'profil.viewLegal': 'Read Terms & Privacy Policy',
+    'legal.title': 'Legal Notice, Terms & Privacy Policy (GDPR)',
+    'legal.subtitle': 'Transparency, personal data protection and Njangi community governance',
+    'legal.back': '← Back',
+    'login.cguConsentPrefix': 'I accept the',
+    'login.cguLink': 'Terms of Service & Privacy Policy (GDPR)',
+    'login.cguRequired': 'Please accept the Terms of Service & Privacy Policy to create your account.',
+  },
+};
+
+/**
+ * Internationalisation réactive FR / EN pilotée par Signals (F-25).
+ * Compatible SSR et détection ChangeDetectionStrategy.OnPush.
+ */
+@Injectable({
+  providedIn: 'root',
+})
+export class I18nService {
+  private readonly platformId = inject(PLATFORM_ID);
+
+  readonly lang = signal<NjangiLang>(this.restaurerLangue());
+  readonly isEn = computed<boolean>(() => this.lang() === 'en');
+
+  constructor() {
+    effect(() => {
+      const current = this.lang();
+      if (isPlatformBrowser(this.platformId)) {
+        document.documentElement.lang = current;
+        try {
+          localStorage.setItem(LANG_STORAGE_KEY, current);
+        } catch {
+          // Ignorer si le stockage local est bloqué
+        }
+      }
+    });
+  }
+
+  t(key: string): string {
+    const dict = TRANSLATIONS[this.lang()];
+    return dict[key] ?? TRANSLATIONS.fr[key] ?? key;
+  }
+
+  toggleLang(): void {
+    this.lang.update((current) => (current === 'fr' ? 'en' : 'fr'));
+  }
+
+  setLang(lang: NjangiLang): void {
+    this.lang.set(lang);
+  }
+
+  private restaurerLangue(): NjangiLang {
+    if (!isPlatformBrowser(this.platformId)) {
+      return 'fr';
+    }
+    try {
+      const saved = localStorage.getItem(LANG_STORAGE_KEY);
+      if (saved === 'fr' || saved === 'en') {
+        return saved;
+      }
+    } catch {
+      // Fallback FR
+    }
+    return 'fr';
+  }
+}

@@ -278,6 +278,8 @@ describe('AuthService', () => {
       nom: 'Mbarga',
       prenom: 'Alice',
       pays: 'Cameroun',
+      cguAcceptees: true,
+      versionCgu: '2026.1',
     });
 
     req.flush({
@@ -331,5 +333,35 @@ describe('AuthService', () => {
     });
     resetReq.flush({ success: true, message: 'Mot de passe réinitialisé', data: null });
     expect(resetDone).toBe(true);
+  });
+
+  it('exports GDPR personal data via GET /auth/rgpd/export and deletes account via DELETE /auth/rgpd/compte', () => {
+    let exported: unknown = null;
+    service.exporterDonneesRgpd().subscribe((data) => {
+      exported = data;
+    });
+
+    const exportReq = httpMock.expectOne(`${environment.apiUrl}/auth/rgpd/export`);
+    expect(exportReq.request.method).toBe('GET');
+    exportReq.flush({
+      success: true,
+      message: 'Export RGPD',
+      data: { profil: { email: 'alice.mbarga@njangi.cm' } },
+    });
+    expect(exported).toEqual({ profil: { email: 'alice.mbarga@njangi.cm' } });
+
+    let deleteRes: { succes: boolean; message: string } | null = null;
+    service.supprimerCompteRgpd().subscribe((res) => {
+      deleteRes = res;
+    });
+
+    const delReq = httpMock.expectOne(`${environment.apiUrl}/auth/rgpd/compte`);
+    expect(delReq.request.method).toBe('DELETE');
+    delReq.flush({
+      success: true,
+      message: 'Compte anonymisé',
+      data: null,
+    });
+    expect(deleteRes).toEqual({ succes: true, message: 'Compte anonymisé' });
   });
 });

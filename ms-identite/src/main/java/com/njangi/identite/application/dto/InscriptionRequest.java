@@ -36,5 +36,18 @@ public record InscriptionRequest(
         String ville,
 
         @Schema(description = "Pays de résidence", example = "Cameroun")
-        String pays
-) {}
+        String pays,
+
+        @Schema(description = "Consentement explicite aux CGU et à la Politique de confidentialité RGPD", example = "true")
+        Boolean cguAcceptees,
+
+        @Schema(description = "Version des CGU acceptée", example = "2026.1")
+        String versionCgu
+) {
+    public InscriptionRequest(
+            String telephone, String email, String motDePasse,
+            String nom, String prenom, String photoUrl, String ville, String pays
+    ) {
+        this(telephone, email, motDePasse, nom, prenom, photoUrl, ville, pays, Boolean.TRUE, "2026.1");
+    }
+}

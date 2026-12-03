@@ -17,6 +17,9 @@ public class Utilisateur {
     private StatutUtilisateur statut;
     private String providerAuth;
     private String providerId;
+    private LocalDateTime cguAccepteesLe;
+    private String versionCgu;
+    private LocalDateTime anonymiseLe;
     private LocalDateTime creeLe;
     private LocalDateTime modifieLe;
 
@@ -69,6 +72,50 @@ public class Utilisateur {
 
     public boolean needsTelephone() {
         return telephone == null || telephone.isBlank();
+    }
+
+    /**
+     * Anonymisation RGPD (droit à l'effacement — Art. 17) tout en préservant l'identifiant
+     * technique pour l'intégrité comptable des écritures financières passées.
+     */
+    public void anonymiserPourRgpd() {
+        String shortId = id != null ? id.toString().substring(0, 8) : UUID.randomUUID().toString().substring(0, 8);
+        this.nom = "Utilisateur";
+        this.prenom = "Anonymisé";
+        this.email = "anonyme-" + shortId + "@deleted.njangi.local";
+        this.telephone = null;
+        this.motDePasseHash = null;
+        this.photoUrl = null;
+        this.ville = null;
+        this.pays = null;
+        this.providerAuth = "ANONYMISE";
+        this.providerId = null;
+        this.statut = StatutUtilisateur.SUSPENDU;
+        this.anonymiseLe = LocalDateTime.now();
+    }
+
+    public LocalDateTime getCguAccepteesLe() {
+        return cguAccepteesLe;
+    }
+
+    public void setCguAccepteesLe(LocalDateTime cguAccepteesLe) {
+        this.cguAccepteesLe = cguAccepteesLe;
+    }
+
+    public String getVersionCgu() {
+        return versionCgu;
+    }
+
+    public void setVersionCgu(String versionCgu) {
+        this.versionCgu = versionCgu;
+    }
+
+    public LocalDateTime getAnonymiseLe() {
+        return anonymiseLe;
+    }
+
+    public void setAnonymiseLe(LocalDateTime anonymiseLe) {
+        this.anonymiseLe = anonymiseLe;
     }
 
     public UUID getId() {

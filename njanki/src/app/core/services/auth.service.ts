@@ -159,6 +159,8 @@ export interface InscriptionPayload {
   telephone?: string;
   ville?: string;
   pays?: string;
+  cguAcceptees?: boolean;
+  versionCgu?: string;
 }
 
 @Injectable({
@@ -226,12 +228,14 @@ export class AuthService {
   }
 
   inscrire(payload: InscriptionPayload): Observable<boolean> {
-    const body: Record<string, string> = {
+    const body: Record<string, unknown> = {
       email: payload.email.trim().toLowerCase(),
       motDePasse: payload.motDePasse,
       nom: payload.nom.trim(),
       prenom: payload.prenom.trim(),
       pays: (payload.pays || 'Cameroun').trim(),
+      cguAcceptees: payload.cguAcceptees ?? true,
+      versionCgu: payload.versionCgu || '2026.1',
     };
     if (payload.telephone && payload.telephone.trim().length > 0) {
       body['telephone'] = payload.telephone.trim();
@@ -243,6 +247,21 @@ export class AuthService {
     return this.http
       .post<ApiResponse<BackendLoginResponse>>(`${this.authUrl}/inscrire`, body)
       .pipe(switchMap((res) => this.finaliserAuthentification(res.data)));
+  }
+
+  exporterDonneesRgpd(): Observable<unknown> {
+    return this.http
+      .get<ApiResponse<unknown>>(`${this.authUrl}/rgpd/export`)
+      .pipe(map((res) => res?.data ?? res));
+  }
+
+  supprimerCompteRgpd(): Observable<{ succes: boolean; message: string }> {
+    return this.http.delete<ApiResponse<void>>(`${this.authUrl}/rgpd/compte`).pipe(
+      map((res) => ({
+        succes: res?.success !== false,
+        message: res?.message || 'Compte anonymisé avec succès conformément au RGPD.',
+      }))
+    );
   }
 
   demanderReinitialisationMotDePasse(email: string): Observable<ApiResponse<void>> {

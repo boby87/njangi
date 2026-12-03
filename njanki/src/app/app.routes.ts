@@ -8,6 +8,10 @@ export const routes: Routes = [
     loadComponent: () => import('./features/auth/login/login.component').then(m => m.LoginComponent)
   },
   {
+    path: 'legal',
+    loadComponent: () => import('./features/legal/legal.component').then(m => m.LegalComponent)
+  },
+  {
     path: 'rejoindre/:code',
     loadComponent: () =>
       import('./features/groupes/rejoindre-groupe/rejoindre-groupe.component').then(

@@ -1,15 +1,17 @@
 import {
   Component,
   DestroyRef,
+  PLATFORM_ID,
   computed,
   inject,
   signal,
   ChangeDetectionStrategy,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '@core/services/auth.service';
+import { I18nService } from '@core/services/i18n.service';
 import { TontineStateService } from '@core/services/tontine-state.service';
 import { RoleBadgeComponent } from '@shared/ui/role-badge/role-badge.component';
 import { environment } from '../../../environments/environment';
@@ -25,7 +27,9 @@ import { environment } from '../../../environments/environment';
 export class ProfilComponent {
   readonly authService = inject(AuthService);
   readonly tontineService = inject(TontineStateService);
+  readonly i18n = inject(I18nService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly platformId = inject(PLATFORM_ID);
 
   readonly isDemoMode = !environment.production;
   readonly utilisateur = this.authService.utilisateur;
@@ -40,6 +44,13 @@ export class ProfilComponent {
   readonly chargement = signal<boolean>(false);
   readonly messageSucces = signal<string>('');
   readonly messageErreur = signal<string>('');
+
+  // États RGPD (F-24) : Export JSON & Anonymisation confirmée
+  readonly exportEnCours = signal<boolean>(false);
+  readonly suppressionEnCours = signal<boolean>(false);
+  readonly confirmerSuppression = signal<boolean>(false);
+  readonly messageRgpdSucces = signal<string>('');
+  readonly messageRgpdErreur = signal<string>('');
 
   readonly isTelephoneValide = computed<boolean>(() => {
     const val = this.telephoneInput().trim();
@@ -122,6 +133,103 @@ export class ProfilComponent {
           this.messageErreur.set('Code OTP incorrect ou numéro déjà utilisé.');
         },
       });
+  }
+
+  onTelephoneInput(event: Event): void {
+    this.telephoneInput.set((event.target as HTMLInputElement | null)?.value ?? '');
+  }
+
+  onOtpInput(event: Event): void {
+    this.otpInput.set((event.target as HTMLInputElement | null)?.value ?? '');
+  }
+
+  exporterDonneesRgpd(): void {
+    if (this.exportEnCours()) {
+      return;
+    }
+
+    this.messageRgpdErreur.set('');
+    this.messageRgpdSucces.set('');
+
+    if (this.estModeDemo()) {
+      this.telechargerFichierJson({
+        genereLe: new Date().toISOString(),
+        mode: 'DEMO',
+        profil: this.utilisateur(),
+        adhesions: this.adhesions(),
+      });
+      this.messageRgpdSucces.set('Export RGPD JSON généré (session démo).');
+      return;
+    }
+
+    this.exportEnCours.set(true);
+    this.authService
+      .exporterDonneesRgpd()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (data) => {
+          this.exportEnCours.set(false);
+          this.telechargerFichierJson(data);
+          this.messageRgpdSucces.set('Vos données personnelles ont été téléchargées au format JSON.');
+        },
+        error: () => {
+          this.exportEnCours.set(false);
+          this.messageRgpdErreur.set("Impossible d'exporter vos données personnelles pour le moment.");
+        },
+      });
+  }
+
+  demanderSuppressionCompte(): void {
+    this.messageRgpdErreur.set('');
+    this.messageRgpdSucces.set('');
+    this.confirmerSuppression.set(true);
+  }
+
+  annulerSuppressionCompte(): void {
+    this.confirmerSuppression.set(false);
+  }
+
+  confirmerSuppressionCompte(): void {
+    if (this.suppressionEnCours()) {
+      return;
+    }
+
+    if (this.estModeDemo()) {
+      this.confirmerSuppression.set(false);
+      this.authService.deconnecter('Session démo terminée.');
+      return;
+    }
+
+    this.suppressionEnCours.set(true);
+    this.messageRgpdErreur.set('');
+
+    this.authService
+      .supprimerCompteRgpd()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.suppressionEnCours.set(false);
+          this.confirmerSuppression.set(false);
+          this.authService.deconnecter('Votre compte a été définitivement anonymisé conformément au RGPD.');
+        },
+        error: () => {
+          this.suppressionEnCours.set(false);
+          this.messageRgpdErreur.set('Erreur lors de la suppression du compte. Veuillez réessayer.');
+        },
+      });
+  }
+
+  private telechargerFichierJson(payload: unknown): void {
+    if (!isPlatformBrowser(this.platformId)) {
+      return;
+    }
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `njangi-mes-donnees-rgpd-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   deconnecter(): void {

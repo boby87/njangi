@@ -64,3 +64,167 @@
 .animate-fade-in {
   animation: fadeIn 0.25s ease-out forwards;
 }
+
+/* ==========================================================================
+   MODE CLAIR HAUT CONTRASTE — WCAG 2.1 AA (Lisibilité plein soleil · F-25)
+   Activé via la classe `html.theme-light` pilotée par ThemeService
+   ========================================================================== */
+html.theme-light {
+  color-scheme: light;
+}
+
+html.theme-light body {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+/* Surfaces principales et cartes */
+html.theme-light .bg-slate-950,
+html.theme-light .bg-slate-950\/80,
+html.theme-light .bg-slate-950\/70,
+html.theme-light .bg-slate-950\/60,
+html.theme-light .bg-slate-950\/50,
+html.theme-light .from-slate-950 {
+  background-color: #f1f5f9 !important;
+  background-image: none !important;
+}
+
+html.theme-light .bg-slate-900,
+html.theme-light .bg-slate-900\/95,
+html.theme-light .bg-slate-900\/90,
+html.theme-light .bg-slate-900\/85,
+html.theme-light .bg-slate-900\/80,
+html.theme-light .bg-slate-900\/70,
+html.theme-light .bg-slate-900\/60,
+html.theme-light .bg-slate-900\/50 {
+  background-color: #ffffff !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+html.theme-light .bg-slate-800,
+html.theme-light .bg-slate-800\/85,
+html.theme-light .bg-slate-800\/80,
+html.theme-light .bg-slate-800\/70,
+html.theme-light .bg-slate-800\/60,
+html.theme-light .bg-slate-800\/50 {
+  background-color: #e2e8f0 !important;
+}
+
+html.theme-light .hover\:bg-slate-800:hover,
+html.theme-light .hover\:bg-slate-800\/60:hover,
+html.theme-light .hover\:bg-slate-700:hover {
+  background-color: #cbd5e1 !important;
+}
+
+html.theme-light .glass-panel {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: #cbd5e1;
+}
+
+/* Bordures contrastées */
+html.theme-light .border-slate-800,
+html.theme-light .border-slate-800\/80,
+html.theme-light .border-slate-700,
+html.theme-light .border-slate-700\/80,
+html.theme-light .border-slate-700\/50,
+html.theme-light .divide-slate-800 > :not([hidden]) ~ :not([hidden]),
+html.theme-light .divide-slate-800\/80 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #cbd5e1 !important;
+}
+
+/* Typographie contrastée (>= 7:1 pour le texte principal, >= 4.5:1 pour les sous-titres) */
+html.theme-light .text-white:not(.bg-emerald-600):not(.bg-emerald-500):not(.bg-rose-600):not(.bg-amber-600):not(.bg-indigo-600):not(.bg-blue-600):not(.gradient-african-emerald):not(.gradient-african-gold),
+html.theme-light .text-slate-100:not(.bg-emerald-600):not(.bg-rose-600),
+html.theme-light .text-slate-200 {
+  color: #0f172a !important;
+}
+
+html.theme-light .text-slate-300,
+html.theme-light .text-slate-400 {
+  color: #334155 !important;
+}
+
+html.theme-light .hover\:text-white:hover {
+  color: #020617 !important;
+}
+
+/* Conserver le texte blanc sur les boutons pleins à fort contraste */
+html.theme-light button.bg-emerald-600,
+html.theme-light a.bg-emerald-600,
+html.theme-light button.bg-rose-600,
+html.theme-light button.bg-amber-600,
+html.theme-light button.bg-indigo-600,
+html.theme-light .gradient-african-emerald,
+html.theme-light .gradient-african-gold {
+  color: #ffffff !important;
+}
+
+html.theme-light button.bg-emerald-600 *,
+html.theme-light a.bg-emerald-600 *,
+html.theme-light button.bg-rose-600 *,
+html.theme-light .gradient-african-emerald *,
+html.theme-light .gradient-african-gold * {
+  color: #ffffff !important;
+}
+
+/* Accents émeraude, ambre & rose ajustés pour contraste AA sur fond clair */
+html.theme-light .text-emerald-400,
+html.theme-light .text-emerald-300,
+html.theme-light .text-emerald-200 {
+  color: #047857 !important;
+}
+
+html.theme-light .text-amber-400,
+html.theme-light .text-amber-300,
+html.theme-light .text-amber-200 {
+  color: #b45309 !important;
+}
+
+html.theme-light .text-rose-400,
+html.theme-light .text-rose-300,
+html.theme-light .text-rose-200 {
+  color: #be123c !important;
+}
+
+html.theme-light .bg-emerald-950\/50,
+html.theme-light .bg-emerald-950\/40,
+html.theme-light .bg-emerald-950\/20 {
+  background-color: #ecfdf5 !important;
+}
+
+html.theme-light .bg-rose-950\/40,
+html.theme-light .bg-rose-950\/35,
+html.theme-light .bg-rose-950\/30,
+html.theme-light .bg-rose-950\/20 {
+  background-color: #fff1f2 !important;
+}
+
+/* Champs de formulaire lisibles en mode clair */
+html.theme-light input,
+html.theme-light select,
+html.theme-light textarea {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #94a3b8 !important;
+}
+
+html.theme-light input::placeholder,
+html.theme-light textarea::placeholder {
+  color: #64748b !important;
+}
+
+html.theme-light option {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+
+/* Scrollbar mode clair */
+html.theme-light ::-webkit-scrollbar-track {
+  background: #e2e8f0;
+}
+html.theme-light ::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+}
+html.theme-light ::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}

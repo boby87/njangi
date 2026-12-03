@@ -48,6 +48,15 @@ public class UtilisateurJpaEntity {
     @Column(name = "provider_id", length = 255)
     private String providerId;
 
+    @Column(name = "cgu_acceptees_le")
+    private LocalDateTime cguAccepteesLe;
+
+    @Column(name = "version_cgu", length = 20)
+    private String versionCgu = "2026.1";
+
+    @Column(name = "anonymise_le")
+    private LocalDateTime anonymiseLe;
+
     @Column(name = "cree_le", nullable = false, updatable = false)
     private LocalDateTime creeLe;
 
@@ -157,6 +166,30 @@ public class UtilisateurJpaEntity {
 
     public String getProviderAuth() {
         return providerAuth;
+    }
+
+    public LocalDateTime getCguAccepteesLe() {
+        return cguAccepteesLe;
+    }
+
+    public void setCguAccepteesLe(LocalDateTime cguAccepteesLe) {
+        this.cguAccepteesLe = cguAccepteesLe;
+    }
+
+    public String getVersionCgu() {
+        return versionCgu;
+    }
+
+    public void setVersionCgu(String versionCgu) {
+        this.versionCgu = versionCgu;
+    }
+
+    public LocalDateTime getAnonymiseLe() {
+        return anonymiseLe;
+    }
+
+    public void setAnonymiseLe(LocalDateTime anonymiseLe) {
+        this.anonymiseLe = anonymiseLe;
     }
 
     public void setProviderAuth(String providerAuth) {

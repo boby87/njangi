@@ -1,0 +1,125 @@
+<div class="min-h-screen bg-slate-950 text-slate-100 py-8 px-4 sm:px-6 lg:px-8 animate-fade-in">
+  <div class="max-w-4xl mx-auto space-y-6">
+
+    <!-- Barre supérieure : Retour + Langue + Thème -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <a
+        [routerLink]="backRoute()"
+        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-800 transition-colors">
+        {{ i18n.t('legal.back') }}
+      </a>
+
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          (click)="i18n.toggleLang()"
+          class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-100 transition-colors"
+          aria-label="Changer la langue / Switch language">
+          {{ i18n.isEn() ? 'FR' : 'EN' }}
+        </button>
+
+        <button
+          type="button"
+          (click)="themeService.toggleTheme()"
+          [title]="themeService.isLight() ? i18n.t('nav.themeToDark') : i18n.t('nav.themeToLight')"
+          class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-100 transition-colors">
+          {{ themeService.isLight() ? '🌙 Sombre' : '☀️ Clair' }}
+        </button>
+      </div>
+    </div>
+
+    <!-- En-tête -->
+    <header class="p-6 sm:p-8 rounded-3xl bg-slate-900/90 border border-slate-800 shadow-xl space-y-2">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
+        <span>NJANGI PLATFORM</span>
+        <span>•</span>
+        <span>v2026.1</span>
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-white font-heading">
+        {{ i18n.t('legal.title') }}
+      </h1>
+      <p class="text-sm text-slate-300 leading-relaxed">
+        {{ i18n.t('legal.subtitle') }}
+      </p>
+    </header>
+
+    @if (!i18n.isEn()) {
+      <!-- ================= VERSION FRANÇAISE ================= -->
+      <section class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-3">
+        <h2 class="text-lg font-bold text-white font-heading">1. Mentions Légales</h2>
+        <p class="text-sm text-slate-300 leading-relaxed">
+          La plateforme <strong class="text-white">Njangi</strong> (<span class="font-mono text-emerald-400">njangi.kopsdev.com</span>) est éditée par <strong class="text-white">KopsDev</strong> pour la digitalisation de la gouvernance communautaire et de l'épargne rotative camerounaise (tontines / Njangi).
+        </p>
+        <ul class="list-disc pl-5 text-sm text-slate-300 space-y-1">
+          <li><strong class="text-slate-100">Contact &amp; Délégué à la protection des données (DPO) :</strong> <a href="mailto:admin@kopsdev.com" class="text-emerald-400 hover:underline">admin&#64;kopsdev.com</a></li>
+          <li><strong class="text-slate-100">Hébergement :</strong> Serveur dédié sécurisé LuxVps (chiffrement HTTPS TLS 1.3).</li>
+          <li><strong class="text-slate-100">Devise de référence :</strong> Franc CFA (XAF), sans décimales.</li>
+        </ul>
+      </section>
+
+      <section class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-3">
+        <h2 class="text-lg font-bold text-white font-heading">2. Conditions Générales d'Utilisation (CGU — v2026.1)</h2>
+        <p class="text-sm text-slate-300 leading-relaxed">
+          En créant un compte sur Njangi, l'utilisateur accepte les règles de gouvernance transparente applicables aux groupes de tontine :
+        </p>
+        <ul class="list-disc pl-5 text-sm text-slate-300 space-y-1.5">
+          <li><strong class="text-slate-100">Rôles dynamiques par groupe :</strong> Chaque membre dispose d'un rôle distinct par tontine (Créateur, Président, Trésorier, Secrétaire, Membre). Le Créateur est automatiquement rétrogradé en Membre lors de l'élection du premier bureau.</li>
+          <li><strong class="text-slate-100">Traçabilité financière immuable :</strong> Les cotisations (pot rotatif, secours, épargne), les paiements Cash (reçu signé obligatoire) ou Mobile Money (MTN MoMo / Orange Money), les sanctions et les décaissements du pot sont horodatés et journalisés de manière immuable (chaînage SHA-256).</li>
+          <li><strong class="text-slate-100">Responsabilité :</strong> La plateforme fournit un outil de gestion et de transparence comptable ; la garde effective des fonds reste sous la responsabilité souveraine du bureau élu de chaque groupe.</li>
+        </ul>
+      </section>
+
+      <section class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-3">
+        <h2 class="text-lg font-bold text-white font-heading">3. Politique de Confidentialité &amp; Conformité RGPD</h2>
+        <p class="text-sm text-slate-300 leading-relaxed">
+          Conformément au Règlement Général sur la Protection des Données (UE 2016/679) et aux bonnes pratiques de protection des données personnelles, nous appliquons les principes de minimisation et de transparence :
+        </p>
+        <ul class="list-disc pl-5 text-sm text-slate-300 space-y-1.5">
+          <li><strong class="text-slate-100">Données collectées :</strong> Nom, prénom, adresse email, numéro de téléphone E.164 (optionnel), ville/pays, photo de profil, consentement CGU et adhésions aux groupes.</li>
+          <li><strong class="text-slate-100">Finalités :</strong> Authentification sécurisée (JWT, OTP, Google OIDC, 2FA sur décaissement), gestion des séances/présences, suivi des cotisations et notifications transactionnelles.</li>
+          <li><strong class="text-slate-100">Sécurité :</strong> Mots de passe hachés (BCrypt), expiration automatique après 15 min d'inactivité, révocation des Refresh Tokens et audit cryptographique SHA-256.</li>
+          <li><strong class="text-slate-100">Vos droits (Art. 15, 17 &amp; 20 RGPD) :</strong> Vous pouvez à tout moment depuis votre espace <a routerLink="/profil" class="text-emerald-400 hover:underline">Mon Profil</a> télécharger l'intégralité de vos données personnelles au format JSON portable ou demander l'anonymisation définitive de votre compte (droit à l'oubli). L'identifiant technique anonyme est conservé uniquement pour préserver l'équilibre comptable historique des tontines auxquelles vous avez participé.</li>
+        </ul>
+      </section>
+    } @else {
+      <!-- ================= ENGLISH VERSION ================= -->
+      <section class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-3">
+        <h2 class="text-lg font-bold text-white font-heading">1. Legal Notice</h2>
+        <p class="text-sm text-slate-300 leading-relaxed">
+          The <strong class="text-white">Njangi</strong> platform (<span class="font-mono text-emerald-400">njangi.kopsdev.com</span>) is published by <strong class="text-white">KopsDev</strong> to digitize community governance and Cameroonian rotating savings groups (Njangi / Tontines).
+        </p>
+        <ul class="list-disc pl-5 text-sm text-slate-300 space-y-1">
+          <li><strong class="text-slate-100">Contact &amp; Data Protection Officer (DPO):</strong> <a href="mailto:admin@kopsdev.com" class="text-emerald-400 hover:underline">admin&#64;kopsdev.com</a></li>
+          <li><strong class="text-slate-100">Hosting:</strong> Secured LuxVps server (HTTPS TLS 1.3 encryption).</li>
+          <li><strong class="text-slate-100">Reference currency:</strong> Central African CFA Franc (XAF), integer amounts.</li>
+        </ul>
+      </section>
+
+      <section class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-3">
+        <h2 class="text-lg font-bold text-white font-heading">2. Terms of Service (v2026.1)</h2>
+        <p class="text-sm text-slate-300 leading-relaxed">
+          By creating an account on Njangi, you agree to the transparent governance rules of community rotating savings groups:
+        </p>
+        <ul class="list-disc pl-5 text-sm text-slate-300 space-y-1.5">
+          <li><strong class="text-slate-100">Dynamic group roles:</strong> Each member holds an independent role per group (Creator, President, Treasurer, Secretary, Member). The Creator is automatically transitioned to Member upon election of the first board.</li>
+          <li><strong class="text-slate-100">Immutable financial traceability:</strong> Contributions, Cash receipts (signed proof required), Mobile Money transactions (MTN MoMo / Orange Money), penalties, and pot disbursements are timestamped and cryptographically chained (SHA-256).</li>
+          <li><strong class="text-slate-100">Responsibility:</strong> Njangi provides governance and accounting transparency software; custody of funds remains under the elected board of each group.</li>
+        </ul>
+      </section>
+
+      <section class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-3">
+        <h2 class="text-lg font-bold text-white font-heading">3. Privacy Policy &amp; GDPR Compliance</h2>
+        <p class="text-sm text-slate-300 leading-relaxed">
+          In accordance with the EU General Data Protection Regulation (GDPR 2016/679), we apply data minimization, strong security, and full user control:
+        </p>
+        <ul class="list-disc pl-5 text-sm text-slate-300 space-y-1.5">
+          <li><strong class="text-slate-100">Data collected:</strong> First name, last name, email address, optional E.164 phone number, city/country, avatar, consent timestamp, and group memberships.</li>
+          <li><strong class="text-slate-100">Purposes:</strong> Secure authentication (JWT, OTP, Google OIDC, 2FA on pot disbursement), meeting attendance, contribution tracking, and transactional notifications.</li>
+          <li><strong class="text-slate-100">Security:</strong> BCrypt password hashing, 15-minute inactivity auto-logout, revocable Refresh Tokens, and SHA-256 audit log chaining.</li>
+          <li><strong class="text-slate-100">Your rights (GDPR Art. 15, 17 &amp; 20):</strong> At any time from <a routerLink="/profil" class="text-emerald-400 hover:underline">My Profile</a>, you can export all your personal data as portable JSON or permanently anonymize your account (right to erasure). An anonymized technical UUID is retained solely to preserve historical financial ledger integrity.</li>
+        </ul>
+      </section>
+    }
+
+  </div>
+</div>

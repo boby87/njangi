@@ -12,11 +12,13 @@ import {
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ProblemDetail } from '@shared/models/api-response.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { GoogleSsoService } from '../../../core/services/google-sso.service';
+import { I18nService } from '../../../core/services/i18n.service';
+import { ThemeService } from '../../../core/services/theme.service';
 import { environment } from '../../../../environments/environment';
 
 type OngletPrincipal = 'CONNEXION' | 'INSCRIPTION';
@@ -29,7 +31,7 @@ const PHONE_REGEX = /^(\+[1-9][0-9]{6,14}|[236][0-9]{8})$/;
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, RouterLink],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,6 +39,8 @@ const PHONE_REGEX = /^(\+[1-9][0-9]{6,14}|[236][0-9]{8})$/;
 export class LoginComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly googleSsoService = inject(GoogleSsoService);
+  readonly i18n = inject(I18nService);
+  readonly themeService = inject(ThemeService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -74,6 +78,7 @@ export class LoginComponent implements OnInit {
   readonly motDePasseInscription = signal<string>('');
   readonly confirmationMotDePasse = signal<string>('');
   readonly afficherMotDePasseInscription = signal<boolean>(false);
+  readonly cguAcceptees = signal<boolean>(false);
 
   // Formulaire Mot de passe oublié (reset par code OTP email)
   readonly emailReset = signal<string>('');
@@ -122,7 +127,8 @@ export class LoginComponent implements OnInit {
       EMAIL_REGEX.test(email) &&
       telValide &&
       pwd.length >= 6 &&
-      pwd === confirm
+      pwd === confirm &&
+      this.cguAcceptees()
     );
   });
 
@@ -269,6 +275,12 @@ export class LoginComponent implements OnInit {
     this.afficherMotDePasseInscription.update((v) => !v);
   }
 
+  onCguChange(event: Event): void {
+    const checked = (event.target as HTMLInputElement | null)?.checked ?? false;
+    this.cguAcceptees.set(checked);
+    this.messageErreur.set('');
+  }
+
   onEmailResetInput(event: Event): void {
     this.emailReset.set(this.lireValeur(event));
     this.messageErreur.set('');
@@ -342,6 +354,10 @@ export class LoginComponent implements OnInit {
   // 2. Inscription par Email + Mot de passe (téléphone optionnel)
   soumettreInscription(event: Event): void {
     event.preventDefault();
+    if (!this.cguAcceptees()) {
+      this.messageErreur.set(this.i18n.t('login.cguRequired'));
+      return;
+    }
     if (!this.isInscriptionValide()) {
       this.messageErreur.set(
         'Vérifiez tous les champs obligatoires (email valide, mot de passe de 6 caractères minimum identique à la confirmation).'
@@ -361,6 +377,8 @@ export class LoginComponent implements OnInit {
         prenom: this.prenomInscription().trim(),
         telephone: this.telephoneInscription().trim() || undefined,
         pays: 'Cameroun',
+        cguAcceptees: true,
+        versionCgu: '2026.1',
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({

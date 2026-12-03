@@ -14,7 +14,7 @@ public final class AuthJpaMapper {
         if (entity == null) {
             return null;
         }
-        return new Utilisateur(
+        Utilisateur domain = new Utilisateur(
                 entity.getId(),
                 entity.getTelephone(),
                 entity.getEmail(),
@@ -30,6 +30,10 @@ public final class AuthJpaMapper {
                 entity.getCreeLe(),
                 entity.getModifieLe()
         );
+        domain.setCguAccepteesLe(entity.getCguAccepteesLe());
+        domain.setVersionCgu(entity.getVersionCgu());
+        domain.setAnonymiseLe(entity.getAnonymiseLe());
+        return domain;
     }
 
     public static UtilisateurJpaEntity toJpaEntity(Utilisateur domain) {
@@ -49,6 +53,9 @@ public final class AuthJpaMapper {
         entity.setStatut(domain.getStatut());
         entity.setProviderAuth(domain.getProviderAuth());
         entity.setProviderId(domain.getProviderId());
+        entity.setCguAccepteesLe(domain.getCguAccepteesLe());
+        entity.setVersionCgu(domain.getVersionCgu());
+        entity.setAnonymiseLe(domain.getAnonymiseLe());
         entity.setCreeLe(domain.getCreeLe());
         entity.setModifieLe(domain.getModifieLe());
         return entity;

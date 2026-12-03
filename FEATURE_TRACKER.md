@@ -1,7 +1,7 @@
 # Feature Tracker & Roadmap Produit — Plateforme Njangi
 
 > **Source de vérité du suivi fonctionnel & technique** (alignée sur [cahier_des_charges_tontine.md](./cahier_des_charges_tontine.md) v2.0 et l'architecture consolidée 4 microservices + Portail Web `njanki/`).  
-> **Dernière mise à jour :** 2 décembre 2026
+> **Dernière mise à jour :** 3 décembre 2026
 
 ## Légende des statuts
 - `✅ Fait` — Implémenté, câblé de bout en bout et testé
@@ -22,7 +22,7 @@
 | **Social Njangi (`F-12`–`F-14`)** | `🟡 Partiel` | Multi-cotisations + collectes événementielles à montant libre (`F-12`) ✅, PV PDF officiel (`F-13`) ✅ ; reste : chat de groupe (`F-14`) |
 | **Notifications (`F-15`–`F-17`)** | `🟡 Partiel` | Kafka consumer + In-App DB + SMTP réel + relances ✅ ; reste : fournisseur SMS réel, Web Push / FCM |
 | **Dashboards & Statistiques (`F-18`–`F-22`)** | `✅ Fait` | 5 vues par rôle + upsert atomique stats + export Excel/CSV & PDF certifié SHA-256 (`F-22`) ✅ ; reste (P2) : vue Auditeur dédiée |
-| **Sécurité, RGPD & Prod LuxVps (`F-23`–`F-25`)** | `🟡 Partiel` | RBAC serveur (`F-23d`) ✅, 2FA OTP décaissement pot (`F-23b`) ✅, Journal d'audit immuable chaîné SHA-256 (`F-23c`) ✅ ; reste : TLS/HTTPS LuxVps, RGPD, CI/CD, Mode Clair/Sombre |
+| **Sécurité, RGPD & Prod LuxVps (`F-23`–`F-25`)** | `✅ Fait` | TLS 1.3 Caddy LuxVps (`njangi.kopsdev.com`) ✅, CI/CD GitHub Actions ✅, RBAC serveur (`F-23d`) ✅, 2FA OTP (`F-23b`) ✅, Audit log SHA-256 (`F-23c`) ✅, RGPD (`F-24`) ✅, Mode Clair WCAG AA & i18n FR/EN (`F-25`) ✅ |
 | **Mobile Android / iOS** | `⏸️ En pause` | Retiré temporairement du workspace (`njanki-mobile/` conservé au commit `8f1ffc4`) |
 
 ---
@@ -103,8 +103,8 @@
 | **F-23b** | 2FA (OTP/PIN) sur transactions sensibles (décaissement du pot) | P1 | `✅ Fait` | Endpoints `/api/v1/auth/2fa/demander` & `/2fa/verifier` (`ms-identite`) + vérification serveur `FinancesTwoFactorService` (`ms-finances`) + modale 2FA Web ✅ |
 | **F-23c** | Audit log immuable des actions sensibles | P1 | `✅ Fait` | Table `engagement.audit_log` + trigger PostgreSQL anti-UPDATE/DELETE (`V2__audit_log.sql`) + chaîne SHA-256 + masquage secrets + `/api/v1/statistiques/audit/**` + UI Web ✅ |
 | **F-23d** | Contrôle RBAC fin côté microservices (rôle par groupe via `X-User-Id`) | P0 | `✅ Fait` | `RbacGouvernanceService` (`ms-gouvernance`) + `FinancesRbacService` via Eureka (`ms-finances`) avec RFC 9457 HTTP 403 ✅ |
-| **F-24** | Conformité RGPD (consentement CGU, export données, suppression compte) | P1 | `⬜ À faire` | Pages mentions légales/confidentialité FR+EN + endpoints export JSON & anonymisation compte |
-| **F-25** | Accessibilité WCAG 2.1 AA + i18n FR/EN + Mode Clair/Sombre | P1 | `🟡 Partiel` | Contraste WCAG AA renforcé ✅ ; ajouter toggle Clair/Sombre (lisibilité plein soleil) + traduction EN |
+| **F-24** | Conformité RGPD (consentement CGU, export données, suppression compte) | P1 | `✅ Fait` | Migration `V3__rgpd_consentement.sql`, endpoints `ms-identite` (`/api/v1/auth/rgpd/export`, `/consentement`, `/compte` avec anonymisation PII + révocation Refresh Tokens), page bilingue `/legal`, case CGU obligatoire à l'inscription et contrôles RGPD dans `/profil` ✅ |
+| **F-25** | Accessibilité WCAG 2.1 AA + i18n FR/EN + Mode Clair/Sombre | P1 | `✅ Fait` | `ThemeService` (mode clair plein soleil haut contraste `html.theme-light` WCAG 2.1 AA) + `I18nService` (sélecteur FR/EN réactif Signals dans Navbar, Sidebar, Login, Profil et `/legal`) ✅ |
 
 ---
 
@@ -139,4 +139,4 @@
 4. **Sprint D — Déploiement Production LuxVps (P0)**
    - [x] `docker-compose.prod.yml` + Reverse-proxy HTTPS **Caddy** + backups PostgreSQL + surveillance légère **Uptime Kuma / Dozzle** (`F-23a`)
    - [x] CI/CD GitHub Actions (Java 25 + Angular 22 + **JaCoCo / SpotBugs / Gitleaks / Trivy**)
-   - [ ] Conformité RGPD (`F-24`) + Mode Clair/Sombre & i18n EN (`F-25`)
+   - [x] Conformité RGPD (`F-24`) + Mode Clair/Sombre & i18n EN (`F-25`)

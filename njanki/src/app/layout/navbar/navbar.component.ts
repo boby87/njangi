@@ -2,7 +2,9 @@ import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@a
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '@core/services/auth.service';
+import { I18nService } from '@core/services/i18n.service';
 import { NotificationService } from '@core/services/notification.service';
+import { ThemeService } from '@core/services/theme.service';
 import { TontineStateService } from '@core/services/tontine-state.service';
 import { RoleBadgeComponent } from '@shared/ui/role-badge/role-badge.component';
 
@@ -18,6 +20,8 @@ export class NavbarComponent {
   readonly authService = inject(AuthService);
   readonly tontineService = inject(TontineStateService);
   readonly notificationService = inject(NotificationService);
+  readonly themeService = inject(ThemeService);
+  readonly i18n = inject(I18nService);
 
   readonly utilisateur = this.authService.utilisateur;
   readonly estModeDemo = this.authService.estModeDemo;

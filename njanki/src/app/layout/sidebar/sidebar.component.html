@@ -7,23 +7,23 @@
     @if (hasGroupes()) {
       <div class="px-3 py-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
         <div class="flex items-center justify-between text-xs text-slate-300 mb-1">
-          <span>Session active</span>
-          <span class="text-emerald-400 font-semibold">{{ groupeActif().sessionActive?.libelle || 'Non démarrée' }}</span>
+          <span>{{ i18n.t('sidebar.activeSession') }}</span>
+          <span class="text-emerald-400 font-semibold">{{ groupeActif().sessionActive?.libelle || i18n.t('sidebar.notStarted') }}</span>
         </div>
         <p class="text-xs font-bold text-white truncate">{{ groupeActif().nom }}</p>
         <div class="mt-2 pt-2 border-t border-slate-800 flex items-center justify-between text-[11px]">
-          <span class="text-slate-300">Caisse totale :</span>
+          <span class="text-slate-300">{{ i18n.t('sidebar.totalTreasury') }}</span>
           <span class="font-bold text-amber-400">{{ (stats().soldeTotal).toLocaleString('fr-FR') }} XAF</span>
         </div>
       </div>
     } @else {
       <div class="px-3 py-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2">
-        <p class="text-xs font-semibold text-slate-200">Aucune tontine active</p>
-        <p class="text-[11px] text-slate-300 leading-relaxed">Créez votre groupe ou entrez un code d'invitation.</p>
+        <p class="text-xs font-semibold text-slate-200">{{ i18n.t('sidebar.noActiveGroup') }}</p>
+        <p class="text-[11px] text-slate-300 leading-relaxed">{{ i18n.t('sidebar.noActiveGroupHint') }}</p>
         <a
           routerLink="/groupes/creer"
           class="inline-flex items-center justify-center w-full py-1.5 px-2.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-[11px] font-semibold text-emerald-300 transition-colors">
-          + Créer une tontine
+          {{ i18n.t('sidebar.createGroup') }}
         </a>
       </div>
     }
@@ -42,7 +42,7 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z"></path>
           </svg>
         </span>
-        <span>Tableau de Bord</span>
+        <span>{{ i18n.t('sidebar.dashboard') }}</span>
       </a>
 
       <!-- Groupes & Sessions -->
@@ -55,7 +55,7 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path>
           </svg>
         </span>
-        <span>Groupes & Mandats</span>
+        <span>{{ i18n.t('sidebar.groups') }}</span>
       </a>
 
       <!-- Membres de la tontine active -->
@@ -69,7 +69,7 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
             </svg>
           </span>
-          <span>Membres</span>
+          <span>{{ i18n.t('sidebar.members') }}</span>
         </div>
         @if (hasGroupes() && membresCount().length > 0) {
           <span class="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-slate-800 text-slate-200 border border-slate-700">
@@ -89,7 +89,7 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
             </svg>
           </span>
-          <span>Séances & PV</span>
+          <span>{{ i18n.t('sidebar.meetings') }}</span>
         </div>
         <span class="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-emerald-500/20 text-emerald-400">Live</span>
       </a>
@@ -104,7 +104,7 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
           </svg>
         </span>
-        <span>Cotisations & Pot</span>
+        <span>{{ i18n.t('sidebar.contributions') }}</span>
       </a>
 
       <!-- Caisse & Paiements -->
@@ -117,7 +117,7 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path>
           </svg>
         </span>
-        <span>Caisse & Reçus</span>
+        <span>{{ i18n.t('sidebar.payments') }}</span>
       </a>
 
       <!-- Pénalités & Sanctions -->
@@ -131,7 +131,7 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"></path>
             </svg>
           </span>
-          <span>Pénalités</span>
+          <span>{{ i18n.t('sidebar.penalties') }}</span>
         </div>
         @if (stats().membresEnRetardCount > 0) {
           <span class="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/30">
@@ -150,7 +150,7 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
           </svg>
         </span>
-        <span>Statistiques</span>
+        <span>{{ i18n.t('sidebar.statistics') }}</span>
       </a>
 
     </nav>
@@ -164,6 +164,11 @@
         <span>Cameroun — XAF</span>
       </div>
       <p class="leading-relaxed">Paiements certifiés Mobile Money (Orange & MTN) et Reçus signés.</p>
+      <a
+        routerLink="/legal"
+        class="inline-block mt-2 text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 underline underline-offset-2">
+        {{ i18n.t('sidebar.legal') }}
+      </a>
     </div>
 
     <!-- Déconnexion rapide -->
@@ -174,7 +179,7 @@
       <svg class="w-4 h-4 text-rose-400 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
       </svg>
-      <span>Se Déconnecter</span>
+      <span>{{ i18n.t('nav.logout') }}</span>
     </button>
   </div>
 

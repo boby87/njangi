@@ -74,6 +74,10 @@ public class AuthService {
             throw new BusinessException("Cette adresse email est déjà enregistrée : " + emailNormalise);
         }
 
+        if (Boolean.FALSE.equals(request.cguAcceptees())) {
+            throw new BusinessException("Vous devez accepter les CGU et la Politique de confidentialité pour créer un compte Njangi.");
+        }
+
         String motDePasseHash = passwordEncoder.encode(request.motDePasse());
 
         Utilisateur utilisateur = new Utilisateur();
@@ -86,6 +90,10 @@ public class AuthService {
         utilisateur.setVille(request.ville() != null && !request.ville().isBlank() ? request.ville().trim() : null);
         utilisateur.setPays(request.pays() != null && !request.pays().isBlank() ? request.pays().trim() : "Cameroun");
         utilisateur.setStatut(StatutUtilisateur.ACTIF);
+        utilisateur.setCguAccepteesLe(LocalDateTime.now());
+        utilisateur.setVersionCgu(
+                request.versionCgu() != null && !request.versionCgu().isBlank() ? request.versionCgu().trim() : "2026.1"
+        );
 
         Utilisateur saved = utilisateurRepository.sauvegarder(utilisateur);
         String identifiantPrincipal = telephoneNormalise != null ? telephoneNormalise : emailNormalise;
