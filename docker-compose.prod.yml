@@ -192,6 +192,9 @@ services:
       GOOGLE_ANDROID_CLIENT_ID: ${GOOGLE_ANDROID_CLIENT_ID:-}
       NJANGI_SSO_ALLOW_DEV_FALLBACK: "false"
       NJANGI_OTP_ALLOW_DEV_CODE: "false"
+      NJANGI_KYC_UPLOAD_DIR: /app/uploads/kyc
+    volumes:
+      - identite_kyc:/app/uploads/kyc
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8001/actuator/health || exit 1"]
       interval: 20s
@@ -296,6 +299,8 @@ services:
       SMTP_SSL: ${SMTP_SSL:-false}
       SMTP_FROM: ${SMTP_FROM:-no-reply@njangi.cm}
       SMTP_FROM_NAME: ${SMTP_FROM_NAME:-Plateforme Njangi}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-njangi-tontine}
+      FIREBASE_CREDENTIALS_B64: ${FIREBASE_CREDENTIALS_B64:-}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8004/actuator/health || exit 1"]
       interval: 20s
@@ -376,6 +381,7 @@ volumes:
   postgres_data:
   kafka_data:
   finances_uploads:
+  identite_kyc:
   uptime_kuma_data:
 
 networks:

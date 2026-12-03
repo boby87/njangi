@@ -1,6 +1,7 @@
 import {
   Component,
   DestroyRef,
+  OnInit,
   PLATFORM_ID,
   computed,
   inject,
@@ -12,6 +13,8 @@ import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '@core/services/auth.service';
 import { I18nService } from '@core/services/i18n.service';
+import { DossierKyc, KycService, TypeDocumentKyc } from '@core/services/kyc.service';
+import { NotificationService } from '@core/services/notification.service';
 import { TontineStateService } from '@core/services/tontine-state.service';
 import { RoleBadgeComponent } from '@shared/ui/role-badge/role-badge.component';
 import { environment } from '../../../environments/environment';
@@ -24,9 +27,11 @@ import { environment } from '../../../environments/environment';
   styleUrl: './profil.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ProfilComponent {
+export class ProfilComponent implements OnInit {
   readonly authService = inject(AuthService);
   readonly tontineService = inject(TontineStateService);
+  readonly kycService = inject(KycService);
+  readonly notificationService = inject(NotificationService);
   readonly i18n = inject(I18nService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly platformId = inject(PLATFORM_ID);
@@ -44,6 +49,30 @@ export class ProfilComponent {
   readonly chargement = signal<boolean>(false);
   readonly messageSucces = signal<string>('');
   readonly messageErreur = signal<string>('');
+
+  // Signal Form & état KYC (F-01b)
+  readonly monDossierKyc = signal<DossierKyc | null>(null);
+  readonly dossiersEnAttente = signal<DossierKyc[]>([]);
+  readonly kycTypeDocument = signal<TypeDocumentKyc>('CNI');
+  readonly kycNumeroDocument = signal<string>('');
+  readonly kycFichier = signal<File | null>(null);
+  readonly kycEnvoiEnCours = signal<boolean>(false);
+  readonly messageKycSucces = signal<string>('');
+  readonly messageKycErreur = signal<string>('');
+
+  // État Web Push / FCM (F-15)
+  readonly pushPermission = this.notificationService.pushPermission;
+  readonly appareilsPush = this.notificationService.appareilsPush;
+  readonly fcmServeurActif = this.notificationService.fcmServeurActif;
+  readonly pushEnCours = signal<boolean>(false);
+  readonly messagePushSucces = signal<string>('');
+  readonly messagePushErreur = signal<string>('');
+
+  readonly estVerificateurKyc = computed<boolean>(() =>
+    this.adhesions().some((a) =>
+      ['PRESIDENT', 'TRESORIER', 'SECRETAIRE', 'CREATEUR', 'AUDITEUR'].includes(a.role)
+    )
+  );
 
   // États RGPD (F-24) : Export JSON & Anonymisation confirmée
   readonly exportEnCours = signal<boolean>(false);
@@ -230,6 +259,144 @@ export class ProfilComponent {
     link.download = `njangi-mes-donnees-rgpd-${new Date().toISOString().slice(0, 10)}.json`;
     link.click();
     URL.revokeObjectURL(url);
+  }
+
+  ngOnInit(): void {
+    if (!isPlatformBrowser(this.platformId)) {
+      return;
+    }
+    this.chargerKyc();
+    this.notificationService.chargerAppareilsPush();
+  }
+
+  private chargerKyc(): void {
+    this.kycService
+      .obtenirMonDossier()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((dossier) => this.monDossierKyc.set(dossier));
+
+    if (this.estVerificateurKyc()) {
+      this.kycService
+        .listerEnAttente()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((list) => this.dossiersEnAttente.set(list));
+    }
+  }
+
+  onKycTypeChange(event: Event): void {
+    const val = (event.target as HTMLSelectElement | null)?.value as TypeDocumentKyc | undefined;
+    if (val === 'CNI' || val === 'PASSEPORT' || val === 'PERMIS_SEJOUR') {
+      this.kycTypeDocument.set(val);
+    }
+  }
+
+  onKycNumeroInput(event: Event): void {
+    this.kycNumeroDocument.set((event.target as HTMLInputElement | null)?.value ?? '');
+  }
+
+  onKycFichierChange(event: Event): void {
+    const file = (event.target as HTMLInputElement | null)?.files?.[0] ?? null;
+    this.messageKycErreur.set('');
+    if (file && file.size > 5 * 1024 * 1024) {
+      this.kycFichier.set(null);
+      this.messageKycErreur.set('Fichier trop volumineux (maximum 5 Mo — JPEG, PNG ou PDF).');
+      return;
+    }
+    this.kycFichier.set(file);
+  }
+
+  soumettreKyc(event: Event): void {
+    event.preventDefault();
+    const fichier = this.kycFichier();
+    if (!fichier || this.kycEnvoiEnCours()) {
+      return;
+    }
+
+    this.kycEnvoiEnCours.set(true);
+    this.messageKycSucces.set('');
+    this.messageKycErreur.set('');
+
+    this.kycService
+      .soumettreDocument(fichier, this.kycTypeDocument(), this.kycNumeroDocument())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (dossier) => {
+          this.kycEnvoiEnCours.set(false);
+          this.monDossierKyc.set(dossier);
+          this.kycFichier.set(null);
+          this.kycNumeroDocument.set('');
+          this.messageKycSucces.set('Pièce d’identité soumise avec succès (empreinte SHA-256 calculée).');
+          this.chargerKyc();
+        },
+        error: () => {
+          this.kycEnvoiEnCours.set(false);
+          this.messageKycErreur.set('Échec de l’envoi KYC. Vérifiez le format (JPEG, PNG ou PDF, max 5 Mo).');
+        },
+      });
+  }
+
+  telechargerMonDocumentKyc(dossier: DossierKyc): void {
+    this.kycService
+      .telechargerDocument(dossier.id, dossier.nomFichier)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe();
+  }
+
+  deciderKyc(dossier: DossierKyc, approuve: boolean): void {
+    this.messageKycSucces.set('');
+    this.messageKycErreur.set('');
+    this.kycService
+      .decider(dossier.id, approuve, approuve ? undefined : 'Document illisible ou incomplet')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.dossiersEnAttente.update((list) => list.filter((d) => d.id !== dossier.id));
+          this.messageKycSucces.set(approuve ? 'Dossier KYC approuvé.' : 'Dossier KYC rejeté.');
+        },
+        error: () => {
+          this.messageKycErreur.set('Impossible d’enregistrer la décision KYC.');
+        },
+      });
+  }
+
+  activerPush(): void {
+    this.pushEnCours.set(true);
+    this.messagePushSucces.set('');
+    this.messagePushErreur.set('');
+
+    this.notificationService
+      .activerWebPush()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((res) => {
+        this.pushEnCours.set(false);
+        if (res.succes) {
+          this.messagePushSucces.set(res.message);
+        } else {
+          this.messagePushErreur.set(res.message);
+        }
+      });
+  }
+
+  testerPush(): void {
+    this.pushEnCours.set(true);
+    this.messagePushSucces.set('');
+    this.messagePushErreur.set('');
+
+    this.notificationService
+      .testerPush()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((res) => {
+        this.pushEnCours.set(false);
+        if (res.succes) {
+          this.messagePushSucces.set(res.message);
+        } else {
+          this.messagePushErreur.set(res.message);
+        }
+      });
+  }
+
+  desactiverAppareilPush(id: string): void {
+    this.notificationService.desactiverAppareil(id);
   }
 
   deconnecter(): void {

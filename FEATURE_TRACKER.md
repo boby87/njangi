@@ -34,7 +34,7 @@
 | ID | Fonctionnalité | Priorité | Backend | Web (`njanki/`) | Détails & Reste à faire |
 |---|---|---|---|---|---|
 | **F-01** | Inscription téléphone (E.164/`+237`) & email + Profil | P0 | `✅ Fait` | `✅ Fait` | API `/api/v1/auth/inscrire` (email seul ou téléphone + email) + onglet **Créer un compte** sur `/login` + page `/profil` (liaison téléphone OTP + tontines/rôles) ✅ |
-| **F-01b** | Vérification KYC (upload CNI/Passeport) | P2 | `🟡 Partiel` | `⬜ À faire` | Champ `estVerifieKyc` présent ; manque upload sécurisé de pièce d'identité + workflow de validation |
+| **F-01b** | Vérification KYC (upload CNI/Passeport) | P2 | `✅ Fait` | `✅ Fait` | Migration `V4__kyc_documents.sql` (`ms-identite` DDD hexagonal), validation magic-bytes (JPEG/PNG/PDF max 5 Mo), empreinte SHA-256, masquage numéro, volume `identite_kyc` & workflow bureau dans `/profil` ✅ |
 | **F-02a** | Connexion Email & mot de passe + OTP (Email/SMS) + Mot de passe oublié | P0 | `✅ Fait` | `✅ Fait` | Connexion Email/Mot de passe, OTP Email via SMTP HTML (`ms-engagement`), réinitialisation `/mot-de-passe/oublie` & `/reinitialiser`, code dev `123456` désactivable (`NJANGI_OTP_ALLOW_DEV_CODE`) ✅ ; reste : vrai fournisseur SMS Cameroun |
 | **F-02b** | Connexion SSO **Google OIDC** | P0 | `✅ Fait` | `✅ Fait` | Vérification cryptographique RS256 JWKS (`GoogleOidcTokenVerifierAdapter`) + GIS Web + liaison téléphone OTP en 2 étapes ✅ |
 | **F-02c** | Autres SSO (Facebook / Apple / Microsoft) | P2 | `🟡 Partiel` | `⬜ À faire` | Port hexagonal `SocialTokenVerifierPort` prêt ; implémenter adaptateurs Graph API / Apple OIDC si besoin |
@@ -80,7 +80,7 @@
 
 | ID | Fonctionnalité | Priorité | Backend | Web (`njanki/`) | Détails & Reste à faire |
 |---|---|---|---|---|---|
-| **F-15** | Notifications In-App & Push (centre de notifications Web + FCM) | P1 | `🟡 Partiel` | `✅ Fait` | Persistance Kafka → `engagement.notification` + cloche In-App temps réel dans la navbar Web (compteur + marquage lu) ✅ ; reste : connecteur Firebase FCM réel |
+| **F-15** | Notifications In-App & Push (centre de notifications Web + FCM) | P1 | `✅ Fait` | `✅ Fait` | Migration `V3__push_devices.sql` (`engagement.appareil_push`), `/api/v1/notifications/push/**`, FCM multi-sources (`FIREBASE_CREDENTIALS_B64`/path/classpath), alertes navigateur temps réel & cloche In-App ✅ |
 | **F-16** | Notifications SMS réelles (OTP + fallback hors-ligne) | P0 | `🟡 Partiel` | `N/A` | Architecture prête dans `ms-engagement` ; brancher passerelle SMS Cameroun (Nexah / Orange SMS API / Twilio) |
 | **F-17** | Notifications Email réelles (OTP, bienvenue, reset, relances, rappels) | P1 | `✅ Fait` | `✅ Fait` | SMTP réel LWS/Brevo/Gmail + templates HTML + relance directe (`POST /api/v1/notifications/relance-email`) + scheduler de reprise (`RappelNotificationScheduler`) ✅ |
 

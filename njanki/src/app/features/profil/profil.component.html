@@ -169,6 +169,231 @@
 
   </div>
 
+  <!-- Vérification KYC (F-01b) & Notifications Push Temps Réel (F-15) -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+    <!-- Carte Vérification d'identité KYC -->
+    <section class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4">
+      <div class="flex items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div>
+          <h2 class="text-base font-bold text-white font-heading">
+            {{ i18n.isEn() ? 'KYC Identity Verification' : 'Vérification d’Identité (KYC)' }}
+          </h2>
+          <p class="text-xs text-slate-300 mt-0.5">
+            {{ i18n.isEn() ? 'ID Card, Passport or Residence Permit (JPEG, PNG or PDF · max 5 MB)' : 'CNI, Passeport ou Permis de séjour (JPEG, PNG ou PDF · max 5 Mo)' }}
+          </p>
+        </div>
+        @if (monDossierKyc(); as doc) {
+          <span
+            class="px-2.5 py-1 rounded-full text-[11px] font-bold border"
+            [class.bg-emerald-500/15]="doc.statut === 'APPROUVE'"
+            [class.text-emerald-300]="doc.statut === 'APPROUVE'"
+            [class.border-emerald-500/35]="doc.statut === 'APPROUVE'"
+            [class.bg-amber-500/15]="doc.statut === 'EN_ATTENTE'"
+            [class.text-amber-300]="doc.statut === 'EN_ATTENTE'"
+            [class.border-amber-500/35]="doc.statut === 'EN_ATTENTE'"
+            [class.bg-rose-500/15]="doc.statut === 'REJETE'"
+            [class.text-rose-300]="doc.statut === 'REJETE'"
+            [class.border-rose-500/35]="doc.statut === 'REJETE'">
+            {{ doc.statut }}
+          </span>
+        }
+      </div>
+
+      @if (messageKycSucces()) {
+        <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-200 text-xs" role="status">
+          {{ messageKycSucces() }}
+        </div>
+      }
+      @if (messageKycErreur()) {
+        <div class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs" role="alert">
+          {{ messageKycErreur() }}
+        </div>
+      }
+
+      @if (monDossierKyc(); as doc) {
+        <div class="p-4 rounded-xl bg-slate-950/75 border border-slate-800 space-y-1.5 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-white">{{ doc.typeDocument }} {{ doc.numeroDocumentMasque || '' }}</span>
+            <button
+              type="button"
+              (click)="telechargerMonDocumentKyc(doc)"
+              class="text-emerald-400 hover:text-emerald-300 font-semibold underline">
+              Voir mon fichier
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-400 font-mono">
+            SHA-256 : {{ doc.empreinteSha256 | slice:0:18 }}… • {{ doc.nomFichier }}
+          </p>
+          @if (doc.motifRejet) {
+            <p class="text-rose-300 text-[11px]">Motif : {{ doc.motifRejet }}</p>
+          }
+        </div>
+      }
+
+      @if (monDossierKyc()?.statut !== 'APPROUVE') {
+        <form (submit)="soumettreKyc($event)" class="space-y-3" novalidate>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="kyc-type" class="block text-xs font-semibold text-slate-200 mb-1">Type de pièce *</label>
+              <select
+                id="kyc-type"
+                [value]="kycTypeDocument()"
+                (change)="onKycTypeChange($event)"
+                class="w-full bg-slate-950/80 border border-slate-700 text-slate-100 text-xs rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="CNI">Carte Nationale d’Identité (CNI)</option>
+                <option value="PASSEPORT">Passeport</option>
+                <option value="PERMIS_SEJOUR">Permis / Titre de séjour</option>
+              </select>
+            </div>
+            <div>
+              <label for="kyc-num" class="block text-xs font-semibold text-slate-200 mb-1">Numéro (masqué)</label>
+              <input
+                id="kyc-num"
+                type="text"
+                [value]="kycNumeroDocument()"
+                (input)="onKycNumeroInput($event)"
+                placeholder="Ex. 112233445"
+                class="w-full bg-slate-950/80 border border-slate-700 text-slate-100 placeholder:text-slate-400 text-xs rounded-xl px-3 py-2.5 outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label for="kyc-file" class="block text-xs font-semibold text-slate-200 mb-1">Copie lisible (JPEG / PNG / PDF) *</label>
+            <input
+              id="kyc-file"
+              type="file"
+              accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+              (change)="onKycFichierChange($event)"
+              class="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-slate-100 hover:file:bg-slate-700"
+            />
+          </div>
+
+          <button
+            type="submit"
+            [disabled]="!kycFichier() || kycEnvoiEnCours()"
+            class="w-full py-2.5 px-4 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-45 transition-colors">
+            {{ kycEnvoiEnCours() ? 'Envoi sécurisé...' : 'Soumettre ma pièce KYC' }}
+          </button>
+        </form>
+      }
+
+      @if (estVerificateurKyc() && dossiersEnAttente().length > 0) {
+        <div class="pt-3 border-t border-slate-800 space-y-2.5">
+          <p class="text-xs font-bold text-amber-300">
+            Dossiers KYC en attente de validation ({{ dossiersEnAttente().length }})
+          </p>
+          @for (item of dossiersEnAttente(); track item.id) {
+            <div class="p-3 rounded-xl bg-slate-950/75 border border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div>
+                <p class="font-semibold text-white">{{ item.typeDocument }} {{ item.numeroDocumentMasque || '' }}</p>
+                <p class="text-[11px] text-slate-400 font-mono">{{ item.nomFichier }}</p>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  (click)="telechargerMonDocumentKyc(item)"
+                  class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200 text-[11px] font-semibold">
+                  Pièce
+                </button>
+                <button
+                  type="button"
+                  (click)="deciderKyc(item, true)"
+                  class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold">
+                  ✓ Approuver
+                </button>
+                <button
+                  type="button"
+                  (click)="deciderKyc(item, false)"
+                  class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold">
+                  ✕ Rejeter
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </section>
+
+    <!-- Carte Notifications Push Temps Réel (Web Push & FCM · F-15) -->
+    <section class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4">
+      <div class="flex items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div>
+          <h2 class="text-base font-bold text-white font-heading">
+            {{ i18n.isEn() ? 'Real-Time Push Notifications' : 'Notifications Push Temps Réel' }}
+          </h2>
+          <p class="text-xs text-slate-300 mt-0.5">
+            {{ i18n.isEn() ? 'Browser alerts & Firebase Cloud Messaging (FCM)' : 'Alertes navigateur instantanées & Firebase FCM' }}
+          </p>
+        </div>
+        <span
+          class="px-2.5 py-1 rounded-full text-[11px] font-bold border"
+          [class.bg-emerald-500/15]="pushPermission() === 'granted'"
+          [class.text-emerald-300]="pushPermission() === 'granted'"
+          [class.border-emerald-500/35]="pushPermission() === 'granted'"
+          [class.bg-slate-800]="pushPermission() !== 'granted'"
+          [class.text-slate-300]="pushPermission() !== 'granted'"
+          [class.border-slate-700]="pushPermission() !== 'granted'">
+          {{ pushPermission() === 'granted' ? 'Actives ✓' : (pushPermission() === 'denied' ? 'Bloquées' : 'Inactives') }}
+        </span>
+      </div>
+
+      @if (messagePushSucces()) {
+        <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-200 text-xs" role="status">
+          {{ messagePushSucces() }}
+        </div>
+      }
+      @if (messagePushErreur()) {
+        <div class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs" role="alert">
+          {{ messagePushErreur() }}
+        </div>
+      }
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button
+          type="button"
+          (click)="activerPush()"
+          [disabled]="pushEnCours()"
+          class="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 transition-colors">
+          🔔 {{ pushPermission() === 'granted' ? 'Ré-enregistrer cet appareil' : 'Activer les notifications Push' }}
+        </button>
+
+        <button
+          type="button"
+          (click)="testerPush()"
+          [disabled]="pushEnCours()"
+          class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-100 bg-slate-800 hover:bg-slate-700 border border-slate-700 disabled:opacity-50 transition-colors">
+          Envoyer un test Push
+        </button>
+      </div>
+
+      <div class="space-y-2 pt-1">
+        <div class="flex items-center justify-between text-[11px] text-slate-400">
+          <span>Appareils enregistrés ({{ appareilsPush().length }})</span>
+          <span>FCM Serveur : <strong class="text-emerald-400">{{ fcmServeurActif() ? 'Connecté' : 'Web Push natif' }}</strong></span>
+        </div>
+        @for (app of appareilsPush(); track app.id) {
+          <div class="p-3 rounded-xl bg-slate-950/75 border border-slate-800 flex items-center justify-between gap-2 text-xs">
+            <div class="min-w-0">
+              <p class="font-semibold text-white">{{ app.plateforme }} • <span class="font-mono text-emerald-400">{{ app.tokenMasque }}</span></p>
+              <p class="text-[11px] text-slate-400 truncate">{{ app.userAgent || 'Navigateur Web Njangi' }}</p>
+            </div>
+            <button
+              type="button"
+              (click)="desactiverAppareilPush(app.id)"
+              class="text-[11px] text-rose-400 hover:text-rose-300 font-semibold shrink-0">
+              Retirer
+            </button>
+          </div>
+        } @empty {
+          <p class="text-xs text-slate-400 italic">Aucun appareil Push enregistré pour l’instant.</p>
+        }
+      </div>
+    </section>
+
+  </div>
+
   <!-- Confidentialité & Droits RGPD (F-24) -->
   <section class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">

@@ -14,7 +14,11 @@ import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.stereotype.Service;
 
+import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Base64;
 import java.util.Map;
 
 @Service
@@ -23,6 +27,12 @@ public class FirebaseMessagingService {
     private static final Logger log = LoggerFactory.getLogger(FirebaseMessagingService.class);
 
     private final ResourceLoader resourceLoader;
+
+    @Value("${firebase.credentials-b64:}")
+    private String credentialsB64;
+
+    @Value("${firebase.credentials-path:}")
+    private String credentialsPath;
 
     @Value("${firebase.credentials-file:firebase-service-account.json}")
     private String credentialsFile;
@@ -39,9 +49,9 @@ public class FirebaseMessagingService {
     @PostConstruct
     public void init() {
         try {
-            Resource resource = resourceLoader.getResource("classpath:" + credentialsFile);
-            if (resource.exists()) {
-                try (InputStream is = resource.getInputStream()) {
+            InputStream stream = resolveCredentialsStream();
+            if (stream != null) {
+                try (InputStream is = stream) {
                     FirebaseOptions options = FirebaseOptions.builder()
                             .setCredentials(GoogleCredentials.fromStream(is))
                             .setProjectId(projectId)
@@ -54,11 +64,33 @@ public class FirebaseMessagingService {
                     log.info("Firebase Cloud Messaging initialisé avec succès pour le projet : {}", projectId);
                 }
             } else {
-                log.warn("Fichier d'identifiants Firebase non trouvé ({}) — mode simulation actif pour le Push FCM", credentialsFile);
+                log.warn("Identifiants Firebase absents (FIREBASE_CREDENTIALS_B64 / path / classpath) — mode simulation actif pour le Push FCM");
             }
         } catch (Exception e) {
             log.warn("Initialisation FCM ignorée ({}) — mode simulation actif", e.getMessage());
         }
+    }
+
+    public boolean isActif() {
+        return initialized;
+    }
+
+    private InputStream resolveCredentialsStream() throws Exception {
+        if (credentialsB64 != null && !credentialsB64.isBlank()) {
+            byte[] decoded = Base64.getDecoder().decode(credentialsB64.trim());
+            return new ByteArrayInputStream(decoded);
+        }
+        if (credentialsPath != null && !credentialsPath.isBlank()) {
+            Path p = Path.of(credentialsPath.trim());
+            if (Files.exists(p)) {
+                return Files.newInputStream(p);
+            }
+        }
+        Resource resource = resourceLoader.getResource("classpath:" + credentialsFile);
+        if (resource.exists()) {
+            return resource.getInputStream();
+        }
+        return null;
     }
 
     public boolean envoyerPush(String deviceToken, String titre, String corps, Map<String, String> data) {
