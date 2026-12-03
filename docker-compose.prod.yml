@@ -159,6 +159,8 @@ services:
       MS_GOUVERNANCE_URL: lb://ms-gouvernance
       MS_FINANCES_URL: lb://ms-finances
       MS_ENGAGEMENT_URL: lb://ms-engagement
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info
+      MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS: never
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9090/actuator/health || exit 1"]
       interval: 20s
@@ -193,6 +195,10 @@ services:
       NJANGI_SSO_ALLOW_DEV_FALLBACK: "false"
       NJANGI_OTP_ALLOW_DEV_CODE: "false"
       NJANGI_KYC_UPLOAD_DIR: /app/uploads/kyc
+      SPRINGDOC_API_DOCS_ENABLED: "false"
+      SPRINGDOC_SWAGGER_UI_ENABLED: "false"
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info
+      MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS: never
     volumes:
       - identite_kyc:/app/uploads/kyc
     healthcheck:
@@ -224,6 +230,10 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD obligatoire}
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      SPRINGDOC_API_DOCS_ENABLED: "false"
+      SPRINGDOC_SWAGGER_UI_ENABLED: "false"
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info
+      MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS: never
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8002/actuator/health || exit 1"]
       interval: 20s
@@ -259,6 +269,10 @@ services:
       NJANGI_WEBHOOK_VERIFY_SIGNATURE: ${NJANGI_WEBHOOK_VERIFY_SIGNATURE:-true}
       MTN_MOMO_WEBHOOK_SECRET: ${MTN_MOMO_WEBHOOK_SECRET:-}
       ORANGE_MONEY_WEBHOOK_SECRET: ${ORANGE_MONEY_WEBHOOK_SECRET:-}
+      SPRINGDOC_API_DOCS_ENABLED: "false"
+      SPRINGDOC_SWAGGER_UI_ENABLED: "false"
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info
+      MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS: never
     volumes:
       - finances_uploads:/app/uploads
     healthcheck:
@@ -301,6 +315,10 @@ services:
       SMTP_FROM_NAME: ${SMTP_FROM_NAME:-Plateforme Njangi}
       FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-njangi-tontine}
       FIREBASE_CREDENTIALS_B64: ${FIREBASE_CREDENTIALS_B64:-}
+      SPRINGDOC_API_DOCS_ENABLED: "false"
+      SPRINGDOC_SWAGGER_UI_ENABLED: "false"
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info
+      MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS: never
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8004/actuator/health || exit 1"]
       interval: 20s
