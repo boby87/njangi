@@ -1,4 +1,4 @@
-name: Njangi CI — Build, Tests & Sécurité Légère
+name: "Njangi CI - Build, Tests & Sécurité Légère"
 
 on:
   push:
@@ -99,7 +99,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Scan des vulnérabilités CVE (Trivy FS : Maven, npm, Dockerfiles)
+      - name: "Scan des vulnérabilités CVE (Trivy FS - Maven, npm, Dockerfiles)"
         uses: aquasecurity/trivy-action@0.28.0
         with:
           scan-type: fs
