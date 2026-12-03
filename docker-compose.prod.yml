@@ -365,7 +365,7 @@ services:
   # 5. SURVEILLANCE ULTRA-LÉGÈRE (~70 Mo RAM au total — alternative à Sonar/ELK)
   # ---------------------------------------------------------------------------
   uptime-kuma:
-    image: louislam/uptime-kuma:1
+    image: louislam/uptime-kuma:2
     container_name: njangi-uptime-kuma
     restart: unless-stopped
     ports:
