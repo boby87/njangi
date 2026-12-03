@@ -42,6 +42,7 @@ jobs:
           username: ${{ secrets.LUXVPS_USER }}
           key: ${{ secrets.LUXVPS_SSH_KEY }}
           port: ${{ secrets.LUXVPS_PORT || 22 }}
+          command_timeout: 15m
           envs: GH_TOKEN,GH_REPO,GOOGLE_CLIENT_ID,GOOGLE_WEB_CLIENT_ID,GOOGLE_ANDROID_CLIENT_ID,SMTP_HOST,SMTP_PORT,SMTP_USERNAME,SMTP_PASSWORD,SMTP_AUTH,SMTP_STARTTLS,SMTP_SSL,SMTP_FROM,SMTP_FROM_NAME,MTN_MOMO_WEBHOOK_SECRET,ORANGE_MONEY_WEBHOOK_SECRET,NJANGI_WEBHOOK_VERIFY_SIGNATURE
           script: |
             set -euo pipefail
@@ -124,7 +125,16 @@ jobs:
             fi
             docker compose --env-file .env.prod ${COMPOSE_FILES} up -d --build --remove-orphans
 
-            echo "==> 6. Vérification santé Gateway"
-            sleep 15
-            docker exec njangi-gateway wget -qO- http://127.0.0.1:9090/actuator/health
-            echo "Déploiement LuxVps terminé avec succès !"
+            echo "==> 6. Vérification santé Gateway (attente jusqu'à 60s)"
+            for i in $(seq 1 12); do
+              if docker exec njangi-gateway wget -qO- http://127.0.0.1:9090/actuator/health >/dev/null 2>&1; then
+                docker exec njangi-gateway wget -qO- http://127.0.0.1:9090/actuator/health
+                echo ""
+                echo "Déploiement LuxVps terminé avec succès !"
+                exit 0
+              fi
+              echo "   En attente du démarrage de api-gateway ($((i * 5))s/60s)..."
+              sleep 5
+            done
+            echo "ERREUR : api-gateway n'a pas répondu après 60s"
+            exit 1
