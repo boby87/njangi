@@ -7,6 +7,7 @@ import com.njangi.identite.domain.model.AdhesionGroupe;
 import com.njangi.identite.domain.model.DossierKyc;
 import com.njangi.identite.domain.model.RoleMembre;
 import com.njangi.identite.domain.model.StatutKyc;
+import com.njangi.identite.domain.model.StatutMembre;
 import com.njangi.identite.domain.model.StatutUtilisateur;
 import com.njangi.identite.domain.model.TypeDocumentKyc;
 import com.njangi.identite.domain.model.Utilisateur;
@@ -22,6 +23,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -105,9 +107,11 @@ class KycServiceTest {
         dossier.setUtilisateurId(userId);
         dossier.setStatut(StatutKyc.EN_ATTENTE);
 
-        AdhesionGroupe adhPres = new AdhesionGroupe();
-        adhPres.setUtilisateurId(presidentId);
-        adhPres.setRole(RoleMembre.PRESIDENT);
+        LocalDateTime now = LocalDateTime.now();
+        AdhesionGroupe adhPres = new AdhesionGroupe(
+                UUID.randomUUID(), presidentId, UUID.randomUUID(),
+                RoleMembre.PRESIDENT, StatutMembre.ACTIF, now, now
+        );
 
         Utilisateur u = new Utilisateur();
         u.setId(userId);
@@ -123,9 +127,10 @@ class KycServiceTest {
         assertEquals(StatutUtilisateur.ACTIF, u.getStatut());
 
         // Auto-validation interdite même pour un président
-        AdhesionGroupe adhSelf = new AdhesionGroupe();
-        adhSelf.setUtilisateurId(userId);
-        adhSelf.setRole(RoleMembre.PRESIDENT);
+        AdhesionGroupe adhSelf = new AdhesionGroupe(
+                UUID.randomUUID(), userId, UUID.randomUUID(),
+                RoleMembre.PRESIDENT, StatutMembre.ACTIF, now, now
+        );
         when(adhesionRepository.trouverParUtilisateurId(userId)).thenReturn(List.of(adhSelf));
 
         assertThrows(BusinessException.class, () ->
