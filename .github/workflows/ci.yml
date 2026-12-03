@@ -77,8 +77,8 @@ jobs:
 
       - name: Vérification conventions GEMINI.md (Zéro FormGroup / ngModel)
         run: |
-          if grep -rnE "FormGroup|FormControl|FormBuilder|ngModel" src/app/; then
-            echo "ERREUR : Utilisation interdite détectée (Signal Forms requis par GEMINI.md)."
+          if grep -rnE "from '@angular/forms'|new FormGroup|new FormControl|FormBuilder|\[\(ngModel\)\]|\[ngModel\]" src/app/; then
+            echo "ERREUR : Utilisation interdite de @angular/forms ou ngModel détectée (Signal Forms requis par GEMINI.md)."
             exit 1
           fi
 
@@ -100,7 +100,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: "Scan des vulnérabilités CVE (Trivy FS - Maven, npm, Dockerfiles)"
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -111,7 +111,7 @@ jobs:
 
       - name: Publier les résultats Trivy dans GitHub Security
         if: always()
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         continue-on-error: true
         with:
           sarif_file: trivy-results.sarif
