@@ -7,6 +7,9 @@ public record SocialLoginResponse(
         @Schema(description = "Jeton d'accès JWT Njangi")
         String accessToken,
 
+        @Schema(description = "Jeton de rafraîchissement rotatif opaque")
+        String refreshToken,
+
         @Schema(description = "Type de jeton", example = "Bearer")
         String tokenType,
 
@@ -20,6 +23,10 @@ public record SocialLoginResponse(
         boolean telephoneRequis
 ) {
     public static SocialLoginResponse of(String accessToken, long expiresIn, UtilisateurDto utilisateur, boolean telephoneRequis) {
-        return new SocialLoginResponse(accessToken, "Bearer", expiresIn, utilisateur, telephoneRequis);
+        return new SocialLoginResponse(accessToken, null, "Bearer", expiresIn, utilisateur, telephoneRequis);
+    }
+
+    public static SocialLoginResponse of(String accessToken, String refreshToken, long expiresIn, UtilisateurDto utilisateur, boolean telephoneRequis) {
+        return new SocialLoginResponse(accessToken, refreshToken, "Bearer", expiresIn, utilisateur, telephoneRequis);
     }
 }

@@ -13,6 +13,7 @@ import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestTemplate;
 
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.Set;
@@ -57,7 +58,7 @@ public class GatewayProxyController {
         if (configuredBaseUrl == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(("{\"success\":false,\"message\":\"Service '" + service + "' inconnu dans la passerelle Njangi\",\"data\":null,\"errorCode\":\"SERVICE_NOT_FOUND\"}").getBytes());
+                    .body(("{\"success\":false,\"message\":\"Service '" + service + "' inconnu dans la passerelle Njangi\",\"data\":null,\"errorCode\":\"SERVICE_NOT_FOUND\"}").getBytes(StandardCharsets.UTF_8));
         }
 
         boolean useLoadBalancer = configuredBaseUrl.startsWith(LB_PREFIX);
@@ -91,7 +92,7 @@ public class GatewayProxyController {
         } catch (Exception ex) {
             return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(("{\"success\":false,\"message\":\"Passerelle Gateway : échec de liaison avec " + service + " (" + ex.getMessage() + ")\",\"data\":null,\"errorCode\":\"BAD_GATEWAY\"}").getBytes());
+                    .body(("{\"success\":false,\"message\":\"Passerelle Gateway : échec de liaison avec " + service + " (" + ex.getMessage() + ")\",\"data\":null,\"errorCode\":\"BAD_GATEWAY\"}").getBytes(StandardCharsets.UTF_8));
         }
     }
 
@@ -100,7 +101,7 @@ public class GatewayProxyController {
             case "auth", "membres" -> servicesConfig.getIdentiteUrl();
             case "groupes", "reunions" -> servicesConfig.getGouvernanceUrl();
             case "cotisations", "paiements", "penalites" -> servicesConfig.getFinancesUrl();
-            case "notifications", "statistiques" -> servicesConfig.getEngagementUrl();
+            case "notifications", "statistiques", "audit" -> servicesConfig.getEngagementUrl();
             default -> null;
         };
     }

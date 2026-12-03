@@ -1,7 +1,9 @@
 package com.njangi.finances.cotisation.service;
 
 import com.njangi.finances.cotisation.dto.AttribuerPotRequest;
+import com.njangi.finances.cotisation.dto.ConfirmerReceptionPotRequest;
 import com.njangi.finances.cotisation.dto.DecaisserPotRequest;
+import com.njangi.finances.cotisation.dto.EchangerToursPotRequest;
 import com.njangi.finances.cotisation.dto.PlanifierTourPotRequest;
 import com.njangi.finances.cotisation.dto.PotSessionDto;
 import com.njangi.finances.cotisation.entity.ModeVersement;
@@ -10,6 +12,7 @@ import com.njangi.finances.cotisation.entity.StatutPot;
 import com.njangi.finances.cotisation.repository.PotSessionRepository;
 import com.njangi.finances.event.FinancesEventPublisher;
 import com.njangi.finances.exception.BusinessException;
+import com.njangi.finances.exception.ForbiddenException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -168,5 +171,77 @@ class PotSessionServiceTest {
                 .hasMessageContaining("Ce pot a deja ete decaisse");
 
         verify(potSessionRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Doit déduire les frais de gestion lors du décaissement et permettre l'accusé de réception au bénéficiaire (F-10)")
+    void doitDeduireFraisEtConfirmerReception() {
+        UUID potId = UUID.randomUUID();
+        PotSession pot = new PotSession(
+                potId, groupeId, sessionId, UUID.randomUUID(), membreId1,
+                1, BigDecimal.valueOf(500000), BigDecimal.valueOf(500000), StatutPot.ATTRIBUE
+        );
+
+        when(potSessionRepository.findById(potId)).thenReturn(Optional.of(pot));
+        when(potSessionRepository.save(any(PotSession.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        DecaisserPotRequest decaisserReq = new DecaisserPotRequest(
+                ModeVersement.ORANGE_MONEY, "OM-2026-01", null, BigDecimal.valueOf(5000), "482910"
+        );
+        PotSessionDto decaisse = potSessionService.decaisserPot(potId, decaisserReq);
+
+        assertThat(decaisse.fraisGestion()).isEqualByComparingTo("5000");
+        assertThat(decaisse.montantNet()).isEqualByComparingTo("495000");
+        assertThat(decaisse.accuseReceptionConfirme()).isFalse();
+
+        // Un autre membre ne peut pas accuser réception
+        assertThatThrownBy(() -> potSessionService.confirmerReceptionPot(potId, membreId2, new ConfirmerReceptionPotRequest("OK")))
+                .isInstanceOf(ForbiddenException.class);
+
+        // Le bénéficiaire confirme l'accusé de réception
+        PotSessionDto confirme = potSessionService.confirmerReceptionPot(
+                potId, membreId1, new ConfirmerReceptionPotRequest("Bien reçu sur OM"));
+        assertThat(confirme.accuseReceptionConfirme()).isTrue();
+        assertThat(confirme.dateAccuseReception()).isNotNull();
+        assertThat(confirme.commentaireReception()).isEqualTo("Bien reçu sur OM");
+        verify(eventPublisher).publierPotAccuseReception(
+                eq(potId), eq(groupeId), eq(sessionId), eq(membreId1), eq(BigDecimal.valueOf(495000)), eq("Bien reçu sur OM"));
+    }
+
+    @Test
+    @DisplayName("Doit exécuter un tirage au sort cryptographique uniquement sur les tours PLANIFIE et permettre l'échange (F-06)")
+    void doitTirerAuSortEtEchangerTours() {
+        PotSession pot1 = new PotSession(UUID.randomUUID(), groupeId, sessionId, null, membreId1,
+                1, BigDecimal.valueOf(500000), BigDecimal.valueOf(500000), StatutPot.DECAISSE);
+        PotSession pot2 = new PotSession(UUID.randomUUID(), groupeId, sessionId, null, membreId2,
+                2, BigDecimal.valueOf(500000), BigDecimal.valueOf(500000), StatutPot.PLANIFIE);
+        PotSession pot3 = new PotSession(UUID.randomUUID(), groupeId, sessionId, null, membreId3,
+                3, BigDecimal.valueOf(500000), BigDecimal.valueOf(500000), StatutPot.PLANIFIE);
+
+        when(potSessionRepository.findBySessionTontineIdOrderByOrdrePassageAsc(sessionId))
+                .thenReturn(List.of(pot1, pot2, pot3));
+        when(potSessionRepository.save(any(PotSession.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        List<PotSessionDto> apresTirage = potSessionService.tirerAuSortTours(sessionId, membreId1);
+
+        assertThat(apresTirage).hasSize(3);
+        // Le tour 1 déjà décaissé reste figé au rang 1
+        assertThat(apresTirage.get(0).membreBeneficiaireId()).isEqualTo(membreId1);
+        assertThat(apresTirage.get(0).ordrePassage()).isEqualTo(1);
+        assertThat(apresTirage.get(1).modeOrdre()).isEqualTo("TIRAGE_AU_SORT");
+        assertThat(apresTirage.get(2).modeOrdre()).isEqualTo("TIRAGE_AU_SORT");
+
+        // Échange entre pot2 et pot3
+        int avantOrdre2 = pot2.getOrdrePassage();
+        int avantOrdre3 = pot3.getOrdrePassage();
+        when(potSessionRepository.findById(pot2.getId())).thenReturn(Optional.of(pot2));
+        when(potSessionRepository.findById(pot3.getId())).thenReturn(Optional.of(pot3));
+
+        List<PotSessionDto> echanges = potSessionService.echangerTours(
+                new EchangerToursPotRequest(pot2.getId(), pot3.getId(), "Urgence médicale"), membreId1);
+
+        assertThat(echanges.get(0).ordrePassage()).isEqualTo(avantOrdre3);
+        assertThat(echanges.get(1).ordrePassage()).isEqualTo(avantOrdre2);
+        assertThat(echanges.get(0).modeOrdre()).isEqualTo("ECHANGE");
     }
 }

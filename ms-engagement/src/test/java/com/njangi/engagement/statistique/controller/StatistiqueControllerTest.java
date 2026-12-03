@@ -6,6 +6,7 @@ import com.njangi.engagement.exception.GlobalExceptionHandler;
 import com.njangi.engagement.exception.StatistiqueNotFoundException;
 import com.njangi.engagement.statistique.dto.BilanFinancierDto;
 import com.njangi.engagement.statistique.dto.StatistiqueGroupeDto;
+import com.njangi.engagement.statistique.service.BilanExportService;
 import com.njangi.engagement.statistique.service.StatistiqueService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -37,6 +38,9 @@ class StatistiqueControllerTest {
 
     @MockitoBean
     private StatistiqueService statistiqueService;
+
+    @MockitoBean
+    private BilanExportService bilanExportService;
 
     @Test
     @DisplayName("GET /api/v1/statistiques/groupe/{groupeId} -> 200 OK")

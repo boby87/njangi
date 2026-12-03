@@ -43,10 +43,15 @@ export interface TourPot {
   beneficiaireNom: string;
   montantTheoriqueXaf: number;
   montantReelVerseXaf: number;
+  fraisGestionXaf?: number;
   dateAttribution: string;
   dateVersementEffective?: string;
   statut: StatutPot;
   modeVersement?: string;
   recuSigneUrl?: string;
   observations?: string;
+  accuseReceptionConfirme?: boolean;
+  dateAccuseReception?: string;
+  commentaireReception?: string;
+  modeOrdre?: string;
 }

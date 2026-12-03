@@ -2,7 +2,7 @@ import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core
 import { isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { Observable, catchError, map, of, switchMap, tap } from 'rxjs';
+import { Observable, catchError, finalize, map, of, shareReplay, switchMap, tap } from 'rxjs';
 import { ApiResponse } from '@shared/models/api-response.model';
 import {
   AdhesionGroupe,
@@ -104,9 +104,16 @@ interface BackendUtilisateurDto {
 
 interface BackendLoginResponse {
   accessToken: string;
+  refreshToken?: string | null;
   tokenType?: string;
   expiresIn?: number;
   utilisateur: BackendUtilisateurDto;
+}
+
+export interface Demande2FaResponse {
+  canal: string;
+  destinationMasquee: string;
+  expireDansMinutes: number;
 }
 
 interface BackendSocialLoginResponse extends BackendLoginResponse {
@@ -176,9 +183,11 @@ export class AuthService {
     () => this.session().groupeActifId || this.session().adhesions[0]?.groupeId || ''
   );
 
-  // Suivi OTP réactif
+  // Suivi OTP réactif & sécurité de session (F-02d)
   readonly otpEnvoye = signal<boolean>(false);
   readonly dernierIdentifiant = signal<string>('');
+  readonly raisonDeconnexion = signal<string | null>(null);
+  private refreshEnCours$: Observable<string | null> | null = null;
 
   demanderOtp(identifiant: string): Observable<ApiResponse<void>> {
     return this.http
@@ -340,6 +349,7 @@ export class AuthService {
             const updated: UtilisateurSession = {
               ...current,
               token: data?.accessToken || current.token,
+              refreshToken: data?.refreshToken || current.refreshToken,
               membre: {
                 ...membreMaj,
                 telephone: membreMaj.telephone || telephone,
@@ -365,11 +375,69 @@ export class AuthService {
     this.router.navigate(['/dashboard']);
   }
 
-  deconnecter(): void {
+  deconnecter(raison?: string): void {
+    const refreshToken = this.session().refreshToken;
+    const estDemo = this.estModeDemo();
+    if (refreshToken && !estDemo) {
+      this.http
+        .post(`${this.authUrl}/deconnexion`, { refreshToken })
+        .pipe(catchError(() => of(null)))
+        .subscribe();
+    }
+    this.raisonDeconnexion.set(raison ?? null);
     this.session.set(this.creerSessionVide());
     this.otpEnvoye.set(false);
     this.supprimerSessionStockee();
     this.router.navigate(['/login']);
+  }
+
+  rafraichirSession(): Observable<string | null> {
+    const refreshToken = this.session().refreshToken;
+    if (!refreshToken || this.estModeDemo()) {
+      return of(null);
+    }
+
+    if (this.refreshEnCours$) {
+      return this.refreshEnCours$;
+    }
+
+    this.refreshEnCours$ = this.http
+      .post<ApiResponse<BackendLoginResponse>>(`${this.authUrl}/refresh`, { refreshToken })
+      .pipe(
+        map((res) => {
+          const data = res.data;
+          if (!data?.accessToken) {
+            return null;
+          }
+          this.session.update((current) => {
+            const updated: UtilisateurSession = {
+              ...current,
+              token: data.accessToken,
+              refreshToken: data.refreshToken || current.refreshToken,
+              membre: data.utilisateur
+                ? this.mapperUtilisateurVersMembre(data.utilisateur)
+                : current.membre,
+            };
+            this.sauvegarderSession(updated);
+            return updated;
+          });
+          return data.accessToken;
+        }),
+        catchError(() => of(null)),
+        finalize(() => {
+          this.refreshEnCours$ = null;
+        }),
+        shareReplay(1)
+      );
+
+    return this.refreshEnCours$;
+  }
+
+  demanderOtp2Fa(motif = 'DECAISSEMENT_POT', canal?: 'EMAIL' | 'SMS'): Observable<ApiResponse<Demande2FaResponse>> {
+    return this.http.post<ApiResponse<Demande2FaResponse>>(`${this.authUrl}/2fa/demander`, {
+      motif,
+      canal: canal ?? null,
+    });
   }
 
   changerRoleActifDansGroupe(groupeId: string, nouveauRole: RoleMembre): void {
@@ -402,9 +470,11 @@ export class AuthService {
     }
 
     const membre = this.mapperUtilisateurVersMembre(data.utilisateur);
+    this.raisonDeconnexion.set(null);
     const nouvelleSession: UtilisateurSession = {
       membre,
       token: data.accessToken,
+      refreshToken: data.refreshToken || undefined,
       adhesions: [],
       groupeActifId: '',
     };
@@ -510,6 +580,7 @@ export class AuthService {
       return {
         membre: { ...GUEST_MEMBRE, ...(parsed.membre || {}) },
         token: parsed.token,
+        refreshToken: typeof parsed.refreshToken === 'string' ? parsed.refreshToken : undefined,
         adhesions: Array.isArray(parsed.adhesions) ? parsed.adhesions : [],
         groupeActifId: typeof parsed.groupeActifId === 'string' ? parsed.groupeActifId : '',
       };

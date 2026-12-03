@@ -1,0 +1,41 @@
+{
+	email {$ACME_EMAIL:admin@kopsdev.com}
+}
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(), microphone=(), camera=(self)"
+		-Server
+	}
+}
+
+# Portail Web Angular 22 SSR + API Gateway (même origine = zéro souci CORS)
+{$WEB_DOMAIN:njangi.kopsdev.com} {
+	import security_headers
+	encode zstd gzip
+
+	# API Gateway Spring Boot 4 (/api/v1/** et uploads preuves Cash jusqu'à 10 Mo)
+	handle /api/* {
+		request_body {
+			max_size 10MB
+		}
+		reverse_proxy api-gateway:9090
+	}
+
+	# Healthcheck API Gateway pour Uptime Kuma
+	handle /actuator/health {
+		reverse_proxy api-gateway:9090
+	}
+
+	# Portail Web Angular 22 SSR
+	handle {
+		reverse_proxy njanki-web:4000
+	}
+}
+
+# Sites additionnels hébergés sur le même VPS (ex. kopsdev.com)
+import /etc/caddy/sites/*.caddy

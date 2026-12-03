@@ -34,6 +34,8 @@ class AuthServiceTest {
     @Mock
     private JwtService jwtService;
     @Mock
+    private RefreshTokenService refreshTokenService;
+    @Mock
     private PasswordEncoder passwordEncoder;
     @Mock
     private IdentiteEventPublisherPort eventPublisher;
@@ -44,10 +46,12 @@ class AuthServiceTest {
 
     @BeforeEach
     void setUp() {
+        lenient().when(refreshTokenService.creerRefreshToken(any(UUID.class))).thenReturn("refresh.token.sample");
         authService = new AuthService(
                 utilisateurRepository,
                 otpService,
                 jwtService,
+                refreshTokenService,
                 passwordEncoder,
                 eventPublisher,
                 socialTokenVerifier

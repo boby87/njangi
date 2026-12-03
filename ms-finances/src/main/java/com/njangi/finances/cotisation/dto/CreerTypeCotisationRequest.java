@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.UUID;
 
 public record CreerTypeCotisationRequest(
@@ -21,11 +22,27 @@ public record CreerTypeCotisationRequest(
         CategorieCotisation categorie,
 
         @NotNull(message = "Le montant est obligatoire")
-        @DecimalMin(value = "0.0", inclusive = false, message = "Le montant doit être supérieur à zéro")
+        @DecimalMin(value = "0.0", inclusive = true, message = "Le montant ne peut pas être négatif")
         BigDecimal montant,
 
         boolean estRotatif,
 
-        boolean estObligatoire
+        boolean estObligatoire,
+
+        boolean estMontantLibre,
+
+        String evenementMotif,
+
+        LocalDate dateEvenement,
+
+        BigDecimal montantMinimum
 ) {
+    public CreerTypeCotisationRequest(
+            UUID groupeId, String libelle, String description,
+            CategorieCotisation categorie, BigDecimal montant,
+            boolean estRotatif, boolean estObligatoire
+    ) {
+        this(groupeId, libelle, description, categorie, montant, estRotatif, estObligatoire,
+                false, null, null, null);
+    }
 }

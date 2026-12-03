@@ -9,11 +9,22 @@ import { join } from 'node:path';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
 
-process.env['NG_ALLOWED_HOSTS'] = process.env['NG_ALLOWED_HOSTS'] || 'localhost,127.0.0.1';
+const configuredHosts = (
+  process.env['NG_ALLOWED_HOSTS'] || 'localhost,127.0.0.1,njangi.kopsdev.com,njangi.cm,www.njangi.cm'
+)
+  .split(',')
+  .map((host) => host.trim())
+  .filter((host) => host.length > 0);
+
+process.env['NG_ALLOWED_HOSTS'] = configuredHosts.join(',');
 
 const app = express();
 const angularApp = new AngularNodeAppEngine({
-  allowedHosts: ['localhost', '127.0.0.1']
+  allowedHosts: configuredHosts,
+});
+
+app.get('/health', (_req, res) => {
+  res.status(200).json({ status: 'UP', service: 'njanki-web' });
 });
 
 /**

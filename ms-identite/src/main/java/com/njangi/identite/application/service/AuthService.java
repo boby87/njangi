@@ -29,6 +29,7 @@ public class AuthService {
     private final UtilisateurRepositoryPort utilisateurRepository;
     private final OtpService otpService;
     private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
     private final PasswordEncoder passwordEncoder;
     private final IdentiteEventPublisherPort eventPublisher;
     private final SocialTokenVerifierPort socialTokenVerifier;
@@ -37,6 +38,7 @@ public class AuthService {
             UtilisateurRepositoryPort utilisateurRepository,
             OtpService otpService,
             JwtService jwtService,
+            RefreshTokenService refreshTokenService,
             PasswordEncoder passwordEncoder,
             IdentiteEventPublisherPort eventPublisher,
             SocialTokenVerifierPort socialTokenVerifier
@@ -44,6 +46,7 @@ public class AuthService {
         this.utilisateurRepository = utilisateurRepository;
         this.otpService = otpService;
         this.jwtService = jwtService;
+        this.refreshTokenService = refreshTokenService;
         this.passwordEncoder = passwordEncoder;
         this.eventPublisher = eventPublisher;
         this.socialTokenVerifier = socialTokenVerifier;
@@ -91,7 +94,8 @@ public class AuthService {
         eventPublisher.publishUtilisateurInscrit(saved.getId(), identifiantPrincipal, emailNormalise, saved.getNomComplet());
 
         String token = jwtService.generateToken(saved);
-        return LoginResponse.of(token, jwtService.getExpirationInSeconds(), toDto(saved));
+        String refreshToken = refreshTokenService.creerRefreshToken(saved.getId());
+        return LoginResponse.of(token, refreshToken, jwtService.getExpirationInSeconds(), toDto(saved));
     }
 
     @Transactional
@@ -114,7 +118,8 @@ public class AuthService {
         eventPublisher.publishUtilisateurConnecte(utilisateur.getId(), identifiant);
 
         String token = jwtService.generateToken(utilisateur);
-        return LoginResponse.of(token, jwtService.getExpirationInSeconds(), toDto(utilisateur));
+        String refreshToken = refreshTokenService.creerRefreshToken(utilisateur.getId());
+        return LoginResponse.of(token, refreshToken, jwtService.getExpirationInSeconds(), toDto(utilisateur));
     }
 
     public void demanderOtp(DemandeOtpRequest request) {
@@ -150,6 +155,7 @@ public class AuthService {
 
         utilisateur.setMotDePasseHash(passwordEncoder.encode(request.nouveauMotDePasse()));
         utilisateurRepository.sauvegarder(utilisateur);
+        refreshTokenService.revoquerTous(utilisateur.getId());
         log.info("Mot de passe réinitialisé avec succès pour ID={}, Email={}", utilisateur.getId(), email);
     }
 
@@ -189,7 +195,8 @@ public class AuthService {
         eventPublisher.publishUtilisateurConnecte(utilisateur.getId(), finalIdentifiant);
 
         String token = jwtService.generateToken(utilisateur);
-        return LoginResponse.of(token, jwtService.getExpirationInSeconds(), toDto(utilisateur));
+        String refreshToken = refreshTokenService.creerRefreshToken(utilisateur.getId());
+        return LoginResponse.of(token, refreshToken, jwtService.getExpirationInSeconds(), toDto(utilisateur));
     }
 
     @Transactional(readOnly = true)
@@ -301,8 +308,9 @@ public class AuthService {
 
         boolean telephoneRequis = utilisateur.needsTelephone();
         String token = jwtService.generateToken(utilisateur);
+        String refreshToken = refreshTokenService.creerRefreshToken(utilisateur.getId());
 
-        return SocialLoginResponse.of(token, jwtService.getExpirationInSeconds(), toDto(utilisateur), telephoneRequis);
+        return SocialLoginResponse.of(token, refreshToken, jwtService.getExpirationInSeconds(), toDto(utilisateur), telephoneRequis);
     }
 
     @Transactional
@@ -332,7 +340,123 @@ public class AuthService {
         log.info("Numéro de téléphone {} lié avec succès au compte social ID={}", telephoneNormalise, userId);
 
         String token = jwtService.generateToken(saved);
-        return LoginResponse.of(token, jwtService.getExpirationInSeconds(), toDto(saved));
+        String refreshToken = refreshTokenService.creerRefreshToken(saved.getId());
+        return LoginResponse.of(token, refreshToken, jwtService.getExpirationInSeconds(), toDto(saved));
+    }
+
+    @Transactional
+    public LoginResponse rafraichirToken(RefreshTokenRequest request) {
+        RefreshTokenService.RotatedToken rotated = refreshTokenService.renouvelerEtRotater(request.refreshToken());
+        Utilisateur utilisateur = utilisateurRepository.trouverParId(rotated.utilisateurId())
+                .orElseThrow(() -> new BusinessException("Compte introuvable. Veuillez vous reconnecter."));
+
+        if (utilisateur.isSuspendu()) {
+            refreshTokenService.revoquerTous(utilisateur.getId());
+            throw new BusinessException("Votre compte a été suspendu. Session révoquée.");
+        }
+
+        String nouveauAccessToken = jwtService.generateToken(utilisateur);
+        log.info("Session rafraîchie avec rotation de Refresh Token pour ID={}", utilisateur.getId());
+        return LoginResponse.of(
+                nouveauAccessToken,
+                rotated.nouveauRefreshToken(),
+                jwtService.getExpirationInSeconds(),
+                toDto(utilisateur)
+        );
+    }
+
+    @Transactional
+    public void deconnecter(String refreshToken, UUID userId) {
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            refreshTokenService.revoquer(refreshToken);
+        } else if (userId != null) {
+            refreshTokenService.revoquerTous(userId);
+        }
+    }
+
+    @Transactional
+    public Demande2FaResponse demanderOtp2Fa(UUID userId, Demander2FaRequest request) {
+        Utilisateur utilisateur = utilisateurRepository.trouverParId(userId)
+                .orElseThrow(() -> new NotFoundException("Utilisateur introuvable avec l'ID : " + userId));
+
+        if (utilisateur.isSuspendu()) {
+            throw new BusinessException("Ce compte est suspendu.");
+        }
+
+        String motif = (request != null && request.motif() != null && !request.motif().isBlank())
+                ? request.motif().trim().toUpperCase()
+                : "DECAISSEMENT_POT";
+        String canalSouhaite = (request != null && request.canal() != null) ? request.canal().trim().toUpperCase() : "";
+
+        boolean choisirSms = "SMS".equals(canalSouhaite)
+                && utilisateur.getTelephone() != null && !utilisateur.getTelephone().isBlank();
+        boolean hasEmail = utilisateur.getEmail() != null && !utilisateur.getEmail().isBlank();
+        boolean hasPhone = utilisateur.getTelephone() != null && !utilisateur.getTelephone().isBlank();
+
+        String destination;
+        String canalEffectif;
+        if (choisirSms || (!hasEmail && hasPhone)) {
+            destination = utilisateur.getTelephone();
+            canalEffectif = "SMS";
+        } else if (hasEmail) {
+            destination = utilisateur.getEmail();
+            canalEffectif = "EMAIL";
+        } else {
+            throw new BusinessException("Aucun email ou numéro de téléphone enregistré pour recevoir un code 2FA.");
+        }
+
+        otpService.genererEtEnvoyer(destination, "2FA_" + motif);
+        return new Demande2FaResponse(canalEffectif, masquerDestination(destination), otpService.getExpirationMinutes());
+    }
+
+    @Transactional
+    public boolean verifierOtp2Fa(UUID userId, String codeOtp) {
+        if (codeOtp == null || codeOtp.isBlank()) {
+            throw new BusinessException("Le code OTP 2FA est obligatoire pour valider cette opération sensible.");
+        }
+        Utilisateur utilisateur = utilisateurRepository.trouverParId(userId)
+                .orElseThrow(() -> new NotFoundException("Utilisateur introuvable avec l'ID : " + userId));
+
+        if (utilisateur.isSuspendu()) {
+            throw new BusinessException("Ce compte est suspendu.");
+        }
+
+        String email = utilisateur.getEmail();
+        String telephone = utilisateur.getTelephone();
+
+        IllegalArgumentException premiereErreur = null;
+        if (email != null && !email.isBlank()) {
+            try {
+                return otpService.verifierOtp(email, codeOtp);
+            } catch (IllegalArgumentException ex) {
+                premiereErreur = ex;
+            }
+        }
+        if (telephone != null && !telephone.isBlank()) {
+            try {
+                return otpService.verifierOtp(telephone, codeOtp);
+            } catch (IllegalArgumentException ex) {
+                throw new BusinessException(ex.getMessage());
+            }
+        }
+        throw new BusinessException(premiereErreur != null
+                ? premiereErreur.getMessage()
+                : "Aucun code OTP 2FA valide trouvé pour votre compte.");
+    }
+
+    private String masquerDestination(String destination) {
+        if (destination == null || destination.isBlank()) {
+            return "***";
+        }
+        if (destination.contains("@")) {
+            int at = destination.indexOf('@');
+            String prefix = at > 2 ? destination.substring(0, 2) : destination.substring(0, 1);
+            return prefix + "***" + destination.substring(at);
+        }
+        if (destination.length() > 6) {
+            return destination.substring(0, 4) + "****" + destination.substring(destination.length() - 2);
+        }
+        return "***";
     }
 
     private String normaliserIdentifiant(String identifiant) {

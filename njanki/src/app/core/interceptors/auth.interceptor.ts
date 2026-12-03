@@ -1,7 +1,7 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, throwError } from 'rxjs';
+import { catchError, switchMap, throwError } from 'rxjs';
 import { AuthService } from '@core/services/auth.service';
 import { environment } from '../../../environments/environment';
 
@@ -9,10 +9,16 @@ const PUBLIC_AUTH_ENDPOINTS = [
   '/auth/login',
   '/auth/connexion',
   '/auth/inscrire',
+  '/auth/refresh',
+  '/auth/deconnexion',
+  '/auth/logout',
   '/auth/otp/',
+  '/auth/mot-de-passe/',
   '/auth/social/login',
   '/auth/social/connexion',
 ];
+
+const RETRY_HEADER = 'X-Njangi-Auth-Retried';
 
 function isApiRequest(url: string): boolean {
   return url.startsWith(environment.apiUrl);
@@ -45,8 +51,28 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(authenticatedReq).pipe(
     catchError((error: unknown) => {
+      const dejaReessaye = req.headers.has(RETRY_HEADER);
       if (error instanceof HttpErrorResponse && error.status === 401) {
-        authService.deconnecter();
+        if (!dejaReessaye && authService.session().refreshToken && !authService.estModeDemo()) {
+          return authService.rafraichirSession().pipe(
+            switchMap((nouveauToken) => {
+              if (!nouveauToken) {
+                authService.deconnecter('Votre session a expiré. Veuillez vous reconnecter.');
+                router.navigate(['/login']);
+                return throwError(() => error);
+              }
+              const retriedReq = req.clone({
+                setHeaders: {
+                  Authorization: `Bearer ${nouveauToken}`,
+                  [RETRY_HEADER]: '1',
+                },
+              });
+              return next(retriedReq);
+            })
+          );
+        }
+
+        authService.deconnecter('Votre session a expiré. Veuillez vous reconnecter.');
         router.navigate(['/login']);
       }
       return throwError(() => error);

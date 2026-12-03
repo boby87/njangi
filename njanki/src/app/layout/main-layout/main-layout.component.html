@@ -2,6 +2,38 @@
   <!-- Barre de navigation supérieure -->
   <app-navbar></app-navbar>
 
+  @if (inactivityService.avertissementActif()) {
+    <div
+      role="alert"
+      class="bg-amber-500/15 border-b border-amber-400/40 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-amber-100 text-sm"
+    >
+      <div class="flex items-center gap-2">
+        <span class="font-semibold">Sécurité de session :</span>
+        <span>
+          Déconnexion automatique dans
+          <strong class="font-mono text-amber-300">{{ inactivityService.secondesRestantes() }} s</strong>
+          pour cause d'inactivité.
+        </span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          (click)="inactivityService.prolongerSession()"
+          class="px-3 py-1 rounded-lg bg-amber-400 text-slate-950 font-semibold hover:bg-amber-300 transition cursor-pointer"
+        >
+          Rester connecté
+        </button>
+        <button
+          type="button"
+          (click)="authService.deconnecter()"
+          class="px-3 py-1 rounded-lg border border-amber-400/40 text-amber-200 hover:bg-amber-400/10 transition cursor-pointer"
+        >
+          Se déconnecter
+        </button>
+      </div>
+    </div>
+  }
+
   <div class="flex-1 flex overflow-hidden">
     <!-- Menu latéral (affiché sur écrans moyens et grands) -->
     <div class="hidden md:block">

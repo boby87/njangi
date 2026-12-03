@@ -3,6 +3,7 @@ package com.njangi.finances.cotisation.entity;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.UUID;
@@ -36,6 +37,18 @@ public class TypeCotisation {
 
     @Column(name = "est_obligatoire", nullable = false)
     private boolean estObligatoire = true;
+
+    @Column(name = "est_montant_libre", nullable = false)
+    private boolean estMontantLibre = false;
+
+    @Column(name = "evenement_motif", length = 150)
+    private String evenementMotif;
+
+    @Column(name = "date_evenement")
+    private LocalDate dateEvenement;
+
+    @Column(name = "montant_minimum", precision = 15, scale = 2)
+    private BigDecimal montantMinimum;
 
     @Column(name = "statut", nullable = false, length = 50)
     private String statut = "ACTIF";
@@ -136,6 +149,38 @@ public class TypeCotisation {
 
     public void setEstObligatoire(boolean estObligatoire) {
         this.estObligatoire = estObligatoire;
+    }
+
+    public boolean isEstMontantLibre() {
+        return estMontantLibre;
+    }
+
+    public void setEstMontantLibre(boolean estMontantLibre) {
+        this.estMontantLibre = estMontantLibre;
+    }
+
+    public String getEvenementMotif() {
+        return evenementMotif;
+    }
+
+    public void setEvenementMotif(String evenementMotif) {
+        this.evenementMotif = evenementMotif;
+    }
+
+    public LocalDate getDateEvenement() {
+        return dateEvenement;
+    }
+
+    public void setDateEvenement(LocalDate dateEvenement) {
+        this.dateEvenement = dateEvenement;
+    }
+
+    public BigDecimal getMontantMinimum() {
+        return montantMinimum;
+    }
+
+    public void setMontantMinimum(BigDecimal montantMinimum) {
+        this.montantMinimum = montantMinimum;
     }
 
     public String getStatut() {

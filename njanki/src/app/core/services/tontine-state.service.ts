@@ -190,6 +190,33 @@ interface BackendTarificationDto {
   actif?: boolean;
 }
 
+export interface CollecteEvenementielle {
+  id: string;
+  groupeId: string;
+  libelle: string;
+  description?: string;
+  evenementMotif?: string;
+  dateEvenement?: string;
+  montantMinimumXaf?: number;
+  estMontantLibre: boolean;
+}
+
+interface BackendTypeCotisationDto {
+  id: string;
+  groupeId: string;
+  libelle: string;
+  description?: string;
+  categorie?: string;
+  montant?: number;
+  estRotatif?: boolean;
+  estObligatoire?: boolean;
+  estMontantLibre?: boolean;
+  evenementMotif?: string;
+  dateEvenement?: string;
+  montantMinimum?: number;
+  statut?: string;
+}
+
 interface BackendPotSessionDto {
   id: string;
   groupeId: string;
@@ -199,8 +226,14 @@ interface BackendPotSessionDto {
   ordrePassage?: number;
   montantTotal?: number;
   montantNet?: number;
+  fraisGestion?: number;
   statut?: string;
   modeVersement?: string;
+  referencePaiement?: string;
+  accuseReceptionConfirme?: boolean;
+  dateAccuseReception?: string;
+  commentaireReception?: string;
+  modeOrdre?: string;
   dateAttribution?: string;
   dateVersement?: string;
 }
@@ -1469,23 +1502,9 @@ export class TontineStateService {
         const potsData = this.extraireListe<BackendPotSessionDto>(result.pots);
         if (potsData.length > 0) {
           this.toursPot.set(
-            potsData.map((pot, idx) => ({
-              id: pot.id,
-              groupeId: pot.groupeId,
-              sessionId: pot.sessionTontineId || this.sessionActive()?.id || 'ses-1',
-              reunionId: pot.reunionId,
-              numeroTour: pot.ordrePassage ?? idx + 1,
-              beneficiaireMembreId: pot.membreBeneficiaireId || '',
-              beneficiaireNom: this.nomCompletMembre(pot.membreBeneficiaireId),
-              montantTheoriqueXaf: Number(pot.montantTotal ?? 0),
-              montantReelVerseXaf: Number(pot.montantNet ?? 0),
-              dateAttribution: pot.dateAttribution ? pot.dateAttribution.substring(0, 10) : '',
-              dateVersementEffective: pot.dateVersement
-                ? pot.dateVersement.substring(0, 10)
-                : undefined,
-              statut: this.mapperStatutPot(pot.statut),
-              modeVersement: pot.modeVersement,
-            }))
+            potsData
+              .map((pot, idx) => this.mapperBackendPot(pot, idx))
+              .sort((a, b) => a.numeroTour - b.numeroTour)
           );
         }
 
@@ -1780,41 +1799,430 @@ export class TontineStateService {
       });
   }
 
-  // Décaisser le pot au bénéficiaire du tour
-  decaisserPot(tourPotId: string, mode: string): void {
-    const tour = this.toursPot().find((t) => t.id === tourPotId);
+  readonly collectesEvenementielles = signal<CollecteEvenementielle[]>([]);
 
-    this.toursPot.update((list) =>
-      list.map((t) => {
-        if (t.id === tourPotId) {
-          return {
-            ...t,
-            statut: 'VERSE',
-            montantReelVerseXaf: t.montantTheoriqueXaf,
-            dateVersementEffective: new Date().toISOString().substring(0, 10),
-            modeVersement: mode,
-          };
-        }
-        return t;
+  chargerCollectesEvenementielles(groupeId: string): Observable<CollecteEvenementielle[]> {
+    if (!groupeId || this.authService.estModeDemo()) {
+      return of(this.collectesEvenementielles());
+    }
+    return this.apiService
+      .get<BackendTypeCotisationDto[]>(`/cotisations/types/groupe/${groupeId}/actifs`)
+      .pipe(
+        map((res) => {
+          const list = this.extraireListe<BackendTypeCotisationDto>(res);
+          const events: CollecteEvenementielle[] = list
+            .filter((t) => t.categorie === 'EVENEMENTIELLE' || t.estMontantLibre)
+            .map((t) => ({
+              id: t.id,
+              groupeId: t.groupeId,
+              libelle: t.libelle,
+              description: t.description,
+              evenementMotif: t.evenementMotif || 'SOLIDARITE',
+              dateEvenement: t.dateEvenement,
+              montantMinimumXaf: t.montantMinimum ? Number(t.montantMinimum) : undefined,
+              estMontantLibre: Boolean(t.estMontantLibre ?? true),
+            }));
+          this.collectesEvenementielles.set(events);
+          return events;
+        }),
+        catchError(() => of([]))
+      );
+  }
+
+  creerCollecteEvenementielle(payload: {
+    libelle: string;
+    description?: string;
+    evenementMotif: string;
+    dateEvenement?: string;
+    montantMinimumXaf?: number;
+  }): Observable<{ succes: boolean; message: string }> {
+    const groupeId = this.groupeActif().id;
+    if (!groupeId) {
+      return of({ succes: false, message: 'Aucun groupe actif sélectionné.' });
+    }
+
+    if (this.authService.estModeDemo()) {
+      const nouvelle: CollecteEvenementielle = {
+        id: 'evt-' + Date.now(),
+        groupeId,
+        libelle: payload.libelle.trim(),
+        description: payload.description?.trim(),
+        evenementMotif: payload.evenementMotif,
+        dateEvenement: payload.dateEvenement,
+        montantMinimumXaf: payload.montantMinimumXaf,
+        estMontantLibre: true,
+      };
+      this.collectesEvenementielles.update((list) => [nouvelle, ...list]);
+      return of({ succes: true, message: 'Collecte événementielle créée (mode démo).' });
+    }
+
+    return this.apiService
+      .post<BackendTypeCotisationDto>('/cotisations/types', {
+        groupeId,
+        libelle: payload.libelle.trim(),
+        description: payload.description?.trim() || null,
+        categorie: 'EVENEMENTIELLE',
+        montant: 0,
+        estRotatif: false,
+        estObligatoire: false,
+        estMontantLibre: true,
+        evenementMotif: payload.evenementMotif,
+        dateEvenement: payload.dateEvenement || null,
+        montantMinimum: payload.montantMinimumXaf && payload.montantMinimumXaf > 0 ? payload.montantMinimumXaf : null,
       })
-    );
+      .pipe(
+        map((res) => {
+          const t = res.data;
+          if (t) {
+            this.collectesEvenementielles.update((list) => [
+              {
+                id: t.id,
+                groupeId: t.groupeId,
+                libelle: t.libelle,
+                description: t.description,
+                evenementMotif: t.evenementMotif || payload.evenementMotif,
+                dateEvenement: t.dateEvenement || payload.dateEvenement,
+                montantMinimumXaf: t.montantMinimum ? Number(t.montantMinimum) : payload.montantMinimumXaf,
+                estMontantLibre: true,
+              },
+              ...list,
+            ]);
+          }
+          return { succes: true, message: res.message || 'Collecte événementielle créée avec succès.' };
+        }),
+        catchError((err: Error) =>
+          of({ succes: false, message: err.message || 'Impossible de créer la collecte événementielle.' })
+        )
+      );
+  }
 
-    this.apiService
+  contribuerEvenementielle(payload: {
+    typeCotisationId: string;
+    montantLibreXaf: number;
+  }): Observable<{ succes: boolean; message: string }> {
+    const groupeId = this.groupeActif().id;
+    const utilisateur = this.authService.utilisateur();
+    if (!groupeId) {
+      return of({ succes: false, message: 'Aucun groupe actif sélectionné.' });
+    }
+
+    const montant = Math.round(payload.montantLibreXaf);
+    if (montant <= 0) {
+      return of({ succes: false, message: 'Veuillez saisir un montant strictement positif en XAF.' });
+    }
+
+    if (this.authService.estModeDemo()) {
+      const nouvelle: Cotisation = {
+        id: 'cot-evt-' + Date.now(),
+        groupeId,
+        sessionId: this.sessionActive()?.id || 'ses-1',
+        membreId: utilisateur.id,
+        membreNom: `${utilisateur.prenom} ${utilisateur.nom}`.trim(),
+        typeCotisation: 'EVENEMENTIELLE',
+        montantAttenduXaf: montant,
+        montantPayeXaf: 0,
+        dateEcheance: new Date().toISOString().substring(0, 10),
+        statut: 'EN_ATTENTE',
+      };
+      this.cotisations.update((list) => [nouvelle, ...list]);
+      return of({ succes: true, message: `Contribution libre de ${montant.toLocaleString('fr-FR')} XAF enregistrée (mode démo).` });
+    }
+
+    return this.apiService
+      .post<BackendCotisationDto>('/cotisations/evenementielle/contribuer', {
+        groupeId,
+        typeCotisationId: payload.typeCotisationId,
+        membreId: utilisateur.id || null,
+        reunionId: this.prochaineReunion()?.id || null,
+        montantLibre: montant,
+      })
+      .pipe(
+        map((res) => {
+          const c = res.data;
+          if (c) {
+            this.cotisations.update((list) => [
+              {
+                id: c.id,
+                groupeId: c.groupeId,
+                sessionId: this.sessionActive()?.id || '',
+                reunionId: c.reunionId,
+                membreId: c.membreId,
+                membreNom: this.nomCompletMembre(c.membreId),
+                typeCotisation: 'EVENEMENTIELLE',
+                montantAttenduXaf: Number(c.montantDu ?? montant),
+                montantPayeXaf: Number(c.montantPaye ?? 0),
+                dateEcheance: c.dateLimitePaiement || new Date().toISOString().substring(0, 10),
+                statut: 'EN_ATTENTE',
+              },
+              ...list,
+            ]);
+          }
+          return { succes: true, message: res.message || 'Contribution libre enregistrée avec succès.' };
+        }),
+        catchError((err: Error) =>
+          of({ succes: false, message: err.message || "Impossible d'enregistrer votre contribution libre." })
+        )
+      );
+  }
+
+  genererCotisationsSeance(reunionId?: string): Observable<{ succes: boolean; message: string }> {
+    const groupeId = this.groupeActif().id;
+    const cibleReunionId = reunionId || this.prochaineReunion()?.id || this.reunions()[0]?.id;
+    if (!groupeId || !cibleReunionId) {
+      return of({ succes: false, message: 'Aucune réunion active trouvée pour générer les cotisations.' });
+    }
+
+    if (this.authService.estModeDemo()) {
+      return of({ succes: true, message: 'Cotisations obligatoires de la séance déjà à jour (mode démo).' });
+    }
+
+    return this.apiService
+      .post<BackendCotisationDto[]>(
+        `/cotisations/reunion/${cibleReunionId}/generer-auto?groupeId=${encodeURIComponent(groupeId)}`,
+        {}
+      )
+      .pipe(
+        map((res) => {
+          const creees = this.extraireListe<BackendCotisationDto>(res);
+          if (creees.length > 0) {
+            this.chargerDonneesGroupe(groupeId);
+          }
+          return {
+            succes: true,
+            message: res.message || `${creees.length} cotisation(s) générée(s) pour la séance.`,
+          };
+        }),
+        catchError((err: Error) =>
+          of({ succes: false, message: err.message || 'Impossible de générer les cotisations de séance.' })
+        )
+      );
+  }
+
+  // Décaisser le pot au bénéficiaire du tour avec 2FA OTP & frais de gestion (F-10, F-23b)
+  decaisserPot(
+    tourPotId: string,
+    mode: string,
+    options?: { fraisGestionXaf?: number; codeOtp2fa?: string }
+  ): Observable<{ succes: boolean; message: string }> {
+    const tour = this.toursPot().find((t) => t.id === tourPotId);
+    const frais = Math.max(0, Math.round(options?.fraisGestionXaf ?? 0));
+    const montantTotal = tour?.montantTheoriqueXaf ?? 0;
+    const montantNet = Math.max(0, montantTotal - frais);
+
+    if (this.authService.estModeDemo()) {
+      this.toursPot.update((list) =>
+        list.map((t) =>
+          t.id === tourPotId
+            ? {
+                ...t,
+                statut: 'VERSE',
+                fraisGestionXaf: frais,
+                montantReelVerseXaf: montantNet,
+                dateVersementEffective: new Date().toISOString().substring(0, 10),
+                modeVersement: mode,
+              }
+            : t
+        )
+      );
+      return of({ succes: true, message: 'Décaissement simulé (mode démo) enregistré.' });
+    }
+
+    return this.apiService
       .put<BackendPotSessionDto>(`/cotisations/pots/${tourPotId}/decaisser`, {
         modeVersement: this.normaliserModeVersement(mode),
         referencePaiement: `POT-${Date.now()}`,
-        montantNet: tour?.montantTheoriqueXaf ?? null,
+        montantNet,
+        fraisGestion: frais,
+        codeOtp2fa: options?.codeOtp2fa?.trim() || null,
       })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
+      .pipe(
+        map((res) => {
+          const updated = res.data;
+          this.toursPot.update((list) =>
+            list.map((t, idx) =>
+              t.id === tourPotId
+                ? updated
+                  ? this.mapperBackendPot(updated, idx)
+                  : {
+                      ...t,
+                      statut: 'VERSE',
+                      fraisGestionXaf: frais,
+                      montantReelVerseXaf: montantNet,
+                      dateVersementEffective: new Date().toISOString().substring(0, 10),
+                      modeVersement: mode,
+                    }
+                : t
+            )
+          );
           this.syncError.set(null);
           this.lastSyncedAt.set(new Date().toISOString());
-        },
-        error: (err: Error) => {
+          return { succes: true, message: res.message || 'Décaissement du pot validé avec 2FA.' };
+        }),
+        catchError((err: Error) => {
           this.syncError.set(err.message);
-        },
+          return of({ succes: false, message: err.message || 'Échec du décaissement du pot.' });
+        })
+      );
+  }
+
+  // Confirmer l'accusé de réception d'un pot par le bénéficiaire (F-10)
+  confirmerReceptionPot(
+    tourPotId: string,
+    commentaire = 'Fonds bien reçus'
+  ): Observable<{ succes: boolean; message: string }> {
+    if (this.authService.estModeDemo()) {
+      this.toursPot.update((list) =>
+        list.map((t) =>
+          t.id === tourPotId
+            ? {
+                ...t,
+                accuseReceptionConfirme: true,
+                dateAccuseReception: new Date().toISOString().substring(0, 10),
+                commentaireReception: commentaire,
+              }
+            : t
+        )
+      );
+      return of({ succes: true, message: 'Accusé de réception enregistré (mode démo).' });
+    }
+
+    return this.apiService
+      .put<BackendPotSessionDto>(`/cotisations/pots/${tourPotId}/accuse-reception`, { commentaire })
+      .pipe(
+        map((res) => {
+          const updated = res.data;
+          this.toursPot.update((list) =>
+            list.map((t, idx) =>
+              t.id === tourPotId
+                ? updated
+                  ? this.mapperBackendPot(updated, idx)
+                  : {
+                      ...t,
+                      accuseReceptionConfirme: true,
+                      dateAccuseReception: new Date().toISOString().substring(0, 10),
+                      commentaireReception: commentaire,
+                    }
+                : t
+            )
+          );
+          return { succes: true, message: res.message || 'Accusé de réception confirmé.' };
+        }),
+        catchError((err: Error) =>
+          of({ succes: false, message: err.message || "Impossible de confirmer l'accusé de réception." })
+        )
+      );
+  }
+
+  // Tirage au sort cryptographique de l'ordre des tours planifiés (F-06)
+  tirerAuSortTours(sessionId: string): Observable<{ succes: boolean; message: string }> {
+    if (this.authService.estModeDemo()) {
+      this.toursPot.update((list) => {
+        const verrouilles = list.filter((t) => t.statut === 'VERSE');
+        const planifies = list.filter((t) => t.statut !== 'VERSE');
+        const melanges = [...planifies].sort(() => Math.random() - 0.5);
+        const rangs = planifies.map((p) => p.numeroTour).sort((a, b) => a - b);
+        const reordonnes = melanges.map((p, i) => ({
+          ...p,
+          numeroTour: rangs[i],
+          modeOrdre: 'TIRAGE_AU_SORT',
+        }));
+        return [...verrouilles, ...reordonnes].sort((a, b) => a.numeroTour - b.numeroTour);
       });
+      return of({ succes: true, message: 'Tirage au sort exécuté (mode démo).' });
+    }
+
+    return this.apiService
+      .post<BackendPotSessionDto[]>(`/cotisations/pots/session/${sessionId}/tirage-au-sort`, {})
+      .pipe(
+        map((res) => {
+          const list = this.extraireListe<BackendPotSessionDto>(res);
+          if (list.length > 0) {
+            this.toursPot.set(
+              list
+                .map((pot, idx) => this.mapperBackendPot(pot, idx))
+                .sort((a, b) => a.numeroTour - b.numeroTour)
+            );
+          }
+          return { succes: true, message: res.message || 'Tirage au sort cryptographique appliqué.' };
+        }),
+        catchError((err: Error) =>
+          of({ succes: false, message: err.message || 'Impossible de lancer le tirage au sort.' })
+        )
+      );
+  }
+
+  // Échanger l'ordre de passage entre deux tours planifiés (F-06)
+  echangerToursPot(
+    potSessionIdA: string,
+    potSessionIdB: string,
+    motif = 'Accord mutuel'
+  ): Observable<{ succes: boolean; message: string }> {
+    if (this.authService.estModeDemo()) {
+      const a = this.toursPot().find((t) => t.id === potSessionIdA);
+      const b = this.toursPot().find((t) => t.id === potSessionIdB);
+      if (!a || !b) {
+        return of({ succes: false, message: 'Tours sélectionnés introuvables.' });
+      }
+      this.toursPot.update((list) =>
+        list
+          .map((t) => {
+            if (t.id === potSessionIdA) return { ...t, numeroTour: b.numeroTour, modeOrdre: 'ECHANGE' };
+            if (t.id === potSessionIdB) return { ...t, numeroTour: a.numeroTour, modeOrdre: 'ECHANGE' };
+            return t;
+          })
+          .sort((x, y) => x.numeroTour - y.numeroTour)
+      );
+      return of({ succes: true, message: 'Échange de tours enregistré (mode démo).' });
+    }
+
+    return this.apiService
+      .post<BackendPotSessionDto[]>(`/cotisations/pots/echanger`, {
+        potSessionIdA,
+        potSessionIdB,
+        motif,
+      })
+      .pipe(
+        map((res) => {
+          const updated = this.extraireListe<BackendPotSessionDto>(res);
+          if (updated.length > 0) {
+            const byId = new Map(updated.map((p, idx) => [p.id, this.mapperBackendPot(p, idx)]));
+            this.toursPot.update((list) =>
+              list
+                .map((t) => byId.get(t.id) ?? t)
+                .sort((a, b) => a.numeroTour - b.numeroTour)
+            );
+          }
+          return { succes: true, message: res.message || 'Échange de tours effectué avec succès.' };
+        }),
+        catchError((err: Error) =>
+          of({ succes: false, message: err.message || "Impossible d'échanger ces deux tours." })
+        )
+      );
+  }
+
+  private mapperBackendPot(pot: BackendPotSessionDto, idx: number): TourPot {
+    return {
+      id: pot.id,
+      groupeId: pot.groupeId,
+      sessionId: pot.sessionTontineId || this.sessionActive()?.id || 'ses-1',
+      reunionId: pot.reunionId,
+      numeroTour: pot.ordrePassage ?? idx + 1,
+      beneficiaireMembreId: pot.membreBeneficiaireId || '',
+      beneficiaireNom: this.nomCompletMembre(pot.membreBeneficiaireId),
+      montantTheoriqueXaf: Number(pot.montantTotal ?? 0),
+      montantReelVerseXaf: Number(pot.montantNet ?? 0),
+      fraisGestionXaf: Number(pot.fraisGestion ?? 0),
+      dateAttribution: pot.dateAttribution ? pot.dateAttribution.substring(0, 10) : '',
+      dateVersementEffective: pot.dateVersement ? pot.dateVersement.substring(0, 10) : undefined,
+      statut: this.mapperStatutPot(pot.statut),
+      modeVersement: pot.modeVersement,
+      accuseReceptionConfirme: Boolean(pot.accuseReceptionConfirme),
+      dateAccuseReception: pot.dateAccuseReception
+        ? pot.dateAccuseReception.substring(0, 10)
+        : undefined,
+      commentaireReception: pot.commentaireReception,
+      modeOrdre: pot.modeOrdre,
+    };
   }
 
   // Créer un nouveau groupe

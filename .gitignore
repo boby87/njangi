@@ -49,7 +49,12 @@ logs/
 .temp/
 .tmp/
 
-# Secrets & Environment files
+# Secrets, Backups & Environment files
 .env
 .env.*
 !.env.example
+!.env.prod.example
+backups/
+deploy/dozzle/users.yml
+deploy/caddy/sites/*.caddy
+docker-compose.luxvps.yml

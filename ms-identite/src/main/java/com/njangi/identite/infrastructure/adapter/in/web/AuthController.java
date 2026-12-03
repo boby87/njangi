@@ -190,6 +190,62 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success("Numéro de téléphone lié avec succès", response));
     }
 
+    @PostMapping("/refresh")
+    @Operation(summary = "Rafraîchir la session via Refresh Token", description = "Émet un nouveau jeton JWT et un nouveau Refresh Token rotatif (F-02d)")
+    public ResponseEntity<ApiResponse<LoginResponse>> rafraichirToken(
+            @Valid @RequestBody RefreshTokenRequest request
+    ) {
+        LoginResponse response = authService.rafraichirToken(request);
+        return ResponseEntity.ok(ApiResponse.success("Session renouvelée avec succès", response));
+    }
+
+    @PostMapping({"/deconnexion", "/logout"})
+    @Operation(summary = "Déconnexion et révocation du Refresh Token", description = "Révoque le Refresh Token courant ou toutes les sessions actives de l'utilisateur")
+    public ResponseEntity<ApiResponse<Void>> deconnecter(
+            @RequestBody(required = false) RefreshTokenRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) UUID headerUserId,
+            @RequestHeader(value = "Authorization", required = false) String authHeader
+    ) {
+        UUID effectiveId = resolveUserId(headerUserId, authHeader);
+        authService.deconnecter(request != null ? request.refreshToken() : null, effectiveId);
+        return ResponseEntity.ok(ApiResponse.success("Déconnexion effectuée", null));
+    }
+
+    @PostMapping("/2fa/demander")
+    @Operation(summary = "Demander un code OTP 2FA pour opération sensible", description = "Envoie un code OTP à 6 chiffres à l'utilisateur connecté avant un décaissement de pot (F-23b)")
+    public ResponseEntity<ApiResponse<Demande2FaResponse>> demanderOtp2Fa(
+            @RequestHeader(value = "X-User-Id", required = false) UUID headerUserId,
+            @RequestHeader(value = "Authorization", required = false) String authHeader,
+            @RequestBody(required = false) Demander2FaRequest request
+    ) {
+        UUID effectiveId = resolveUserId(headerUserId, authHeader);
+        if (effectiveId == null) {
+            throw new IllegalArgumentException("Identifiant utilisateur manquant");
+        }
+        Demande2FaResponse response = authService.demanderOtp2Fa(effectiveId, request);
+        return ResponseEntity.ok(ApiResponse.success(
+                "Code de sécurité 2FA envoyé par " + response.canal() + " à " + response.destinationMasquee(),
+                response
+        ));
+    }
+
+    @PostMapping("/2fa/verifier")
+    @Operation(summary = "Vérifier un code OTP 2FA", description = "Valide un code OTP 2FA à usage unique pour l'utilisateur authentifié (utilisé par ms-finances avant décaissement)")
+    public ResponseEntity<ApiResponse<Boolean>> verifierOtp2Fa(
+            @RequestHeader(value = "X-User-Id", required = false) UUID headerUserId,
+            @RequestHeader(value = "Authorization", required = false) String authHeader,
+            @Valid @RequestBody Verifier2FaRequest request
+    ) {
+        UUID effectiveId = request.utilisateurId() != null
+                ? request.utilisateurId()
+                : resolveUserId(headerUserId, authHeader);
+        if (effectiveId == null) {
+            throw new IllegalArgumentException("Identifiant utilisateur manquant");
+        }
+        boolean valide = authService.verifierOtp2Fa(effectiveId, request.codeOtp());
+        return ResponseEntity.ok(ApiResponse.success("Code 2FA vérifié avec succès", valide));
+    }
+
     private UUID resolveUserId(UUID headerUserId, String authHeader) {
         if (headerUserId != null) {
             return headerUserId;

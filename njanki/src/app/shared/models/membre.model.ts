@@ -43,6 +43,7 @@ export interface AdhesionGroupe {
 export interface UtilisateurSession {
   membre: Membre;
   token: string;
+  refreshToken?: string;
   adhesions: AdhesionGroupe[];
   groupeActifId?: string;
 }

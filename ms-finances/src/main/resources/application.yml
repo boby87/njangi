@@ -45,6 +45,10 @@ spring:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
       auto-offset-reset: earliest
+      properties:
+        spring.json.trusted.packages: "*"
+        spring.json.use.type.headers: false
+        spring.json.value.default.type: com.njangi.finances.event.DomainEvent
 
 eureka:
   client:
@@ -67,8 +71,11 @@ njangi:
     preuves-dir: ${NJANGI_PREUVES_DIR:./uploads/preuves}
   rbac:
     enabled: ${NJANGI_RBAC_ENABLED:true}
+  two-factor:
+    pot-disbursement-required: ${NJANGI_2FA_POT_REQUIRED:true}
   services:
     gouvernance-url: ${MS_GOUVERNANCE_URL:http://ms-gouvernance}
+    identite-url: ${MS_IDENTITE_URL:http://ms-identite}
   webhooks:
     verify-signature: ${NJANGI_WEBHOOK_VERIFY_SIGNATURE:false}
     mtn-secret: ${MTN_MOMO_WEBHOOK_SECRET:}

@@ -15,6 +15,31 @@ export interface RelanceEmailPayload {
   referenceObjet?: string;
 }
 
+export interface AuditLogEntry {
+  id: string;
+  eventId?: string | null;
+  sourceService: string;
+  eventType: string;
+  groupeId?: string | null;
+  acteurId?: string | null;
+  entiteType?: string | null;
+  entiteId?: string | null;
+  resume: string;
+  payloadJson?: string | null;
+  hashPrecedent: string;
+  hashEntree: string;
+  occurredAt: string;
+  createdAt: string;
+}
+
+export interface AuditIntegriteReport {
+  integre: boolean;
+  totalEntrees: number;
+  premierHash: string;
+  dernierHash: string;
+  anomalie?: string | null;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -43,6 +68,50 @@ export class DocumentPdfService {
       `${environment.apiUrl}/reunions/${reunionId}/pv-pdf`,
       filename
     );
+  }
+
+  telechargerBilanPdf(
+    groupeId: string,
+    sessionId?: string
+  ): Observable<{ succes: boolean; message: string }> {
+    const query = sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : '';
+    const filename = `bilan-njangi-${groupeId.substring(0, 8)}.pdf`;
+    return this.telechargerBlob(
+      `${environment.apiUrl}/statistiques/groupe/${groupeId}/export/pdf${query}`,
+      filename
+    );
+  }
+
+  telechargerBilanCsv(
+    groupeId: string,
+    sessionId?: string
+  ): Observable<{ succes: boolean; message: string }> {
+    const query = sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : '';
+    const filename = `bilan-njangi-${groupeId.substring(0, 8)}.csv`;
+    return this.telechargerBlob(
+      `${environment.apiUrl}/statistiques/groupe/${groupeId}/export/csv${query}`,
+      filename
+    );
+  }
+
+  chargerJournalAudit(groupeId: string, limit = 50): Observable<AuditLogEntry[]> {
+    return this.http
+      .get<ApiResponse<AuditLogEntry[]>>(
+        `${environment.apiUrl}/statistiques/audit/groupe/${groupeId}?limit=${limit}`
+      )
+      .pipe(
+        map((res) => (Array.isArray(res?.data) ? res.data : [])),
+        catchError(() => of([]))
+      );
+  }
+
+  verifierIntegriteAudit(): Observable<AuditIntegriteReport | null> {
+    return this.http
+      .get<ApiResponse<AuditIntegriteReport>>(`${environment.apiUrl}/statistiques/audit/integrite`)
+      .pipe(
+        map((res) => res?.data ?? null),
+        catchError(() => of(null))
+      );
   }
 
   envoyerRelanceEmail(

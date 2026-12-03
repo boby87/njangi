@@ -1,0 +1,130 @@
+name: Déploiement Production LuxVps
+
+on:
+  workflow_dispatch:
+    inputs:
+      skip_backup:
+        description: "Ignorer la sauvegarde PostgreSQL pré-déploiement (déconseillé)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-luxvps:
+    name: Build & Déploiement sur LuxVps (Caddy HTTPS)
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Déploiement SSH sécurisé sur LuxVps
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+          GOOGLE_ANDROID_CLIENT_ID: ${{ secrets.GOOGLE_ANDROID_CLIENT_ID }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SMTP_AUTH: ${{ secrets.SMTP_AUTH }}
+          SMTP_STARTTLS: ${{ secrets.SMTP_STARTTLS }}
+          SMTP_SSL: ${{ secrets.SMTP_SSL }}
+          SMTP_FROM: ${{ secrets.SMTP_FROM }}
+          SMTP_FROM_NAME: ${{ secrets.SMTP_FROM_NAME }}
+          MTN_MOMO_WEBHOOK_SECRET: ${{ secrets.MTN_MOMO_WEBHOOK_SECRET }}
+          ORANGE_MONEY_WEBHOOK_SECRET: ${{ secrets.ORANGE_MONEY_WEBHOOK_SECRET }}
+          NJANGI_WEBHOOK_VERIFY_SIGNATURE: ${{ secrets.NJANGI_WEBHOOK_VERIFY_SIGNATURE }}
+        with:
+          host: ${{ secrets.LUXVPS_HOST }}
+          username: ${{ secrets.LUXVPS_USER }}
+          key: ${{ secrets.LUXVPS_SSH_KEY }}
+          port: ${{ secrets.LUXVPS_PORT || 22 }}
+          envs: GH_TOKEN,GH_REPO,GOOGLE_CLIENT_ID,GOOGLE_WEB_CLIENT_ID,GOOGLE_ANDROID_CLIENT_ID,SMTP_HOST,SMTP_PORT,SMTP_USERNAME,SMTP_PASSWORD,SMTP_AUTH,SMTP_STARTTLS,SMTP_SSL,SMTP_FROM,SMTP_FROM_NAME,MTN_MOMO_WEBHOOK_SECRET,ORANGE_MONEY_WEBHOOK_SECRET,NJANGI_WEBHOOK_VERIFY_SIGNATURE
+          script: |
+            set -euo pipefail
+            APP_DIR="${{ secrets.LUXVPS_APP_DIR || '/opt/njangi' }}"
+            mkdir -p "$APP_DIR"
+            cd "$APP_DIR"
+
+            echo "==> 1. Mise à jour du code source (main)"
+            if [ ! -d ".git" ]; then
+              git init -b main
+            fi
+            git fetch "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git" main
+            git reset --hard FETCH_HEAD
+
+            echo "==> 2. Synchronisation des secrets applicatifs dans .env.prod (sans écraser les secrets existants)"
+            touch .env.prod
+            chmod 600 .env.prod
+
+            upsert_env() {
+              local key="$1"
+              local val="$2"
+              if [ -n "$val" ]; then
+                python3 - "$key" "$val" <<'PY'
+            import sys
+            key, val = sys.argv[1], sys.argv[2]
+            path = ".env.prod"
+            with open(path, "r", encoding="utf-8") as f:
+                lines = f.read().splitlines()
+            updated = False
+            out = []
+            for line in lines:
+                if line.startswith(key + "="):
+                    out.append(f"{key}={val}")
+                    updated = True
+                else:
+                    out.append(line)
+            if not updated:
+                out.append(f"{key}={val}")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("\n".join(out) + "\n")
+            PY
+                echo "   [SYNC] $key mis à jour depuis GitHub Secrets"
+              fi
+            }
+
+            upsert_env "GOOGLE_CLIENT_ID" "${GOOGLE_CLIENT_ID:-}"
+            upsert_env "GOOGLE_WEB_CLIENT_ID" "${GOOGLE_WEB_CLIENT_ID:-}"
+            upsert_env "GOOGLE_ANDROID_CLIENT_ID" "${GOOGLE_ANDROID_CLIENT_ID:-}"
+            upsert_env "SMTP_HOST" "${SMTP_HOST:-}"
+            upsert_env "SMTP_PORT" "${SMTP_PORT:-}"
+            upsert_env "SMTP_USERNAME" "${SMTP_USERNAME:-}"
+            upsert_env "SMTP_PASSWORD" "${SMTP_PASSWORD:-}"
+            upsert_env "SMTP_AUTH" "${SMTP_AUTH:-}"
+            upsert_env "SMTP_STARTTLS" "${SMTP_STARTTLS:-}"
+            upsert_env "SMTP_SSL" "${SMTP_SSL:-}"
+            upsert_env "SMTP_FROM" "${SMTP_FROM:-}"
+            upsert_env "SMTP_FROM_NAME" "${SMTP_FROM_NAME:-}"
+            upsert_env "MTN_MOMO_WEBHOOK_SECRET" "${MTN_MOMO_WEBHOOK_SECRET:-}"
+            upsert_env "ORANGE_MONEY_WEBHOOK_SECRET" "${ORANGE_MONEY_WEBHOOK_SECRET:-}"
+            upsert_env "NJANGI_WEBHOOK_VERIFY_SIGNATURE" "${NJANGI_WEBHOOK_VERIFY_SIGNATURE:-}"
+
+            if [ "${{ inputs.skip_backup }}" != "true" ] && docker ps --format '{{.Names}}' | grep -q '^njangi-postgres$'; then
+              echo "==> 3. Sauvegarde PostgreSQL pré-déploiement"
+              chmod +x scripts/backup-postgres.sh
+              ./scripts/backup-postgres.sh
+            fi
+
+            echo "==> 4. Compilation des 6 JARs Spring Boot 4 / Java 25"
+            docker run --rm \
+              -v "$(pwd):/workspace" \
+              -v "$HOME/.m2:/root/.m2" \
+              -w /workspace \
+              maven:3.9-eclipse-temurin-25 \
+              mvn -B package -DskipTests
+
+            echo "==> 5. Reconstruction et redémarrage via Docker Compose Prod"
+            COMPOSE_FILES="-f docker-compose.prod.yml"
+            if [ -f "docker-compose.luxvps.yml" ]; then
+              COMPOSE_FILES="${COMPOSE_FILES} -f docker-compose.luxvps.yml"
+            fi
+            docker compose --env-file .env.prod ${COMPOSE_FILES} up -d --build --remove-orphans
+
+            echo "==> 6. Vérification santé Gateway"
+            sleep 15
+            docker exec njangi-gateway wget -qO- http://127.0.0.1:9090/actuator/health
+            echo "Déploiement LuxVps terminé avec succès !"

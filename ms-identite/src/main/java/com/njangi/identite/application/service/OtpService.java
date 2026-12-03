@@ -85,4 +85,8 @@ public class OtpService {
 
         return true;
     }
+
+    public int getExpirationMinutes() {
+        return expirationMinutes;
+    }
 }

@@ -35,4 +35,11 @@ public class RbacClientConfig {
     ) {
         return builder.build();
     }
+
+    @Bean("identiteRestClient")
+    public RestClient identiteRestClient(
+            @Qualifier("loadBalancedRestClientBuilder") RestClient.Builder builder
+    ) {
+        return builder.build();
+    }
 }

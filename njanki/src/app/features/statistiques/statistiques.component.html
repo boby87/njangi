@@ -3,23 +3,46 @@
   <!-- En-tête -->
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div>
-      <h2 class="text-2xl font-bold text-white font-heading">Statistiques & Reporting Financier</h2>
+      <h2 class="text-2xl font-bold text-white font-heading">Statistiques, Exports &amp; Audit Immuable</h2>
       <p class="text-xs text-slate-400 mt-1">
-        Bilans de session, ratios de collecte, présence aux réunions et santé des caisses
+        Bilans de session certifiés SHA-256, exports Excel/CSV &amp; PDF et journal d'audit cryptographique
       </p>
     </div>
 
-    <button 
-      type="button" 
-      (click)="exporterRapport()"
-      class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-200 bg-slate-800 hover:bg-slate-700 transition-colors flex items-center gap-2 self-start sm:self-auto">
-      <span>🖨️ Exporter le Bilan (PDF / Print)</span>
-    </button>
+    <div class="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        [disabled]="exportEnCours() !== null || !groupe()"
+        (click)="exporterCsv()"
+        class="px-4 py-2.5 rounded-xl text-xs font-semibold text-emerald-200 bg-emerald-500/15 border border-emerald-500/30 hover:bg-emerald-500/25 disabled:opacity-50 transition-colors cursor-pointer"
+      >
+        {{ exportEnCours() === 'csv' ? 'Export CSV...' : 'Export Excel / CSV' }}
+      </button>
+
+      <button
+        type="button"
+        [disabled]="exportEnCours() !== null || !groupe()"
+        (click)="exporterPdf()"
+        class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 disabled:opacity-50 transition-colors cursor-pointer"
+      >
+        {{ exportEnCours() === 'pdf' ? 'Génération PDF...' : 'Exporter le Bilan PDF' }}
+      </button>
+    </div>
   </div>
+
+  @if (messageExport()) {
+    <div class="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-xs">
+      {{ messageExport() }}
+    </div>
+  }
+  @if (erreurExport()) {
+    <div class="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-200 text-xs">
+      {{ erreurExport() }}
+    </div>
+  }
 
   <!-- Cartes statistiques -->
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-    
     <div class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800">
       <span class="text-xs text-slate-400 uppercase font-medium">Fonds Total Recouvré</span>
       <p class="text-2xl font-bold text-emerald-400 mt-1 font-heading">
@@ -55,35 +78,87 @@
       </p>
       <span class="text-[11px] text-slate-400 mt-2 block">Discipline communautaire</span>
     </div>
-
   </div>
 
-  <!-- Répartition des Caisses Njangi -->
+  <!-- Journal d'Audit Immuable SHA-256 (F-23c) -->
   <div class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4">
-    <div class="border-b border-slate-800 pb-3">
-      <h3 class="text-base font-bold text-white font-heading">Répartition par Type de Cotisation</h3>
-      <p class="text-xs text-slate-400 mt-0.5">Ventilation des fonds de la session 2026-2027</p>
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
+      <div>
+        <h3 class="text-base font-bold text-white font-heading">Journal d'Audit Immuable (Chaîne SHA-256)</h3>
+        <p class="text-xs text-slate-400 mt-0.5">
+          Traçabilité cryptographique infalsifiable des paiements, décaissements, sanctions et décisions du bureau
+        </p>
+      </div>
+      <button
+        type="button"
+        (click)="verifierIntegrite()"
+        class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer self-start sm:self-auto"
+      >
+        Vérifier l'intégrité SHA-256
+      </button>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <div class="p-4 rounded-xl bg-slate-950/60 border border-slate-850">
-        <span class="text-xs font-bold text-amber-400 uppercase">1. Pot Rotatif Mensuel</span>
-        <p class="text-lg font-bold text-white mt-1">1 200 000 XAF</p>
-        <p class="text-xs text-slate-400 mt-1">Attribué tour à tour aux membres chaque mois.</p>
+    @if (auditIntegrite(); as report) {
+      <div
+        class="p-3 rounded-xl text-xs flex flex-wrap items-center justify-between gap-2 border"
+        [class.bg-emerald-500/10]="report.integre"
+        [class.border-emerald-500/30]="report.integre"
+        [class.text-emerald-200]="report.integre"
+        [class.bg-rose-500/15]="!report.integre"
+        [class.border-rose-500/40]="!report.integre"
+        [class.text-rose-200]="!report.integre"
+      >
+        <span>
+          {{ report.integre
+            ? 'Chaîne intègre : ' + report.totalEntrees + ' entrées vérifiées sans altération.'
+            : 'ALERTE INTÉGRITÉ : ' + (report.anomalie || 'Anomalie détectée') }}
+        </span>
+        <span class="font-mono text-[11px] opacity-80">
+          Dernier hash : {{ report.dernierHash.substring(0, 16) }}…
+        </span>
       </div>
+    }
 
-      <div class="p-4 rounded-xl bg-slate-950/60 border border-slate-850">
-        <span class="text-xs font-bold text-blue-400 uppercase">2. Caisse de Secours & Deuil</span>
-        <p class="text-lg font-bold text-white mt-1">60 000 XAF</p>
-        <p class="text-xs text-slate-400 mt-1">Fonds de solidarité réservé aux événements de vie.</p>
+    @if (auditChargement()) {
+      <p class="text-xs text-slate-400 py-4 text-center">Chargement du journal d'audit...</p>
+    } @else if (auditLogs().length === 0) {
+      <p class="text-xs text-slate-500 py-4 text-center">
+        Aucune entrée d'audit enregistrée pour ce groupe pour le moment.
+      </p>
+    } @else {
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="text-[11px] uppercase text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="py-2 pr-3">Date (UTC)</th>
+              <th class="py-2 pr-3">Événement</th>
+              <th class="py-2 pr-3">Résumé</th>
+              <th class="py-2 pr-3">Service</th>
+              <th class="py-2">Empreinte SHA-256</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800/70">
+            @for (entry of auditLogs(); track entry.id) {
+              <tr class="hover:bg-slate-800/40">
+                <td class="py-2.5 pr-3 text-slate-400 whitespace-nowrap">
+                  {{ entry.occurredAt | date: 'dd/MM/yyyy HH:mm' }}
+                </td>
+                <td class="py-2.5 pr-3">
+                  <span class="px-2 py-0.5 rounded-md bg-slate-800 text-amber-300 font-mono text-[11px]">
+                    {{ entry.eventType }}
+                  </span>
+                </td>
+                <td class="py-2.5 pr-3 text-slate-200">{{ entry.resume }}</td>
+                <td class="py-2.5 pr-3 text-slate-400">{{ entry.sourceService }}</td>
+                <td class="py-2.5 font-mono text-[11px] text-emerald-400/90">
+                  {{ entry.hashEntree.substring(0, 14) }}…
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
       </div>
-
-      <div class="p-4 rounded-xl bg-slate-950/60 border border-slate-850">
-        <span class="text-xs font-bold text-emerald-400 uppercase">3. Caisse de Réserve</span>
-        <p class="text-lg font-bold text-white mt-1">24 000 XAF</p>
-        <p class="text-xs text-slate-400 mt-1">Épargne collective pérenne et prêts d'urgence.</p>
-      </div>
-    </div>
+    }
   </div>
 
 </div>

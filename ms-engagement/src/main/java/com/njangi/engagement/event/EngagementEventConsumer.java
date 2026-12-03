@@ -1,5 +1,6 @@
 package com.njangi.engagement.event;
 
+import com.njangi.engagement.audit.service.AuditLogService;
 import com.njangi.engagement.config.KafkaConfig;
 import com.njangi.engagement.notification.dto.EnvoyerNotificationRequest;
 import com.njangi.engagement.notification.entity.Canal;
@@ -7,6 +8,7 @@ import com.njangi.engagement.notification.service.NotificationService;
 import com.njangi.engagement.statistique.service.StatistiqueService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.stereotype.Component;
@@ -23,11 +25,31 @@ public class EngagementEventConsumer {
 
     private final NotificationService notificationService;
     private final StatistiqueService statistiqueService;
+    private final AuditLogService auditLogService;
+
+    @Autowired
+    public EngagementEventConsumer(NotificationService notificationService,
+                                   StatistiqueService statistiqueService,
+                                   AuditLogService auditLogService) {
+        this.notificationService = notificationService;
+        this.statistiqueService = statistiqueService;
+        this.auditLogService = auditLogService;
+    }
 
     public EngagementEventConsumer(NotificationService notificationService,
                                    StatistiqueService statistiqueService) {
-        this.notificationService = notificationService;
-        this.statistiqueService = statistiqueService;
+        this(notificationService, statistiqueService, null);
+    }
+
+    private void enregistrerAudit(DomainEvent event) {
+        if (auditLogService == null || event == null) {
+            return;
+        }
+        try {
+            auditLogService.enregistrerDepuisEvenement(event);
+        } catch (Exception ex) {
+            log.error("Échec d'enregistrement dans le journal d'audit pour [{}] : {}", event.eventType(), ex.getMessage());
+        }
     }
 
     @KafkaListener(topics = KafkaConfig.TOPIC_IDENTITE_EVENTS, groupId = "ms-engagement-group")
@@ -38,6 +60,7 @@ public class EngagementEventConsumer {
         }
         log.info("Événement identite.events reçu : type={} eventId={} groupeId={}",
                 event.eventType(), event.eventId(), event.groupeId());
+        enregistrerAudit(event);
         Map<String, Object> payload = safePayload(event);
 
         try {
@@ -61,6 +84,7 @@ public class EngagementEventConsumer {
         }
         log.info("Événement gouvernance.events reçu : type={} eventId={} groupeId={}",
                 event.eventType(), event.eventId(), event.groupeId());
+        enregistrerAudit(event);
         Map<String, Object> payload = safePayload(event);
 
         try {
@@ -87,6 +111,7 @@ public class EngagementEventConsumer {
         }
         log.info("Événement finances.events reçu : type={} eventId={} groupeId={}",
                 event.eventType(), event.eventId(), event.groupeId());
+        enregistrerAudit(event);
         Map<String, Object> payload = safePayload(event);
 
         try {
@@ -135,19 +160,25 @@ public class EngagementEventConsumer {
         }
 
         boolean isReset = "RESET_MOT_DE_PASSE".equalsIgnoreCase(motif);
+        boolean is2Fa = motif != null && motif.toUpperCase().startsWith("2FA_");
         String titre = isReset
                 ? "Réinitialisation de votre mot de passe Njangi"
+                : is2Fa
+                ? "Code de sécurité 2FA Njangi — Validation de transaction sensible"
                 : (isEmail ? "Votre code de connexion Njangi : " + code : "Code de vérification Njangi");
         String contenu = isReset
                 ? "Votre code de réinitialisation de mot de passe Njangi est : " + code
                 + ". Il expire dans 5 minutes. Si vous n'êtes pas à l'origine de cette demande, ignorez ce message."
+                : is2Fa
+                ? "Votre code de sécurité 2FA pour confirmer l'opération (" + motif + ") est : " + code
+                + ". Ce code à usage unique expire dans 5 minutes. Ne le communiquez à personne."
                 : "Votre code OTP Njangi est : " + code + ". Il expire dans 5 minutes. Ne le partagez jamais.";
 
         notificationService.envoyer(new EnvoyerNotificationRequest(
                 destinataireId,
                 event.groupeId(),
                 isEmail ? Canal.EMAIL : Canal.SMS,
-                isReset ? "OTP_RESET_MOT_DE_PASSE" : "OTP_DEMANDE",
+                isReset ? "OTP_RESET_MOT_DE_PASSE" : (is2Fa ? "OTP_2FA" : "OTP_DEMANDE"),
                 titre,
                 contenu,
                 null,

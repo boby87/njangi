@@ -1,6 +1,6 @@
 import { Component, DestroyRef, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '@core/services/auth.service';
 import { DocumentPdfService } from '@core/services/document-pdf.service';
@@ -22,6 +22,7 @@ export class TresorierViewComponent {
   readonly tontineService = inject(TontineStateService);
   private readonly authService = inject(AuthService);
   private readonly documentPdfService = inject(DocumentPdfService);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly groupe = this.tontineService.groupeActif;
@@ -46,10 +47,7 @@ export class TresorierViewComponent {
   }
 
   decaisserPot(): void {
-    const pot = this.potEnCours();
-    if (pot) {
-      this.tontineService.decaisserPot(pot.id, 'Mobile Money (MTN / Orange)');
-    }
+    this.router.navigate(['/cotisations/pot']);
   }
 
   telechargerRecuPdf(paiementId: string, reference?: string): void {

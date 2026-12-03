@@ -36,6 +36,21 @@ public class PotSession {
     @Column(name = "montant_net", precision = 15, scale = 2)
     private BigDecimal montantNet;
 
+    @Column(name = "frais_gestion", nullable = false, precision = 15, scale = 2)
+    private BigDecimal fraisGestion = BigDecimal.ZERO;
+
+    @Column(name = "accuse_reception_confirme", nullable = false)
+    private boolean accuseReceptionConfirme = false;
+
+    @Column(name = "date_accuse_reception")
+    private LocalDateTime dateAccuseReception;
+
+    @Column(name = "commentaire_reception", columnDefinition = "TEXT")
+    private String commentaireReception;
+
+    @Column(name = "mode_ordre", nullable = false, length = 40)
+    private String modeOrdre = "MANUEL";
+
     @Enumerated(EnumType.STRING)
     @Column(name = "statut", nullable = false, length = 50)
     private StatutPot statut = StatutPot.PLANIFIE;
@@ -149,6 +164,46 @@ public class PotSession {
 
     public void setMontantNet(BigDecimal montantNet) {
         this.montantNet = montantNet;
+    }
+
+    public BigDecimal getFraisGestion() {
+        return fraisGestion;
+    }
+
+    public void setFraisGestion(BigDecimal fraisGestion) {
+        this.fraisGestion = fraisGestion != null ? fraisGestion : BigDecimal.ZERO;
+    }
+
+    public boolean isAccuseReceptionConfirme() {
+        return accuseReceptionConfirme;
+    }
+
+    public void setAccuseReceptionConfirme(boolean accuseReceptionConfirme) {
+        this.accuseReceptionConfirme = accuseReceptionConfirme;
+    }
+
+    public LocalDateTime getDateAccuseReception() {
+        return dateAccuseReception;
+    }
+
+    public void setDateAccuseReception(LocalDateTime dateAccuseReception) {
+        this.dateAccuseReception = dateAccuseReception;
+    }
+
+    public String getCommentaireReception() {
+        return commentaireReception;
+    }
+
+    public void setCommentaireReception(String commentaireReception) {
+        this.commentaireReception = commentaireReception;
+    }
+
+    public String getModeOrdre() {
+        return modeOrdre;
+    }
+
+    public void setModeOrdre(String modeOrdre) {
+        this.modeOrdre = modeOrdre != null ? modeOrdre : "MANUEL";
     }
 
     public StatutPot getStatut() {

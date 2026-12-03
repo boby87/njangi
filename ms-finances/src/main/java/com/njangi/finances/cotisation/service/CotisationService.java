@@ -1,15 +1,18 @@
 package com.njangi.finances.cotisation.service;
 
+import com.njangi.finances.cotisation.dto.ContribuerEvenementRequest;
 import com.njangi.finances.cotisation.dto.CotisationDto;
 import com.njangi.finances.cotisation.dto.CreateCotisationRequest;
 import com.njangi.finances.cotisation.dto.GenererCotisationsReunionRequest;
 import com.njangi.finances.cotisation.dto.MettreAJourPaiementCotisationRequest;
+import com.njangi.finances.cotisation.entity.CategorieCotisation;
 import com.njangi.finances.cotisation.entity.Cotisation;
 import com.njangi.finances.cotisation.entity.StatutCotisation;
 import com.njangi.finances.cotisation.entity.TypeCotisation;
 import com.njangi.finances.cotisation.repository.CotisationRepository;
 import com.njangi.finances.cotisation.repository.TypeCotisationRepository;
 import com.njangi.finances.event.FinancesEventPublisher;
+import com.njangi.finances.exception.BusinessException;
 import com.njangi.finances.exception.NotFoundException;
 import com.njangi.finances.penalite.service.PenaliteService;
 import org.slf4j.Logger;
@@ -65,6 +68,55 @@ public class CotisationService {
         eventPublisher.publierCotisationCreee(saved.getId(), saved.getMembreId(), saved.getGroupeId(),
                 saved.getReunionId(), saved.getMontantDu());
         log.info("Cotisation créée : id={}, membreId={}, montant={}", saved.getId(), saved.getMembreId(), saved.getMontantDu());
+        return toDto(saved);
+    }
+
+    /**
+     * Enregistre une contribution volontaire à une cotisation événementielle à montant libre (mariage, deuil, maladie — F-12).
+     */
+    public CotisationDto contribuerEvenementielle(ContribuerEvenementRequest request, UUID acteurId) {
+        TypeCotisation type = typeCotisationRepository.findById(request.typeCotisationId())
+                .orElseThrow(() -> new NotFoundException("Type de cotisation événementielle non trouvé : " + request.typeCotisationId()));
+
+        if (!type.getGroupeId().equals(request.groupeId())) {
+            throw new BusinessException("Ce type de cotisation n'appartient pas au groupe spécifié.");
+        }
+        if (!"ACTIF".equalsIgnoreCase(type.getStatut())) {
+            throw new BusinessException("Cette collecte événementielle n'est plus active.");
+        }
+        if (type.getCategorie() != CategorieCotisation.EVENEMENTIELLE && !type.isEstMontantLibre()) {
+            throw new BusinessException("Ce type de cotisation n'accepte pas les montants libres.");
+        }
+        if (request.montantLibre() == null || request.montantLibre().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BusinessException("Le montant de la contribution libre doit être strictement positif.");
+        }
+        if (type.getMontantMinimum() != null && request.montantLibre().compareTo(type.getMontantMinimum()) < 0) {
+            throw new BusinessException("Le montant minimum requis pour cette collecte est de "
+                    + type.getMontantMinimum().toPlainString() + " XAF.");
+        }
+
+        UUID membreEffectif = request.membreId() != null ? request.membreId() : acteurId;
+        if (membreEffectif == null) {
+            throw new BusinessException("L'identifiant du membre contributeur est obligatoire.");
+        }
+
+        Cotisation cotisation = new Cotisation(
+                null,
+                request.groupeId(),
+                membreEffectif,
+                type.getId(),
+                request.reunionId() != null ? request.reunionId() : UUID.randomUUID(),
+                request.montantLibre(),
+                BigDecimal.ZERO,
+                StatutCotisation.EN_ATTENTE,
+                type.getDateEvenement()
+        );
+
+        Cotisation saved = cotisationRepository.save(cotisation);
+        eventPublisher.publierCotisationCreee(saved.getId(), saved.getMembreId(), saved.getGroupeId(),
+                saved.getReunionId(), saved.getMontantDu());
+        log.info("Contribution événementielle libre enregistrée : id={}, type='{}', membre={}, montant={} XAF",
+                saved.getId(), type.getLibelle(), membreEffectif, saved.getMontantDu());
         return toDto(saved);
     }
 

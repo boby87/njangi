@@ -28,6 +28,8 @@ public class FinancesEventPublisher {
     public static final String EVENT_PAIEMENT_REJETE = "PAIEMENT_REJETE";
     public static final String EVENT_POT_ATTRIBUE = "POT_ATTRIBUE";
     public static final String EVENT_POT_VERSE = "POT_VERSE";
+    public static final String EVENT_POT_ACCUSE_RECEPTION = "POT_ACCUSE_RECEPTION";
+    public static final String EVENT_POT_ORDRE_MODIFIE = "POT_ORDRE_MODIFIE";
     public static final String EVENT_SANCTION_INFLIGEE = "SANCTION_INFLIGEE";
     public static final String EVENT_SANCTION_PAYEE = "SANCTION_PAYEE";
     public static final String EVENT_SANCTION_ANNULEE = "SANCTION_ANNULEE";
@@ -163,6 +165,34 @@ public class FinancesEventPublisher {
             payload.put("referencePaiement", referencePaiement);
         }
         send(potSessionId.toString(), DomainEvent.of(EVENT_POT_VERSE, groupeId, membreBeneficiaireId, Collections.unmodifiableMap(payload)));
+    }
+
+    public void publierPotAccuseReception(UUID potSessionId, UUID groupeId, UUID sessionId,
+                                          UUID membreBeneficiaireId, BigDecimal montantNet, String commentaire) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("potSessionId", potSessionId.toString());
+        if (sessionId != null) {
+            payload.put("sessionId", sessionId.toString());
+        }
+        payload.put("membreBeneficiaireId", membreBeneficiaireId.toString());
+        payload.put("montantNet", montantNet);
+        if (commentaire != null && !commentaire.isBlank()) {
+            payload.put("commentaire", commentaire);
+        }
+        send(potSessionId.toString(), DomainEvent.of(EVENT_POT_ACCUSE_RECEPTION, groupeId, membreBeneficiaireId, Collections.unmodifiableMap(payload)));
+    }
+
+    public void publierPotOrdreModifie(UUID groupeId, UUID sessionId, UUID acteurId, String mode, String details) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        if (sessionId != null) {
+            payload.put("sessionId", sessionId.toString());
+        }
+        payload.put("mode", mode);
+        if (details != null && !details.isBlank()) {
+            payload.put("details", details);
+        }
+        send((sessionId != null ? sessionId : groupeId).toString(),
+                DomainEvent.of(EVENT_POT_ORDRE_MODIFIE, groupeId, acteurId, Collections.unmodifiableMap(payload)));
     }
 
     public void publierSanctionInfligee(Penalite penalite) {

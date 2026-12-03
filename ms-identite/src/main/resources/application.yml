@@ -50,6 +50,8 @@ njangi:
     secret: ${NJANGI_JWT_SECRET:${JWT_SECRET:NjangiPlateformeSecreteTresLonguePourHmacSha256Signature2026!}}
     # 24 heures en millisecondes = 86400000
     expiration: ${NJANGI_JWT_EXPIRATION:${JWT_EXPIRATION:86400000}}
+    # Durée de vie du Refresh Token rotatif en jours (F-02d)
+    refresh-expiration-days: ${NJANGI_JWT_REFRESH_EXPIRATION_DAYS:7}
   otp:
     expiration-minutes: ${NJANGI_OTP_EXPIRATION_MINUTES:5}
     allow-dev-code: ${NJANGI_OTP_ALLOW_DEV_CODE:false}
