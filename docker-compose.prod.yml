@@ -350,7 +350,7 @@ services:
   # 4. PORTAIL WEB ANGULAR 22 SSR
   # ---------------------------------------------------------------------------
   njanki-web:
-    image: ${REGISTRY:-ghcr.io/boby87}/njangi-web:${IMAGE_TAG:-latest}
+    image: ${REGISTRY:-ghcr.io/boby87}/njangi-njanki-web:${IMAGE_TAG:-latest}
     build: ./njanki
     container_name: njangi-web
     restart: unless-stopped

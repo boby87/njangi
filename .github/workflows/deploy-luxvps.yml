@@ -176,8 +176,8 @@ jobs:
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ steps.meta.outputs.target_sha }}
           tags: |
-            ${{ steps.meta.outputs.registry }}/njangi-web:${{ steps.meta.outputs.image_tag }}
-            ${{ steps.meta.outputs.registry }}/njangi-web:latest
+            ${{ steps.meta.outputs.registry }}/njangi-njanki-web:${{ steps.meta.outputs.image_tag }}
+            ${{ steps.meta.outputs.registry }}/njangi-njanki-web:latest
           cache-from: type=gha,scope=njanki-web
           cache-to: type=gha,mode=max,scope=njanki-web
 
