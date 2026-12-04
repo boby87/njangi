@@ -254,6 +254,21 @@ public class CotisationService {
     }
 
     @Transactional(readOnly = true)
+    public List<CotisationDto> listerEnRetardDepuisJours(int jours) {
+        int delai = Math.max(0, Math.min(jours, 90));
+        java.time.LocalDate seuil = java.time.LocalDate.now().minusDays(delai);
+        List<StatutCotisation> impayes = List.of(
+                StatutCotisation.EN_ATTENTE,
+                StatutCotisation.PARTIEL,
+                StatutCotisation.EN_RETARD
+        );
+        return cotisationRepository.findByStatutInAndDateLimitePaiementLessThanEqual(impayes, seuil)
+                .stream()
+                .map(this::toDto)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public CotisationDto obtenirParId(UUID id) {
         Cotisation entity = cotisationRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Cotisation non trouvée : " + id));

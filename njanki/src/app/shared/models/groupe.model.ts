@@ -54,6 +54,8 @@ export interface Groupe {
   nombreMembresActuels: number;
   statut: StatutGroupe;
   premierBureauElu: boolean; // Si true, le créateur est rétrogradé en membre simple
+  approbationManuelle?: boolean;
+  logoUrl?: string;
   mandatActif?: MandatBureau;
   sessionActive?: SessionTontine;
   soldeCaisseCashXaf: number;

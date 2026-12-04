@@ -2,6 +2,7 @@ import { Component, ChangeDetectionStrategy, DestroyRef, effect, inject, signal 
 import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TontineStateService } from '@core/services/tontine-state.service';
+import { I18nService } from '@core/services/i18n.service';
 import {
   AuditIntegriteReport,
   AuditLogEntry,
@@ -18,6 +19,7 @@ import {
 })
 export class StatistiquesComponent {
   readonly tontineService = inject(TontineStateService);
+  readonly i18n = inject(I18nService);
   private readonly documentService = inject(DocumentPdfService);
   private readonly destroyRef = inject(DestroyRef);
 

@@ -24,6 +24,8 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
 
     long countByDestinataireIdAndLueFalse(UUID destinataireId);
 
+    boolean existsByDestinataireIdAndReferenceObjet(UUID destinataireId, String referenceObjet);
+
     @Modifying
     @Query("UPDATE Notification n SET n.lue = true WHERE n.destinataireId = :destId AND n.lue = false")
     int marquerToutesLues(@Param("destId") UUID destinataireId);

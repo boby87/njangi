@@ -48,6 +48,12 @@ public class Groupe {
     @Column(name = "statut", nullable = false, length = 50)
     private StatutGroupe statut = StatutGroupe.ACTIF;
 
+    @Column(name = "approbation_manuelle", nullable = false)
+    private boolean approbationManuelle = false;
+
+    @Column(name = "logo_url", length = 500)
+    private String logoUrl;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -186,6 +192,22 @@ public class Groupe {
 
     public void setStatut(StatutGroupe statut) {
         this.statut = statut;
+    }
+
+    public boolean isApprobationManuelle() {
+        return approbationManuelle;
+    }
+
+    public void setApprobationManuelle(boolean approbationManuelle) {
+        this.approbationManuelle = approbationManuelle;
+    }
+
+    public String getLogoUrl() {
+        return logoUrl;
+    }
+
+    public void setLogoUrl(String logoUrl) {
+        this.logoUrl = logoUrl;
     }
 
     public LocalDateTime getCreatedAt() {

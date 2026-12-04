@@ -1,6 +1,7 @@
 import { Component, signal, computed, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
+import { I18nService } from '@core/services/i18n.service';
 import { TontineStateService } from '@core/services/tontine-state.service';
 import { TypeSiege, FrequenceReunion } from '@shared/models/groupe.model';
 
@@ -15,6 +16,7 @@ import { TypeSiege, FrequenceReunion } from '@shared/models/groupe.model';
 export class GroupeCreateComponent {
   private readonly tontineService = inject(TontineStateService);
   private readonly router = inject(Router);
+  readonly i18n = inject(I18nService);
 
   // État du formulaire via Signals purs (Signal Forms)
   readonly nom = signal<string>('');
@@ -26,6 +28,7 @@ export class GroupeCreateComponent {
   readonly montantPotTourXaf = signal<number>(50000);
   readonly montantSecoursXaf = signal<number>(5000);
   readonly montantReserveXaf = signal<number>(2000);
+  readonly approbationManuelle = signal<boolean>(false);
 
   // Validation réactive avec computed()
   readonly isValid = computed(() => {
@@ -46,6 +49,9 @@ export class GroupeCreateComponent {
   onMontantPotInput(val: string): void { this.montantPotTourXaf.set(parseInt(val, 10) || 0); }
   onMontantSecoursInput(val: string): void { this.montantSecoursXaf.set(parseInt(val, 10) || 0); }
   onMontantReserveInput(val: string): void { this.montantReserveXaf.set(parseInt(val, 10) || 0); }
+  onApprobationManuelleChange(event: Event): void {
+    this.approbationManuelle.set((event.target as HTMLInputElement | null)?.checked ?? false);
+  }
 
   onSubmit(): void {
     if (!this.isValid()) return;
@@ -58,6 +64,7 @@ export class GroupeCreateComponent {
       frequenceReunion: this.frequenceReunion(),
       nombreMembresMax: this.nombreMembresMax(),
       montantPotTourXaf: this.montantPotTourXaf(),
+      approbationManuelle: this.approbationManuelle(),
     });
 
     this.router.navigate(['/groupes', nouveauId]);

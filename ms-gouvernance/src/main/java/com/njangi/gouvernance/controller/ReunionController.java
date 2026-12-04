@@ -49,6 +49,13 @@ public class ReunionController {
         return ResponseEntity.ok(ApiResponse.ok(reunionService.findAll()));
     }
 
+    @GetMapping("/a-venir")
+    @Operation(summary = "Lister les réunions planifiées dans les N prochains jours (rappels automatiques J-3)")
+    public ResponseEntity<ApiResponse<List<ReunionDto>>> findAVenir(
+            @RequestParam(value = "jours", defaultValue = "3") int jours) {
+        return ResponseEntity.ok(ApiResponse.ok(reunionService.findAVenirDansJours(jours)));
+    }
+
     @GetMapping("/{id}")
     @Operation(summary = "Consulter les détails d'une réunion par son identifiant")
     public ResponseEntity<ApiResponse<ReunionDto>> findById(@PathVariable UUID id) {

@@ -3,9 +3,9 @@
   <!-- En-tête -->
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div>
-      <h2 class="text-2xl font-bold text-white font-heading">Statistiques, Exports &amp; Audit Immuable</h2>
+      <h2 class="text-2xl font-bold text-white font-heading">{{ i18n.t('stats.title') }}</h2>
       <p class="text-xs text-slate-400 mt-1">
-        Bilans de session certifiés SHA-256, exports Excel/CSV &amp; PDF et journal d'audit cryptographique
+        {{ i18n.isEn() ? 'SHA-256 certified session statements, Excel/CSV & PDF exports and cryptographic audit log' : 'Bilans de session certifiés SHA-256, exports Excel/CSV & PDF et journal d’audit cryptographique' }}
       </p>
     </div>
 
@@ -16,7 +16,7 @@
         (click)="exporterCsv()"
         class="px-4 py-2.5 rounded-xl text-xs font-semibold text-emerald-200 bg-emerald-500/15 border border-emerald-500/30 hover:bg-emerald-500/25 disabled:opacity-50 transition-colors cursor-pointer"
       >
-        {{ exportEnCours() === 'csv' ? 'Export CSV...' : 'Export Excel / CSV' }}
+        {{ exportEnCours() === 'csv' ? (i18n.isEn() ? 'Exporting CSV...' : 'Export CSV...') : (i18n.isEn() ? 'Export Excel / CSV' : 'Export Excel / CSV') }}
       </button>
 
       <button
@@ -25,7 +25,7 @@
         (click)="exporterPdf()"
         class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 disabled:opacity-50 transition-colors cursor-pointer"
       >
-        {{ exportEnCours() === 'pdf' ? 'Génération PDF...' : 'Exporter le Bilan PDF' }}
+        {{ exportEnCours() === 'pdf' ? (i18n.isEn() ? 'Generating PDF...' : 'Génération PDF...') : (i18n.isEn() ? 'Export PDF Statement' : 'Exporter le Bilan PDF') }}
       </button>
     </div>
   </div>
@@ -44,7 +44,7 @@
   <!-- Cartes statistiques -->
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
     <div class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800">
-      <span class="text-xs text-slate-400 uppercase font-medium">Fonds Total Recouvré</span>
+      <span class="text-xs text-slate-400 uppercase font-medium">{{ i18n.isEn() ? 'Total Funds Collected' : 'Fonds Total Recouvré' }}</span>
       <p class="text-2xl font-bold text-emerald-400 mt-1 font-heading">
         {{ stats().totalCollecte.toLocaleString('fr-FR') }} XAF
       </p>
@@ -54,15 +54,15 @@
     </div>
 
     <div class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800">
-      <span class="text-xs text-slate-400 uppercase font-medium">Taux de Recouvrement</span>
+      <span class="text-xs text-slate-400 uppercase font-medium">{{ i18n.isEn() ? 'Collection Rate' : 'Taux de Recouvrement' }}</span>
       <p class="text-2xl font-bold text-white mt-1 font-heading">
         {{ stats().tauxCollecte }}%
       </p>
-      <span class="text-[11px] text-emerald-400 mt-2 block font-medium">Session en cours</span>
+      <span class="text-[11px] text-emerald-400 mt-2 block font-medium">{{ i18n.isEn() ? 'Active session' : 'Session en cours' }}</span>
     </div>
 
     <div class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800">
-      <span class="text-xs text-slate-400 uppercase font-medium">Trésorerie Globale</span>
+      <span class="text-xs text-slate-400 uppercase font-medium">{{ i18n.isEn() ? 'Global Treasury' : 'Trésorerie Globale' }}</span>
       <p class="text-2xl font-bold text-amber-400 mt-1 font-heading">
         {{ stats().soldeTotal.toLocaleString('fr-FR') }} XAF
       </p>
@@ -72,11 +72,11 @@
     </div>
 
     <div class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800">
-      <span class="text-xs text-slate-400 uppercase font-medium">Amendes Encaissées</span>
+      <span class="text-xs text-slate-400 uppercase font-medium">{{ i18n.isEn() ? 'Fines Collected' : 'Amendes Encaissées' }}</span>
       <p class="text-2xl font-bold text-purple-400 mt-1 font-heading">
         {{ stats().totalPenalitesPayees.toLocaleString('fr-FR') }} XAF
       </p>
-      <span class="text-[11px] text-slate-400 mt-2 block">Discipline communautaire</span>
+      <span class="text-[11px] text-slate-400 mt-2 block">{{ i18n.isEn() ? 'Group discipline' : 'Discipline communautaire' }}</span>
     </div>
   </div>
 
@@ -84,9 +84,11 @@
   <div class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
       <div>
-        <h3 class="text-base font-bold text-white font-heading">Journal d'Audit Immuable (Chaîne SHA-256)</h3>
+        <h3 class="text-base font-bold text-white font-heading">
+          {{ i18n.isEn() ? 'Immutable Audit Log (SHA-256 Chain)' : 'Journal d’Audit Immuable (Chaîne SHA-256)' }}
+        </h3>
         <p class="text-xs text-slate-400 mt-0.5">
-          Traçabilité cryptographique infalsifiable des paiements, décaissements, sanctions et décisions du bureau
+          {{ i18n.isEn() ? 'Tamper-evident cryptographic trail of payments, payouts, fines and board decisions' : 'Traçabilité cryptographique infalsifiable des paiements, décaissements, sanctions et décisions du bureau' }}
         </p>
       </div>
       <button
@@ -94,7 +96,7 @@
         (click)="verifierIntegrite()"
         class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer self-start sm:self-auto"
       >
-        Vérifier l'intégrité SHA-256
+        {{ i18n.isEn() ? 'Verify SHA-256 Integrity' : 'Vérifier l’intégrité SHA-256' }}
       </button>
     </div>
 

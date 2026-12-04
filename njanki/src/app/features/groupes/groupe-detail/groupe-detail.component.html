@@ -3,13 +3,51 @@
   <!-- En-tête du groupe -->
   <div class="p-6 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-4">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-      <div>
-        <div class="flex items-center gap-2 mb-1">
-          <span class="px-2 py-0.5 text-[10px] font-bold rounded bg-emerald-500/20 text-emerald-300">Actif</span>
-          <span class="text-xs text-slate-300">Périodicité : {{ groupe().frequenceReunion }}</span>
+      <div class="flex items-start gap-4 min-w-0">
+        <!-- Blason / Photo personnalisée de la tontine -->
+        <div class="relative shrink-0">
+          @if (groupe().logoUrl) {
+            <img
+              [src]="groupe().logoUrl"
+              [alt]="groupe().nom"
+              class="w-16 h-16 rounded-2xl object-cover border-2 border-emerald-500/40 shadow-lg" />
+          } @else {
+            <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-600/30 to-amber-500/20 border border-emerald-500/30 flex items-center justify-center text-xl font-bold text-emerald-300 font-heading">
+              {{ (groupe().nom || 'N').substring(0, 2).toUpperCase() }}
+            </div>
+          }
+          @if (peutGererGroupe()) {
+            <label
+              [title]="i18n.t('groups.uploadCrest')"
+              class="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center cursor-pointer shadow-md border-2 border-slate-900 transition-colors">
+              <span class="text-xs">{{ blasonEnvoi() ? '…' : '📷' }}</span>
+              <input
+                type="file"
+                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                (change)="onBlasonSelected($event)"
+                [disabled]="blasonEnvoi()"
+                class="hidden" />
+            </label>
+          }
         </div>
-        <h2 class="text-2xl font-bold text-white font-heading">{{ groupe().nom }}</h2>
-        <p class="text-xs text-slate-300 mt-1 max-w-2xl">{{ groupe().description }}</p>
+
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2 mb-1">
+            <span class="px-2 py-0.5 text-[10px] font-bold rounded bg-emerald-500/20 text-emerald-300">
+              {{ i18n.isEn() ? 'Active' : 'Actif' }}
+            </span>
+            <span class="text-xs text-slate-300">
+              {{ i18n.isEn() ? 'Frequency:' : 'Périodicité :' }} {{ groupe().frequenceReunion }}
+            </span>
+            @if (groupe().approbationManuelle) {
+              <span class="px-2 py-0.5 text-[10px] font-bold rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                🔒 {{ i18n.t('groups.manualApproval') }}
+              </span>
+            }
+          </div>
+          <h2 class="text-2xl font-bold text-white font-heading truncate">{{ groupe().nom }}</h2>
+          <p class="text-xs text-slate-300 mt-1 max-w-2xl">{{ groupe().description }}</p>
+        </div>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
@@ -21,7 +59,7 @@
             class="px-3.5 py-2 text-xs font-mono font-bold text-amber-300 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 rounded-xl transition-colors flex items-center gap-2">
             <span>{{ groupe().codeInvitation }}</span>
             <span class="font-sans font-semibold text-[11px] text-amber-200">
-              {{ codeCopie() ? '✓ Copié' : 'Code' }}
+              {{ codeCopie() ? (i18n.isEn() ? '✓ Copied' : '✓ Copié') : 'Code' }}
             </span>
           </button>
           <button
@@ -29,39 +67,95 @@
             (click)="copierLienInvitation()"
             title="Copier le lien partageable WhatsApp / SMS"
             class="px-3.5 py-2 text-xs font-semibold text-emerald-200 bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/35 rounded-xl transition-colors">
-            {{ lienCopie() ? '✓ Lien WhatsApp copié !' : '🔗 Lien d\'invitation' }}
+            {{ lienCopie() ? (i18n.isEn() ? '✓ Invite link copied!' : '✓ Lien WhatsApp copié !') : (i18n.isEn() ? '🔗 Invite link' : '🔗 Lien d\'invitation') }}
           </button>
         }
         <a routerLink="/dashboard" class="px-4 py-2 text-xs font-semibold text-slate-200 bg-slate-800 hover:bg-slate-700 rounded-xl transition-colors">
-          Tableau de bord →
+          {{ i18n.isEn() ? 'Dashboard →' : 'Tableau de bord →' }}
         </a>
       </div>
     </div>
 
+    @if (messageGroupe()) {
+      <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-200 text-xs">
+        {{ messageGroupe() }}
+      </div>
+    }
+    @if (erreurGroupe()) {
+      <div class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">
+        {{ erreurGroupe() }}
+      </div>
+    }
+
     <!-- Détails du siège & effectif réel -->
     <div class="pt-3 border-t border-slate-800 flex flex-wrap items-center gap-4 text-xs text-slate-300">
       <div class="flex items-center gap-1.5">
-        <span class="text-slate-300">Type de siège :</span>
+        <span class="text-slate-300">{{ i18n.isEn() ? 'Venue:' : 'Type de siège :' }}</span>
         @if (groupe().typeSiege === 'ROTATIF') {
-          <span class="font-bold text-emerald-400">🔄 Siège Rotatif chez les membres</span>
+          <span class="font-bold text-emerald-400">🔄 {{ i18n.t('nav.seatRotating') }}</span>
         } @else {
-          <span class="font-bold text-amber-400">📍 Siège Fixe : {{ groupe().adresseSiegeFixe }}</span>
+          <span class="font-bold text-amber-400">📍 {{ i18n.t('nav.seatFixed') }} : {{ groupe().adresseSiegeFixe }}</span>
         }
       </div>
       <div>•</div>
       <div>
-        Membres :
+        {{ i18n.t('common.members') }} :
         <strong class="text-white">{{ membres().length || groupe().nombreMembresActuels }} / {{ groupe().nombreMembresMax }}</strong>
       </div>
       @if (groupe().montantCotisationBaseXaf) {
         <div>•</div>
         <div>
-          Cotisation de base :
+          {{ i18n.isEn() ? 'Base contribution:' : 'Cotisation de base :' }}
           <strong class="text-amber-400">{{ groupe().montantCotisationBaseXaf!.toLocaleString('fr-FR') }} XAF</strong>
         </div>
       }
     </div>
   </div>
+
+  <!-- Demandes d'adhésion en attente d'approbation manuelle (Président / Créateur / Secrétaire) -->
+  @if (peutApprouverMembres() && demandesEnAttente().length > 0) {
+    <div class="p-5 rounded-2xl bg-amber-950/25 border border-amber-500/40 space-y-3 animate-fade-in">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold">
+            {{ demandesEnAttente().length }}
+          </span>
+          <h3 class="text-sm font-bold text-amber-200 font-heading">
+            {{ i18n.t('groups.pendingRequests') }}
+          </h3>
+        </div>
+      </div>
+
+      <div class="divide-y divide-amber-500/20">
+        @for (demande of demandesEnAttente(); track demande.id) {
+          <div class="py-3 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p class="text-sm font-semibold text-white">{{ demande.nomComplet }}</p>
+              <p class="text-xs text-slate-300">
+                {{ i18n.isEn() ? 'Requested on' : 'Demandé le' }} {{ demande.dateAdhesion || '—' }}
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                (click)="traiterDemande(demande.membreId, true)"
+                [disabled]="traitementMembreId() === demande.membreId"
+                class="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 transition-colors">
+                {{ i18n.t('groups.approve') }}
+              </button>
+              <button
+                type="button"
+                (click)="traiterDemande(demande.membreId, false)"
+                [disabled]="traitementMembreId() === demande.membreId"
+                class="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-rose-200 bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/40 disabled:opacity-50 transition-colors">
+                {{ i18n.t('groups.reject') }}
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  }
 
   <!-- Onglets : Distinction Clé Session vs Mandat -->
   <div class="flex border-b border-slate-800 gap-4 text-sm font-semibold">
@@ -71,7 +165,7 @@
       [class.text-emerald-400]="ongletActif() === 'MANDAT'"
       [class.border-emerald-500]="ongletActif() === 'MANDAT'"
       class="pb-3 border-b-2 border-transparent transition-colors">
-      Mandat de Bureau (Gouvernance)
+      {{ i18n.isEn() ? 'Board Term (Governance)' : 'Mandat de Bureau (Gouvernance)' }}
     </button>
 
     <button 
@@ -80,7 +174,7 @@
       [class.text-emerald-400]="ongletActif() === 'SESSION'"
       [class.border-emerald-500]="ongletActif() === 'SESSION'"
       class="pb-3 border-b-2 border-transparent transition-colors">
-      Session Active (Cycle Financier)
+      {{ i18n.isEn() ? 'Active Session (Financial Cycle)' : 'Session Active (Cycle Financier)' }}
     </button>
 
     <button 
@@ -89,7 +183,7 @@
       [class.text-emerald-400]="ongletActif() === 'MEMBRES'"
       [class.border-emerald-500]="ongletActif() === 'MEMBRES'"
       class="pb-3 border-b-2 border-transparent transition-colors">
-      Membres &amp; Rôles ({{ membres().length }})
+      {{ i18n.isEn() ? 'Members & Roles' : 'Membres & Rôles' }} ({{ membres().length }})
     </button>
   </div>
 
@@ -262,7 +356,7 @@
                 <input
                   type="text"
                   [value]="sessionLibelle()"
-                  (input)="sessionLibelle.set($any($event.target).value)"
+                  (input)="onSessionLibelleInput($event)"
                   class="w-full bg-slate-900 border border-slate-700 text-slate-100 text-sm rounded-xl px-3.5 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                 />
               </div>
@@ -272,7 +366,7 @@
                   type="number"
                   min="1000"
                   [value]="sessionMontant()"
-                  (input)="sessionMontant.set(+$any($event.target).value || 0)"
+                  (input)="onSessionMontantInput($event)"
                   class="w-full bg-slate-900 border border-slate-700 text-slate-100 text-sm rounded-xl px-3.5 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                 />
               </div>
@@ -281,7 +375,7 @@
                 <input
                   type="date"
                   [value]="sessionDateDebut()"
-                  (input)="sessionDateDebut.set($any($event.target).value)"
+                  (input)="onSessionDateDebutInput($event)"
                   class="w-full bg-slate-900 border border-slate-700 text-slate-100 text-sm rounded-xl px-3.5 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                 />
               </div>
@@ -292,7 +386,7 @@
                   min="2"
                   max="50"
                   [value]="sessionTours()"
-                  (input)="sessionTours.set(+$any($event.target).value || 0)"
+                  (input)="onSessionToursInput($event)"
                   class="w-full bg-slate-900 border border-slate-700 text-slate-100 text-sm rounded-xl px-3.5 py-2 focus:ring-2 focus:ring-emerald-500 outline-none"
                 />
               </div>

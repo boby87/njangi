@@ -7,9 +7,11 @@ import com.njangi.engagement.notification.dto.EnvoyerNotificationRequest;
 import com.njangi.engagement.notification.entity.Canal;
 import com.njangi.engagement.notification.service.NotificationService;
 import com.njangi.engagement.notification.service.PushDeviceService;
+import com.njangi.engagement.notification.service.RappelNotificationScheduler;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -25,10 +27,17 @@ public class PushController {
 
     private final PushDeviceService pushDeviceService;
     private final NotificationService notificationService;
+    private final RappelNotificationScheduler rappelScheduler;
 
-    public PushController(PushDeviceService pushDeviceService, NotificationService notificationService) {
+    @Autowired
+    public PushController(
+            PushDeviceService pushDeviceService,
+            NotificationService notificationService,
+            RappelNotificationScheduler rappelScheduler
+    ) {
         this.pushDeviceService = pushDeviceService;
         this.notificationService = notificationService;
+        this.rappelScheduler = rappelScheduler;
     }
 
     @GetMapping("/appareils")
@@ -92,5 +101,12 @@ public class PushController {
                 Map.of("appareilsNotifies", diffuses, "fcmActif", pushDeviceService.isFcmActif()),
                 "Notification de test envoyée"
         ));
+    }
+
+    @PostMapping("/rappels/executer")
+    @Operation(summary = "Déclencher manuellement les rappels programmés (J-3 séances & J+2 cotisations en retard)")
+    public ResponseEntity<ApiResponse<RappelNotificationScheduler.RappelsExecutionResult>> executerRappels() {
+        RappelNotificationScheduler.RappelsExecutionResult result = rappelScheduler.executerRappelsProgrammes();
+        return ResponseEntity.ok(ApiResponse.success(result, "Cycle de rappels automatiques exécuté"));
     }
 }

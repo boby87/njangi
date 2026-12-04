@@ -48,24 +48,34 @@
     } @else if (apercu(); as g) {
       <!-- Aperçu détaillé du groupe trouvé -->
       <div class="p-5 rounded-2xl bg-slate-950/70 border border-emerald-800/40 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <h2 class="text-lg font-bold text-white font-heading">{{ g.nom }}</h2>
-          <span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 text-[11px] font-semibold">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            @if (g.logoUrl) {
+              <img [src]="g.logoUrl" [alt]="g.nom" class="w-11 h-11 rounded-xl object-cover border border-slate-700 shrink-0" />
+            }
+            <h2 class="text-lg font-bold text-white font-heading truncate">{{ g.nom }}</h2>
+          </div>
+          <span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 text-[11px] font-semibold shrink-0">
             {{ g.frequenceReunion }}
           </span>
         </div>
         @if (g.description) {
           <p class="text-xs text-slate-300 leading-relaxed">{{ g.description }}</p>
         }
+        @if (g.approbationManuelle) {
+          <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200">
+            🔒 {{ i18n.isEn() ? 'This group requires manual approval by the President before you gain full access.' : 'Cette tontine exige une approbation manuelle du Président avant votre intégration définitive.' }}
+          </div>
+        }
         <div class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-800 text-xs">
           <div>
-            <span class="text-slate-300">Siège :</span>
+            <span class="text-slate-300">{{ i18n.isEn() ? 'Venue:' : 'Siège :' }}</span>
             <p class="font-semibold text-white mt-0.5">
-              {{ g.typeSiege === 'ROTATIF' ? '🔄 Rotatif' : '📍 ' + (g.adresseSiege || 'Fixe') }}
+              {{ g.typeSiege === 'ROTATIF' ? (i18n.isEn() ? '🔄 Rotating' : '🔄 Rotatif') : '📍 ' + (g.adresseSiege || (i18n.isEn() ? 'Fixed' : 'Fixe')) }}
             </p>
           </div>
           <div>
-            <span class="text-slate-300">Cotisation de base :</span>
+            <span class="text-slate-300">{{ i18n.isEn() ? 'Base contribution:' : 'Cotisation de base :' }}</span>
             <p class="font-bold text-amber-400 mt-0.5">
               {{ (g.montantCotisationPrincipale || 0).toLocaleString('fr-FR') }} XAF
             </p>
@@ -73,20 +83,36 @@
         </div>
       </div>
 
-      <div class="flex flex-col sm:flex-row gap-3">
-        <a
-          routerLink="/dashboard"
-          class="flex-1 py-3 px-4 rounded-xl text-center text-xs font-semibold text-slate-200 bg-slate-800 hover:bg-slate-700 transition-colors">
-          Annuler
-        </a>
-        <button
-          type="button"
-          (click)="confirmerAdhesion()"
-          [disabled]="soumission()"
-          class="flex-1 py-3 px-4 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 shadow-lg shadow-emerald-950/50 transition-all">
-          {{ soumission() ? 'Adhésion en cours...' : 'Rejoindre cette tontine' }}
-        </button>
-      </div>
+      @if (demandeEnAttente()) {
+        <div class="text-center pt-1">
+          <a
+            routerLink="/dashboard"
+            class="inline-flex items-center px-5 py-2.5 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors">
+            {{ i18n.isEn() ? 'Return to dashboard' : 'Retourner au tableau de bord' }}
+          </a>
+        </div>
+      } @else {
+        <div class="flex flex-col sm:flex-row gap-3">
+          <a
+            routerLink="/dashboard"
+            class="flex-1 py-3 px-4 rounded-xl text-center text-xs font-semibold text-slate-200 bg-slate-800 hover:bg-slate-700 transition-colors">
+            {{ i18n.t('common.cancel') }}
+          </a>
+          <button
+            type="button"
+            (click)="confirmerAdhesion()"
+            [disabled]="soumission()"
+            class="flex-1 py-3 px-4 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 shadow-lg shadow-emerald-950/50 transition-all">
+            @if (soumission()) {
+              {{ i18n.isEn() ? 'Submitting...' : 'Adhésion en cours...' }}
+            } @else if (g.approbationManuelle) {
+              {{ i18n.isEn() ? 'Request membership' : 'Demander l’adhésion' }}
+            } @else {
+              {{ i18n.isEn() ? 'Join this group' : 'Rejoindre cette tontine' }}
+            }
+          </button>
+        </div>
+      }
     } @else {
       <div class="text-center">
         <a

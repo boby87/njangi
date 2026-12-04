@@ -11,6 +11,7 @@ import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '@core/services/auth.service';
+import { I18nService } from '@core/services/i18n.service';
 import {
   GroupeApercuInvitation,
   TontineStateService,
@@ -30,6 +31,7 @@ export class RejoindreGroupeComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly authService = inject(AuthService);
   private readonly tontineService = inject(TontineStateService);
+  readonly i18n = inject(I18nService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly platformId = inject(PLATFORM_ID);
 
@@ -37,6 +39,7 @@ export class RejoindreGroupeComponent implements OnInit {
   readonly estConnecte = this.authService.estConnecte;
   readonly chargement = signal<boolean>(false);
   readonly soumission = signal<boolean>(false);
+  readonly demandeEnAttente = signal<boolean>(false);
   readonly apercu = signal<GroupeApercuInvitation | null>(null);
   readonly messageErreur = signal<string>('');
   readonly messageSucces = signal<string>('');
@@ -96,7 +99,11 @@ export class RejoindreGroupeComponent implements OnInit {
         this.soumission.set(false);
         if (res.succes) {
           this.messageSucces.set(res.message);
-          this.router.navigate(['/dashboard']);
+          if (res.enAttente) {
+            this.demandeEnAttente.set(true);
+          } else {
+            this.router.navigate(['/dashboard']);
+          }
         } else {
           this.messageErreur.set(res.message);
         }

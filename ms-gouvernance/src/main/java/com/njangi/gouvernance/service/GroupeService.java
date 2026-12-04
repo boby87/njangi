@@ -90,6 +90,7 @@ public class GroupeService {
         groupe.setNombreMembresMax(request.nombreMembresMax());
         groupe.setCodeInvitation(code);
         groupe.setReglementInterieur(request.reglementInterieur());
+        groupe.setApprobationManuelle(Boolean.TRUE.equals(request.approbationManuelle()));
         groupe.setStatut(StatutGroupe.ACTIF);
 
         Groupe saved = groupeRepository.save(groupe);
@@ -126,6 +127,9 @@ public class GroupeService {
         groupe.setFrequenceReunion(request.frequenceReunion());
         groupe.setNombreMembresMax(request.nombreMembresMax());
         groupe.setReglementInterieur(request.reglementInterieur());
+        if (request.approbationManuelle() != null) {
+            groupe.setApprobationManuelle(request.approbationManuelle());
+        }
 
         Groupe updated = groupeRepository.save(groupe);
         log.info("Groupe mis à jour : id={}", id);
@@ -168,8 +172,82 @@ public class GroupeService {
 
     @Transactional
     public GroupeMembreDto rejoindreParCode(String codeInvitation, UUID membreId) {
-        GroupeDto groupe = findByCodeInvitation(codeInvitation);
-        return ajouterMembre(groupe.id(), new AjouterMembreRequest(membreId, RoleMembre.MEMBRE));
+        Groupe groupe = groupeRepository.findByCodeInvitation(codeInvitation)
+                .orElseThrow(() -> new NotFoundException("Groupe avec le code d'invitation " + codeInvitation + " introuvable"));
+
+        if (groupe.getStatut() != StatutGroupe.ACTIF) {
+            throw new BusinessException("Ce groupe n'est pas actif");
+        }
+        if (groupeMembreRepository.existsByGroupeIdAndMembreId(groupe.getId(), membreId)) {
+            throw new BusinessException("Vous faites déjà partie de ce groupe ou avez déjà une demande en attente");
+        }
+
+        if (!groupe.isApprobationManuelle()) {
+            return ajouterMembre(groupe.getId(), new AjouterMembreRequest(membreId, RoleMembre.MEMBRE));
+        }
+
+        GroupeMembre demande = new GroupeMembre();
+        demande.setGroupeId(groupe.getId());
+        demande.setMembreId(membreId);
+        demande.setRole(RoleMembre.MEMBRE);
+        demande.setStatut(StatutMembreGroupe.EN_ATTENTE);
+        demande.setDateAdhesion(LocalDateTime.now());
+
+        GroupeMembre saved = groupeMembreRepository.save(demande);
+        log.info("Demande d'adhésion EN_ATTENTE enregistrée pour membre={} dans groupe={}", membreId, groupe.getId());
+        return toMembreDto(saved);
+    }
+
+    public List<GroupeMembreDto> getDemandesEnAttente(UUID groupeId) {
+        if (!groupeRepository.existsById(groupeId)) {
+            throw new NotFoundException("Groupe", groupeId);
+        }
+        return groupeMembreRepository.findByGroupeId(groupeId).stream()
+                .filter(gm -> gm.getStatut() == StatutMembreGroupe.EN_ATTENTE)
+                .map(this::toMembreDto)
+                .toList();
+    }
+
+    @Transactional
+    public GroupeMembreDto traiterDemandeAdhesion(UUID groupeId, UUID membreId, boolean approuve) {
+        Groupe groupe = groupeRepository.findById(groupeId)
+                .orElseThrow(() -> new NotFoundException("Groupe", groupeId));
+
+        GroupeMembre demande = groupeMembreRepository.findByGroupeIdAndMembreId(groupeId, membreId)
+                .orElseThrow(() -> new NotFoundException("Demande d'adhésion", membreId));
+
+        if (demande.getStatut() != StatutMembreGroupe.EN_ATTENTE) {
+            throw new BusinessException("Cette adhésion n'est pas en attente d'approbation.");
+        }
+
+        if (approuve) {
+            if (groupe.getNombreMembresMax() != null) {
+                long effectifActuel = groupeMembreRepository.countByGroupeIdAndStatut(groupeId, StatutMembreGroupe.ACTIF);
+                if (effectifActuel >= groupe.getNombreMembresMax()) {
+                    throw new BusinessException("Le quota maximal de membres pour ce groupe est atteint (" + groupe.getNombreMembresMax() + ")");
+                }
+            }
+            demande.setStatut(StatutMembreGroupe.ACTIF);
+            demande.setDateAdhesion(LocalDateTime.now());
+            GroupeMembre saved = groupeMembreRepository.save(demande);
+            eventPublisher.publierMembreAjoute(groupeId, membreId, saved.getRole().name());
+            log.info("Demande d'adhésion APPROUVEE pour membre={} dans groupe={}", membreId, groupeId);
+            return toMembreDto(saved);
+        } else {
+            demande.setStatut(StatutMembreGroupe.RADIE);
+            demande.setDateFin(LocalDateTime.now());
+            GroupeMembre saved = groupeMembreRepository.save(demande);
+            log.info("Demande d'adhésion REFUSEE pour membre={} dans groupe={}", membreId, groupeId);
+            return toMembreDto(saved);
+        }
+    }
+
+    @Transactional
+    public GroupeDto mettreAJourLogoUrl(UUID groupeId, String logoUrl) {
+        Groupe groupe = groupeRepository.findById(groupeId)
+                .orElseThrow(() -> new NotFoundException("Groupe", groupeId));
+        groupe.setLogoUrl(logoUrl);
+        return toDto(groupeRepository.save(groupe));
     }
 
     public List<GroupeMembreDto> getMembres(UUID groupeId) {
@@ -258,6 +336,8 @@ public class GroupeService {
                 g.getCodeInvitation(),
                 g.getReglementInterieur(),
                 g.getStatut(),
+                g.isApprobationManuelle(),
+                g.getLogoUrl(),
                 g.getCreatedAt(),
                 g.getUpdatedAt()
         );

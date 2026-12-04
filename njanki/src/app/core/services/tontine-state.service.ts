@@ -13,6 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, catchError, finalize, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { AuthService } from './auth.service';
 import { ApiService } from './api.service';
+import { environment } from '../../../environments/environment';
 import {
   Groupe,
   MandatBureau,
@@ -56,6 +57,8 @@ interface BackendGroupeDto {
   codeInvitation?: string;
   statut?: StatutGroupe;
   premierBureauElu?: boolean;
+  approbationManuelle?: boolean;
+  logoUrl?: string;
   createdAt?: string;
 }
 
@@ -101,6 +104,18 @@ export interface GroupeApercuInvitation {
   montantCotisationPrincipale?: number;
   nombreMembresMax: number;
   codeInvitation: string;
+  approbationManuelle?: boolean;
+  logoUrl?: string;
+}
+
+export interface DemandeAdhesionItem {
+  id: string;
+  groupeId: string;
+  membreId: string;
+  nomComplet: string;
+  role: RoleMembre;
+  statut: string;
+  dateAdhesion: string;
 }
 
 export interface MembreGroupeItem extends Membre {
@@ -1052,6 +1067,8 @@ export class TontineStateService {
             nombreMembresActuels: 1,
             statut: g.statut || 'ACTIF',
             premierBureauElu: g.premierBureauElu ?? false,
+            approbationManuelle: Boolean(g.approbationManuelle),
+            logoUrl: this.resoudreLogoUrl(g.logoUrl),
             soldeCaisseCashXaf: 0,
             soldeCaisseMobileMoneyXaf: 0,
             dateCreation: g.createdAt ? g.createdAt.substring(0, 10) : '',
@@ -1126,6 +1143,8 @@ export class TontineStateService {
             : undefined,
           nombreMembresMax: g.nombreMembresMax || 15,
           codeInvitation: g.codeInvitation || code,
+          approbationManuelle: Boolean(g.approbationManuelle),
+          logoUrl: this.resoudreLogoUrl(g.logoUrl),
         };
       }),
       catchError(() => of(null))
@@ -1199,7 +1218,9 @@ export class TontineStateService {
     );
   }
 
-  rejoindreGroupeParCode(codeInvitation: string): Observable<{ succes: boolean; message: string }> {
+  rejoindreGroupeParCode(
+    codeInvitation: string
+  ): Observable<{ succes: boolean; enAttente?: boolean; message: string }> {
     const code = codeInvitation.trim().toUpperCase();
     const membreId = this.authService.utilisateur().id;
     if (!code) {
@@ -1210,9 +1231,22 @@ export class TontineStateService {
       ? `/groupes/rejoindre?codeInvitation=${encodeURIComponent(code)}&membreId=${encodeURIComponent(membreId)}`
       : `/groupes/rejoindre?codeInvitation=${encodeURIComponent(code)}`;
 
-    return this.apiService.post<unknown>(query, {}).pipe(
-      tap(() => this.chargerDonneesReelles()),
-      map(() => ({ succes: true, message: 'Vous avez rejoint la tontine avec succès !' })),
+    return this.apiService.post<BackendGroupeMembreDto>(query, {}).pipe(
+      map((res) => {
+        const enAttente = res?.data?.statut === 'EN_ATTENTE';
+        if (!enAttente) {
+          this.chargerDonneesReelles();
+        }
+        return {
+          succes: true,
+          enAttente,
+          message:
+            res?.message ||
+            (enAttente
+              ? "Demande d'adhésion enregistrée. En attente d'approbation manuelle par le Président."
+              : 'Vous avez rejoint la tontine avec succès !'),
+        };
+      }),
       catchError((err: Error) =>
         of({
           succes: false,
@@ -1220,6 +1254,102 @@ export class TontineStateService {
         })
       )
     );
+  }
+
+  listerDemandesAdhesion(groupeId: string): Observable<DemandeAdhesionItem[]> {
+    if (!groupeId || groupeId.startsWith('grp-')) {
+      return of([]);
+    }
+    return this.apiService.get<BackendGroupeMembreDto[]>(`/groupes/${groupeId}/demandes-adhesion`).pipe(
+      map((res) => {
+        const items = this.extraireListe<BackendGroupeMembreDto>(res);
+        return items.map((gm) => ({
+          id: gm.id,
+          groupeId: gm.groupeId,
+          membreId: gm.membreId,
+          nomComplet: this.nomCompletMembre(gm.membreId),
+          role: gm.role || 'MEMBRE',
+          statut: gm.statut || 'EN_ATTENTE',
+          dateAdhesion: gm.dateAdhesion ? gm.dateAdhesion.substring(0, 10) : '',
+        }));
+      }),
+      catchError(() => of([]))
+    );
+  }
+
+  traiterDemandeAdhesion(
+    groupeId: string,
+    membreId: string,
+    approuve: boolean
+  ): Observable<{ succes: boolean; message: string }> {
+    return this.apiService
+      .put<BackendGroupeMembreDto>(`/groupes/${groupeId}/membres/${membreId}/approbation`, {
+        approuve,
+      })
+      .pipe(
+        tap(() => {
+          if (approuve) {
+            this.chargerDonneesGroupe(groupeId);
+          }
+        }),
+        map((res) => ({
+          succes: true,
+          message:
+            res?.message ||
+            (approuve ? 'Membre approuvé et ajouté à la tontine.' : 'Demande d’adhésion refusée.'),
+        })),
+        catchError((err: Error) =>
+          of({
+            succes: false,
+            message: err.message || 'Impossible de traiter cette demande d’adhésion.',
+          })
+        )
+      );
+  }
+
+  televerserBlasonGroupe(
+    groupeId: string,
+    fichier: File
+  ): Observable<{ succes: boolean; logoUrl?: string; message: string }> {
+    const formData = new FormData();
+    formData.append('fichier', fichier);
+
+    return this.apiService.postFormData<BackendGroupeDto>(`/groupes/${groupeId}/blason`, formData).pipe(
+      map((res) => {
+        const resolvedUrl = this.resoudreLogoUrl(res?.data?.logoUrl);
+        if (resolvedUrl) {
+          this.groupes.update((list) =>
+            list.map((g) => (g.id === groupeId ? { ...g, logoUrl: resolvedUrl } : g))
+          );
+        }
+        return {
+          succes: true,
+          logoUrl: resolvedUrl,
+          message: res?.message || 'Blason de la tontine mis à jour avec succès.',
+        };
+      }),
+      catchError((err: Error) =>
+        of({
+          succes: false,
+          message: err.message || 'Impossible de téléverser le blason (JPEG, PNG ou WebP, max 2 Mo).',
+        })
+      )
+    );
+  }
+
+  private resoudreLogoUrl(logoUrl?: string): string | undefined {
+    if (!logoUrl) {
+      return undefined;
+    }
+    if (
+      logoUrl.startsWith('http://') ||
+      logoUrl.startsWith('https://') ||
+      logoUrl.startsWith('data:')
+    ) {
+      return logoUrl;
+    }
+    const baseOrigin = environment.apiUrl.replace(/\/api\/v1\/?$/, '');
+    return `${baseOrigin}${logoUrl.startsWith('/') ? '' : '/'}${logoUrl}`;
   }
 
   // Chargement des données financières et membres pour le groupe actif (ms-gouvernance + ms-finances)
@@ -2234,6 +2364,7 @@ export class TontineStateService {
     frequenceReunion: FrequenceReunion;
     nombreMembresMax: number;
     montantPotTourXaf: number;
+    approbationManuelle?: boolean;
   }): string {
     const nouveauId = 'grp-' + Date.now();
     const createur = this.authService.utilisateur();
@@ -2252,6 +2383,7 @@ export class TontineStateService {
       nombreMembresActuels: 1,
       statut: 'ACTIF',
       premierBureauElu: false,
+      approbationManuelle: Boolean(data.approbationManuelle),
       soldeCaisseCashXaf: 0,
       soldeCaisseMobileMoneyXaf: 0,
       dateCreation: new Date().toISOString().substring(0, 10),
@@ -2297,6 +2429,7 @@ export class TontineStateService {
         montantCotisationPrincipale: data.montantPotTourXaf,
         frequenceReunion: data.frequenceReunion,
         nombreMembresMax: data.nombreMembresMax,
+        approbationManuelle: Boolean(data.approbationManuelle),
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({

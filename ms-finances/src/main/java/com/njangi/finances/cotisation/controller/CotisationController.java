@@ -112,6 +112,13 @@ public class CotisationController {
         return ResponseEntity.ok(ApiResponse.success(dto, "Cotisation marquée en retard"));
     }
 
+    @GetMapping("/en-retard")
+    @Operation(summary = "Lister les cotisations impayées en retard depuis N jours (rappels automatiques J+2)")
+    public ResponseEntity<ApiResponse<List<CotisationDto>>> listerEnRetard(
+            @RequestParam(value = "jours", defaultValue = "2") int jours) {
+        return ResponseEntity.ok(ApiResponse.success(cotisationService.listerEnRetardDepuisJours(jours)));
+    }
+
     @GetMapping("/{id}")
     @Operation(summary = "Obtenir une cotisation par ID")
     public ResponseEntity<ApiResponse<CotisationDto>> obtenirParId(@PathVariable UUID id) {

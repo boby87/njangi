@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TontineStateService } from '@core/services/tontine-state.service';
+import { I18nService } from '@core/services/i18n.service';
 import { TypeCotisation } from '@shared/models/cotisation.model';
 import { StatusBadgeComponent } from '@shared/ui/status-badge/status-badge.component';
 import { AmountBadgeComponent } from '@shared/ui/amount-badge/amount-badge.component';
@@ -17,6 +18,7 @@ import { AmountBadgeComponent } from '@shared/ui/amount-badge/amount-badge.compo
 })
 export class CotisationListComponent {
   readonly tontineService = inject(TontineStateService);
+  readonly i18n = inject(I18nService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly groupe = this.tontineService.groupeActif;

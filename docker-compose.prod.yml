@@ -234,6 +234,9 @@ services:
       SPRINGDOC_SWAGGER_UI_ENABLED: "false"
       MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info
       MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS: never
+      NJANGI_GOUVERNANCE_BLASONS_DIR: /app/uploads/blasons
+    volumes:
+      - gouvernance_uploads:/app/uploads
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8002/actuator/health || exit 1"]
       interval: 20s
@@ -399,6 +402,7 @@ volumes:
   postgres_data:
   kafka_data:
   finances_uploads:
+  gouvernance_uploads:
   identite_kyc:
   uptime_kuma_data:
 

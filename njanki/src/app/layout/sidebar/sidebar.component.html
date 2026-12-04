@@ -10,7 +10,12 @@
           <span>{{ i18n.t('sidebar.activeSession') }}</span>
           <span class="text-emerald-400 font-semibold">{{ groupeActif().sessionActive?.libelle || i18n.t('sidebar.notStarted') }}</span>
         </div>
-        <p class="text-xs font-bold text-white truncate">{{ groupeActif().nom }}</p>
+        <div class="flex items-center gap-2 mt-1">
+          @if (groupeActif().logoUrl) {
+            <img [src]="groupeActif().logoUrl" [alt]="groupeActif().nom" class="w-6 h-6 rounded-lg object-cover border border-slate-700 shrink-0" />
+          }
+          <p class="text-xs font-bold text-white truncate">{{ groupeActif().nom }}</p>
+        </div>
         <div class="mt-2 pt-2 border-t border-slate-800 flex items-center justify-between text-[11px]">
           <span class="text-slate-300">{{ i18n.t('sidebar.totalTreasury') }}</span>
           <span class="font-bold text-amber-400">{{ (stats().soldeTotal).toLocaleString('fr-FR') }} XAF</span>

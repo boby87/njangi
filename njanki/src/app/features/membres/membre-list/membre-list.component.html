@@ -2,14 +2,16 @@
 
   @if (!hasGroupes()) {
     <div class="p-8 rounded-2xl bg-slate-900/80 border border-slate-800 text-center space-y-3">
-      <h2 class="text-xl font-bold text-white font-heading">Aucune tontine sélectionnée</h2>
+      <h2 class="text-xl font-bold text-white font-heading">
+        {{ i18n.isEn() ? 'No active group selected' : 'Aucune tontine sélectionnée' }}
+      </h2>
       <p class="text-xs text-slate-300 max-w-md mx-auto">
-        Créez une tontine ou rejoignez un groupe avec un code d'invitation pour consulter la liste des membres.
+        {{ i18n.isEn() ? 'Create a group or join one with an invite code to view the member directory.' : 'Créez une tontine ou rejoignez un groupe avec un code d’invitation pour consulter la liste des membres.' }}
       </p>
       <a
         routerLink="/dashboard"
         class="inline-flex items-center px-4 py-2.5 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors">
-        Retour au tableau de bord →
+        {{ i18n.isEn() ? 'Back to dashboard →' : 'Retour au tableau de bord →' }}
       </a>
     </div>
   } @else {
@@ -19,18 +21,18 @@
       <div>
         <div class="flex items-center gap-2 mb-1">
           <span class="px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-emerald-500/20 text-emerald-300">
-            Annuaire de la tontine
+            {{ i18n.isEn() ? 'Group Directory' : 'Annuaire de la tontine' }}
           </span>
           <span class="text-xs text-slate-300">{{ groupe().nom }}</span>
         </div>
         <h2 class="text-2xl font-bold text-white font-heading">
-          Membres &amp; Rôles ({{ membres().length }} / {{ groupe().nombreMembresMax }})
+          {{ i18n.t('members.title') }} ({{ membres().length }} / {{ groupe().nombreMembresMax }})
         </h2>
         <p class="text-xs text-slate-300 mt-1">
           @if (peutGererMembres()) {
-            Consultez tous les adhérents, invitez de nouveaux membres et attribuez les rôles de gouvernance.
+            {{ i18n.isEn() ? 'View all members, invite new participants and assign governance roles.' : 'Consultez tous les adhérents, invitez de nouveaux membres et attribuez les rôles de gouvernance.' }}
           } @else {
-            Consultez la liste transparente de tous les membres de votre tontine et la composition du bureau.
+            {{ i18n.isEn() ? 'Transparent directory of all group members and the executive board.' : 'Consultez la liste transparente de tous les membres de votre tontine et la composition du bureau.' }}
           }
         </p>
       </div>
@@ -44,7 +46,7 @@
             class="px-3.5 py-2 text-xs font-mono font-bold text-amber-300 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 rounded-xl transition-colors flex items-center gap-2">
             <span>{{ groupe().codeInvitation }}</span>
             <span class="font-sans font-semibold text-[11px] text-amber-200">
-              {{ codeCopie() ? '✓ Copié' : 'Code' }}
+              {{ codeCopie() ? (i18n.isEn() ? '✓ Copied' : '✓ Copié') : 'Code' }}
             </span>
           </button>
 
@@ -52,14 +54,14 @@
             type="button"
             (click)="copierLienInvitation()"
             class="px-3.5 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl shadow-lg shadow-emerald-950/50 transition-colors">
-            {{ lienCopie() ? '✓ Lien copié !' : '🔗 Inviter (Lien WhatsApp / SMS)' }}
+            {{ lienCopie() ? (i18n.isEn() ? '✓ Link copied!' : '✓ Lien copié !') : (i18n.isEn() ? '🔗 Invite (WhatsApp / SMS link)' : '🔗 Inviter (Lien WhatsApp / SMS)') }}
           </button>
         }
 
         <a
           [routerLink]="['/groupes', groupe().id]"
           class="px-3.5 py-2 text-xs font-semibold text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl transition-colors">
-          Mandat &amp; Session →
+          {{ i18n.isEn() ? 'Board & Session →' : 'Mandat & Session →' }}
         </a>
       </div>
     </div>

@@ -11,6 +11,7 @@ import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '@core/services/auth.service';
+import { I18nService } from '@core/services/i18n.service';
 import { MembreGroupeItem, TontineStateService } from '@core/services/tontine-state.service';
 import { RoleMembre } from '@shared/models/membre.model';
 import { RoleBadgeComponent } from '@shared/ui/role-badge/role-badge.component';
@@ -31,6 +32,7 @@ const ROLES_ASSIGNABLES: ReadonlyArray<RoleMembre> = ['MEMBRE', 'TRESORIER', 'SE
 export class MembreListComponent {
   private readonly tontineService = inject(TontineStateService);
   private readonly authService = inject(AuthService);
+  readonly i18n = inject(I18nService);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);
 

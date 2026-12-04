@@ -10,10 +10,10 @@
           </svg>
         </div>
         <h1 class="text-2xl sm:text-3xl font-bold text-white font-heading">
-          Bienvenue sur Njangi{{ utilisateur().prenom ? ', ' + utilisateur().prenom : '' }} !
+          {{ i18n.isEn() ? 'Welcome to Njangi' : 'Bienvenue sur Njangi' }}{{ utilisateur().prenom ? ', ' + utilisateur().prenom : '' }} !
         </h1>
         <p class="text-sm text-slate-300 max-w-xl mx-auto leading-relaxed">
-          Votre compte est prêt et sécurisé. Vous n'êtes encore membre d'aucune tontine : créez votre premier groupe ou rejoignez-en un avec un code d'invitation.
+          {{ i18n.isEn() ? 'Your account is ready and secured. You are not yet a member of any group: create your first tontine or join one with an invite code.' : 'Votre compte est prêt et sécurisé. Vous n’êtes encore membre d’aucune tontine : créez votre premier groupe ou rejoignez-en un avec un code d’invitation.' }}
         </p>
       </div>
 
@@ -22,17 +22,19 @@
         <div class="p-6 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-emerald-600/50 transition-all flex flex-col justify-between gap-5">
           <div class="space-y-2.5">
             <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 text-xs font-bold">
-              Fondateur / Créateur
+              {{ i18n.isEn() ? 'Founder / Creator' : 'Fondateur / Créateur' }}
             </span>
-            <h2 class="text-lg font-bold text-white font-heading">Créer ma première tontine</h2>
+            <h2 class="text-lg font-bold text-white font-heading">
+              {{ i18n.isEn() ? 'Create my first group' : 'Créer ma première tontine' }}
+            </h2>
             <p class="text-xs text-slate-300 leading-relaxed">
-              Définissez le siège (fixe ou rotatif), la fréquence des réunions, le montant du pot en XAF et invitez vos membres avec un code dédié.
+              {{ i18n.isEn() ? 'Configure venue (fixed or rotating), meeting frequency, pot amount in XAF, and invite members with a dedicated code.' : 'Définissez le siège (fixe ou rotatif), la fréquence des réunions, le montant du pot en XAF et invitez vos membres avec un code dédié.' }}
             </p>
           </div>
           <a
             routerLink="/groupes/creer"
             class="w-full py-3 px-4 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-950/50 transition-all flex items-center justify-center gap-2">
-            <span>+ Créer une tontine</span>
+            <span>{{ i18n.t('sidebar.createGroup') }}</span>
           </a>
         </div>
 
@@ -40,11 +42,13 @@
         <div class="p-6 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-amber-500/40 transition-all flex flex-col justify-between gap-4">
           <div class="space-y-2.5">
             <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 text-xs font-bold">
-              Membre invité
+              {{ i18n.isEn() ? 'Invited member' : 'Membre invité' }}
             </span>
-            <h2 class="text-lg font-bold text-white font-heading">Rejoindre une tontine</h2>
+            <h2 class="text-lg font-bold text-white font-heading">
+              {{ i18n.isEn() ? 'Join a group' : 'Rejoindre une tontine' }}
+            </h2>
             <p class="text-xs text-slate-300 leading-relaxed">
-              Vous avez reçu un code d'invitation par WhatsApp ou SMS ? Saisissez-le ci-dessous pour intégrer le groupe.
+              {{ i18n.isEn() ? 'Received an invitation code via WhatsApp or SMS? Enter it below to join the group.' : 'Vous avez reçu un code d’invitation par WhatsApp ou SMS ? Saisissez-le ci-dessous pour intégrer le groupe.' }}
             </p>
           </div>
 
@@ -62,7 +66,7 @@
             <input
               type="text"
               [value]="codeInvitation()"
-              (input)="onCodeInvitationInput($any($event.target).value)"
+              (input)="onCodeInvitationEvent($event)"
               placeholder="Ex : NJG-SOLIDA-4F2A"
               class="w-full bg-slate-950/80 border border-slate-700 text-slate-100 placeholder:text-slate-400 text-sm font-mono uppercase rounded-xl px-4 py-2.5 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none"
             />
@@ -72,9 +76,9 @@
               [disabled]="!isCodeValide() || joinLoading()"
               class="w-full py-2.5 px-4 rounded-xl text-sm font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 disabled:opacity-50 disabled:cursor-not-allowed transition-all">
               @if (joinLoading()) {
-                Vérification du code...
+                {{ i18n.isEn() ? 'Checking code...' : 'Vérification du code...' }}
               } @else {
-                Rejoindre avec ce code
+                {{ i18n.isEn() ? 'Join with this code' : 'Rejoindre avec ce code' }}
               }
             </button>
           </div>

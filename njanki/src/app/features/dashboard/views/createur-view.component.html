@@ -4,14 +4,19 @@
   <div class="p-6 rounded-2xl bg-gradient-to-r from-emerald-950/60 via-slate-900 to-slate-900 border border-emerald-800/40 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
     <div>
       <div class="flex items-center gap-2 mb-1.5">
-        <span class="p-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold text-xs">Vue Créateur (Fondateur)</span>
-        <span class="text-xs text-slate-300">Droits Techniques Provisoires</span>
+        <span class="p-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold text-xs">
+          {{ i18n.isEn() ? 'Founder View' : 'Vue Créateur (Fondateur)' }}
+        </span>
+        <span class="text-xs text-slate-300">
+          {{ i18n.isEn() ? 'Temporary Technical Rights' : 'Droits Techniques Provisoires' }}
+        </span>
       </div>
       <h2 class="text-xl sm:text-2xl font-bold text-white font-heading">
-        Initialisation du Groupe &amp; Élection du Bureau
+        {{ i18n.isEn() ? 'Group Setup & First Board Election' : 'Initialisation du Groupe & Élection du Bureau' }}
       </h2>
       <p class="text-xs text-slate-300 mt-1 max-w-2xl">
-        Vous avez initialisé <strong class="text-emerald-400">{{ groupe().nom }}</strong>. Conformément aux statuts Njangi, vous détenez les droits de paramétrage jusqu'à l'élection démocratique du premier bureau.
+        {{ i18n.isEn() ? 'You initialized' : 'Vous avez initialisé' }} <strong class="text-emerald-400">{{ groupe().nom }}</strong>.
+        {{ i18n.isEn() ? 'Per Njangi governance rules, you hold setup rights until the democratic election of the first executive board.' : 'Conformément aux statuts Njangi, vous détenez les droits de paramétrage jusqu’à l’élection démocratique du premier bureau.' }}
       </p>
     </div>
 
@@ -26,9 +31,9 @@
         </svg>
         <span>
           @if (groupe().codeInvitation) {
-            Partager le code ({{ groupe().codeInvitation }})
+            {{ i18n.isEn() ? 'Share invite code' : 'Partager le code' }} ({{ groupe().codeInvitation }})
           } @else {
-            Inviter par WhatsApp / SMS
+            {{ i18n.isEn() ? 'Invite via WhatsApp / SMS' : 'Inviter par WhatsApp / SMS' }}
           }
         </span>
       </button>

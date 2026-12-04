@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { TontineStateService } from '@core/services/tontine-state.service';
 import { AuthService } from '@core/services/auth.service';
+import { I18nService } from '@core/services/i18n.service';
 import { RoleBadgeComponent } from '@shared/ui/role-badge/role-badge.component';
 
 @Component({
@@ -16,6 +17,7 @@ import { RoleBadgeComponent } from '@shared/ui/role-badge/role-badge.component';
 export class GroupeListComponent {
   readonly tontineService = inject(TontineStateService);
   readonly authService = inject(AuthService);
+  readonly i18n = inject(I18nService);
 
   readonly groupes = this.tontineService.groupes;
   readonly adhesions = this.authService.adhesions;

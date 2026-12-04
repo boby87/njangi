@@ -36,6 +36,12 @@ export class ApiService {
     );
   }
 
+  postFormData<T>(endpoint: string, formData: FormData): Observable<ApiResponse<T>> {
+    return this.http.post<ApiResponse<T>>(`${this.baseUrl}${endpoint}`, formData).pipe(
+      catchError(err => this.handleError(err))
+    );
+  }
+
   put<T>(endpoint: string, body: unknown): Observable<ApiResponse<T>> {
     return this.http.put<ApiResponse<T>>(`${this.baseUrl}${endpoint}`, body, {
       headers: this.getHeaders()

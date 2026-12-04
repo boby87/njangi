@@ -4,14 +4,18 @@
   <div class="p-6 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-900 to-slate-900 border border-slate-800 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
     <div>
       <div class="flex items-center gap-2 mb-1.5">
-        <span class="p-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold text-xs">Vue Membre</span>
-        <span class="text-xs text-slate-400">Espace Personnel & Solidarité</span>
+        <span class="p-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold text-xs">
+          {{ i18n.isEn() ? 'Member View' : 'Vue Membre' }}
+        </span>
+        <span class="text-xs text-slate-400">
+          {{ i18n.isEn() ? 'Personal Space & Solidarity' : 'Espace Personnel & Solidarité' }}
+        </span>
       </div>
       <h2 class="text-xl sm:text-2xl font-bold text-white font-heading">
-        Mes Cotisations & Mon Tour de Cagnotte
+        {{ i18n.isEn() ? 'My Contributions & Pot Turn' : 'Mes Cotisations & Mon Tour de Cagnotte' }}
       </h2>
       <p class="text-xs text-slate-300 mt-1 max-w-2xl">
-        Consultez l'état de vos versements, l'avancement de votre tour de pot et participez à la vie de <strong class="text-emerald-400">{{ groupe().nom }}</strong>.
+        {{ i18n.isEn() ? 'Track your payments, upcoming pot turn and community updates for' : 'Consultez l’état de vos versements, l’avancement de votre tour de pot et participez à la vie de' }} <strong class="text-emerald-400">{{ groupe().nom }}</strong>.
       </p>
     </div>
 
@@ -23,7 +27,7 @@
         <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"></path>
         </svg>
-        <span>Voir les Membres</span>
+        <span>{{ i18n.isEn() ? 'View Members' : 'Voir les Membres' }}</span>
       </a>
       <a 
         routerLink="/paiements" 
@@ -31,7 +35,7 @@
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
         </svg>
-        <span>Payer ma Cotisation</span>
+        <span>{{ i18n.isEn() ? 'Pay my Contribution' : 'Payer ma Cotisation' }}</span>
       </a>
     </div>
   </div>

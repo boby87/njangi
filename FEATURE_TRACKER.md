@@ -44,8 +44,8 @@
 
 | ID | Fonctionnalité | Priorité | Backend | Web (`njanki/`) | Détails & Reste à faire |
 |---|---|---|---|---|---|
-| **F-03** | Création de groupe (Siège Fixe vs Rotatif, fréquence, règles pénalités) | P0 | `✅ Fait` | `✅ Fait` | CRUD complet + siège fixe/rotatif + barèmes ; ajouter upload photo de groupe et choix de langue (FR/EN) |
-| **F-04** | Invitation des membres (lien partageable WhatsApp/SMS, email, approbation) | P0 | `✅ Fait` | `✅ Fait` | Code `NJG-...` + page partageable `/rejoindre/:code` (avec redirection auto post-login) + bouton copie lien WhatsApp ✅ ; option future : approbation manuelle avant intégration |
+| **F-03** | Création de groupe (Siège Fixe vs Rotatif, fréquence, règles pénalités, blason) | P0 | `✅ Fait` | `✅ Fait` | CRUD complet + siège fixe/rotatif + barèmes + blason personnalisé par tontine (`V3__approbation_et_blason_groupe.sql`, `BlasonStorageService`, `/api/v1/groupes/{id}/blason`, volume `gouvernance_uploads`) & FR/EN complet ✅ |
+| **F-04** | Invitation des membres (lien partageable WhatsApp/SMS, email, approbation) | P0 | `✅ Fait` | `✅ Fait` | Code `NJG-...` + page partageable `/rejoindre/:code` (redirection post-login) + option d'approbation manuelle par le Président (`approbation_manuelle`, statut `EN_ATTENTE`, `/demandes-adhesion`, `/approbation`) ✅ |
 | **F-05a** | Multi-groupes & rôles dynamiques (Créateur, Président, Trésorier, Secrétaire, Membre, Auditeur) | P0 | `✅ Fait` | `✅ Fait` | Rôle par groupe dans `identite.adhesion_groupe` + bascule automatique d'interface ✅ ; renforcer les contrôles RBAC serveur par rôle sur les endpoints sensibles (`ms-gouvernance` / `ms-finances`) |
 | **F-05b** | Distinction Session vs Mandat & démotion auto du Créateur | P0 | `✅ Fait` | `✅ Fait` | Élection du 1er bureau rétrograde automatiquement le Créateur en `MEMBRE` ✅ |
 | **F-06** | Ordre de réception du pot (manuel, tirage au sort, vote, priorités) | P1 | `✅ Fait` | `✅ Fait` | Planification & attribution ✅ + tirage au sort cryptographique `SecureRandom` (`/tirage-au-sort`) + échange de tours (`/echanger`) & UI Web `PotTourComponent` ✅ |
@@ -82,7 +82,7 @@
 |---|---|---|---|---|---|
 | **F-15** | Notifications In-App & Push (centre de notifications Web + FCM) | P1 | `✅ Fait` | `✅ Fait` | Migration `V3__push_devices.sql` (`engagement.appareil_push`), `/api/v1/notifications/push/**`, FCM multi-sources (`FIREBASE_CREDENTIALS_B64`/path/classpath), alertes navigateur temps réel & cloche In-App ✅ |
 | **F-16** | Notifications SMS réelles (OTP + fallback hors-ligne) | P0 | `🟡 Partiel` | `N/A` | Architecture prête dans `ms-engagement` ; brancher passerelle SMS Cameroun (Nexah / Orange SMS API / Twilio) |
-| **F-17** | Notifications Email réelles (OTP, bienvenue, reset, relances, rappels) | P1 | `✅ Fait` | `✅ Fait` | SMTP réel LWS/Brevo/Gmail + templates HTML + relance directe (`POST /api/v1/notifications/relance-email`) + scheduler de reprise (`RappelNotificationScheduler`) ✅ |
+| **F-17** | Notifications Email & Rappels programmés (OTP, bienvenue, reset, J-3 séance, J+2 retard) | P1 | `✅ Fait` | `✅ Fait` | SMTP réel LWS/Brevo/Gmail + templates HTML + relance directe + rappels automatiques quotidiens J-3 avant séance & J+2 retard cotisation (Email + Push + In-App, dédupliqués) via `RappelNotificationScheduler` ✅ |
 
 ### 3.7 Tableaux de bord & Statistiques (`ms-engagement` · `njanki/`)
 
@@ -104,7 +104,7 @@
 | **F-23c** | Audit log immuable des actions sensibles | P1 | `✅ Fait` | Table `engagement.audit_log` + trigger PostgreSQL anti-UPDATE/DELETE (`V2__audit_log.sql`) + chaîne SHA-256 + masquage secrets + `/api/v1/statistiques/audit/**` + UI Web ✅ |
 | **F-23d** | Contrôle RBAC fin côté microservices (rôle par groupe via `X-User-Id`) | P0 | `✅ Fait` | `RbacGouvernanceService` (`ms-gouvernance`) + `FinancesRbacService` via Eureka (`ms-finances`) avec RFC 9457 HTTP 403 ✅ |
 | **F-24** | Conformité RGPD (consentement CGU, export données, suppression compte) | P1 | `✅ Fait` | Migration `V3__rgpd_consentement.sql`, endpoints `ms-identite` (`/api/v1/auth/rgpd/export`, `/consentement`, `/compte` avec anonymisation PII + révocation Refresh Tokens), page bilingue `/legal`, case CGU obligatoire à l'inscription et contrôles RGPD dans `/profil` ✅ |
-| **F-25** | Accessibilité WCAG 2.1 AA + i18n FR/EN + Mode Clair/Sombre | P1 | `✅ Fait` | `ThemeService` (mode clair plein soleil haut contraste `html.theme-light` WCAG 2.1 AA) + `I18nService` (sélecteur FR/EN réactif Signals dans Navbar, Sidebar, Login, Profil et `/legal`) ✅ |
+| **F-25** | Accessibilité WCAG 2.1 AA + i18n FR/EN + Mode Clair/Sombre | P1 | `✅ Fait` | `ThemeService` (mode clair plein soleil haut contraste `html.theme-light` WCAG 2.1 AA) + `I18nService` (sélecteur FR/EN réactif Signals intégré sur toutes les pages métier, 6 vues dashboard, groupes, membres, séances, cotisations, pot, paiements, pénalités, chat, stats, profil & `/legal`) ✅ |
 
 ---
 

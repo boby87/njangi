@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TontineStateService } from '@core/services/tontine-state.service';
 import { AuthService } from '@core/services/auth.service';
+import { I18nService } from '@core/services/i18n.service';
 import { RoleMembre } from '@shared/models/membre.model';
 import { environment } from '../../../environments/environment';
 import { PresidentViewComponent } from './views/president-view.component';
@@ -33,6 +34,7 @@ import { AuditeurViewComponent } from './views/auditeur-view.component';
 export class DashboardComponent {
   readonly tontineService = inject(TontineStateService);
   readonly authService = inject(AuthService);
+  readonly i18n = inject(I18nService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly isDemoMode = !environment.production;
@@ -55,6 +57,11 @@ export class DashboardComponent {
   readonly roleAffiche = computed<RoleMembre>(() => {
     return this.isDemoMode ? this.roleSimule() || this.roleNaturel() : this.roleNaturel();
   });
+
+  onCodeInvitationEvent(event: Event): void {
+    const val = (event.target as HTMLInputElement | null)?.value ?? '';
+    this.onCodeInvitationInput(val);
+  }
 
   onCodeInvitationInput(val: string): void {
     this.codeInvitation.set(val);

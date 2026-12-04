@@ -20,5 +20,15 @@ public record ModifierGroupeRequest(
         @NotBlank(message = "La fréquence est obligatoire")
         String frequenceReunion,
         Integer nombreMembresMax,
-        String reglementInterieur
-) {}
+        String reglementInterieur,
+        Boolean approbationManuelle
+) {
+    public ModifierGroupeRequest(
+            String nom, String description, TypeSiege typeSiege, String adresseSiege,
+            BigDecimal montantCotisationPrincipale, String frequenceReunion,
+            Integer nombreMembresMax, String reglementInterieur
+    ) {
+        this(nom, description, typeSiege, adresseSiege, montantCotisationPrincipale,
+                frequenceReunion, nombreMembresMax, reglementInterieur, null);
+    }
+}

@@ -16,6 +16,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -54,6 +55,15 @@ public class ReunionService {
 
     public List<ReunionDto> findByGroupeAndStatut(UUID groupeId, StatutReunion statut) {
         return reunionRepository.findByGroupeIdAndStatut(groupeId, statut).stream()
+                .map(this::toDto)
+                .toList();
+    }
+
+    public List<ReunionDto> findAVenirDansJours(int jours) {
+        int horizon = Math.max(1, Math.min(jours, 30));
+        LocalDateTime now = LocalDateTime.now();
+        return reunionRepository.findByStatutAndDateReunionBetween(StatutReunion.PLANIFIEE, now, now.plusDays(horizon))
+                .stream()
                 .map(this::toDto)
                 .toList();
     }

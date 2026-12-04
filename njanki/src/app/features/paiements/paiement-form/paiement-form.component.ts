@@ -12,6 +12,7 @@ import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TontineStateService } from '@core/services/tontine-state.service';
 import { AuthService } from '@core/services/auth.service';
+import { I18nService } from '@core/services/i18n.service';
 import { ApiResponse } from '@shared/models/api-response.model';
 import { ModePaiement } from '@shared/models/paiement.model';
 import { TypeCotisation } from '@shared/models/cotisation.model';
@@ -39,6 +40,7 @@ const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'ap
 export class PaiementFormComponent {
   private readonly tontineService = inject(TontineStateService);
   private readonly authService = inject(AuthService);
+  readonly i18n = inject(I18nService);
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);

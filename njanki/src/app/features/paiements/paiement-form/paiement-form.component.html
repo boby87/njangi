@@ -2,10 +2,12 @@
 
   <!-- En-tête -->
   <div class="p-6 rounded-2xl bg-gradient-to-r from-amber-950/60 via-slate-900 to-slate-900 border border-amber-800/40 shadow-xl">
-    <span class="p-1.5 rounded-lg bg-amber-500/20 text-amber-300 font-bold text-xs">F-07 — Sécurité Financière</span>
-    <h2 class="text-2xl font-bold text-white font-heading mt-1">Enregistrer un Versement de Cotisation</h2>
+    <span class="p-1.5 rounded-lg bg-amber-500/20 text-amber-300 font-bold text-xs">
+      {{ i18n.isEn() ? 'F-07 — Financial Security' : 'F-07 — Sécurité Financière' }}
+    </span>
+    <h2 class="text-2xl font-bold text-white font-heading mt-1">{{ i18n.t('payments.title') }}</h2>
     <p class="text-xs text-slate-300 mt-1">
-      Pour les versements en espèces (Cash), la traçabilité exige obligatoirement le téléversement de la photo ou du scan PDF du reçu physique signé par le Trésorier.
+      {{ i18n.isEn() ? 'For cash payments, traceability strictly requires uploading a photo or PDF scan of the physical receipt signed by the Treasurer.' : 'Pour les versements en espèces (Cash), la traçabilité exige obligatoirement le téléversement de la photo ou du scan PDF du reçu physique signé par le Trésorier.' }}
     </p>
   </div>
 

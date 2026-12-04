@@ -1,6 +1,7 @@
 import { Component, PLATFORM_ID, inject, signal, computed, effect, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { TontineStateService } from '@core/services/tontine-state.service';
+import { I18nService } from '@core/services/i18n.service';
 
 @Component({
   selector: 'app-createur-view',
@@ -12,6 +13,7 @@ import { TontineStateService } from '@core/services/tontine-state.service';
 })
 export class CreateurViewComponent {
   readonly tontineService = inject(TontineStateService);
+  readonly i18n = inject(I18nService);
   private readonly platformId = inject(PLATFORM_ID);
 
   readonly groupe = this.tontineService.groupeActif;

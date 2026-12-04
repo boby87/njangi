@@ -20,6 +20,19 @@ public record GroupeDto(
         String codeInvitation,
         String reglementInterieur,
         StatutGroupe statut,
+        boolean approbationManuelle,
+        String logoUrl,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
-) {}
+) {
+    public GroupeDto(
+            UUID id, String nom, String description, UUID createurMembreId,
+            TypeSiege typeSiege, String adresseSiege, BigDecimal montantCotisationPrincipale,
+            String frequenceReunion, Integer nombreMembresMax, String codeInvitation,
+            String reglementInterieur, StatutGroupe statut, LocalDateTime createdAt, LocalDateTime updatedAt
+    ) {
+        this(id, nom, description, createurMembreId, typeSiege, adresseSiege,
+                montantCotisationPrincipale, frequenceReunion, nombreMembresMax,
+                codeInvitation, reglementInterieur, statut, false, null, createdAt, updatedAt);
+    }
+}

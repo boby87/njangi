@@ -4,14 +4,18 @@
   <div class="p-6 rounded-2xl bg-gradient-to-r from-amber-950/60 via-slate-900 to-slate-900 border border-amber-800/40 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
     <div>
       <div class="flex items-center gap-2 mb-1.5">
-        <span class="p-1.5 rounded-lg bg-amber-500/20 text-amber-300 font-bold text-xs">Vue Trésorier</span>
-        <span class="text-xs text-slate-400">Gestion Financière & Recouvrement</span>
+        <span class="p-1.5 rounded-lg bg-amber-500/20 text-amber-300 font-bold text-xs">
+          {{ i18n.isEn() ? 'Treasurer View' : 'Vue Trésorier' }}
+        </span>
+        <span class="text-xs text-slate-400">
+          {{ i18n.isEn() ? 'Financial Operations & Collections' : 'Gestion Financière & Recouvrement' }}
+        </span>
       </div>
       <h2 class="text-xl sm:text-2xl font-bold text-white font-heading">
-        Caisses, Encaissements & Décaissements
+        {{ i18n.isEn() ? 'Treasury, Collections & Payouts' : 'Caisses, Encaissements & Décaissements' }}
       </h2>
       <p class="text-xs text-slate-300 mt-1 max-w-2xl">
-        Responsable de la conformité des encaissements en espèces avec reçu signé, validations Mobile Money et versement du pot rotatif.
+        {{ i18n.isEn() ? 'Responsible for cash receipt compliance, Mobile Money verifications and rotating pot disbursements.' : 'Responsable de la conformité des encaissements en espèces avec reçu signé, validations Mobile Money et versement du pot rotatif.' }}
       </p>
     </div>
 
@@ -23,7 +27,7 @@
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
         </svg>
-        <span>Enregistrer un Paiement Cash</span>
+        <span>{{ i18n.isEn() ? 'Record Cash Payment' : 'Enregistrer un Paiement Cash' }}</span>
       </a>
 
       @if (potEnCours()?.statut === 'PRET_POUR_VERSEMENT') {
@@ -34,7 +38,7 @@
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"></path>
           </svg>
-          <span>Décaisser le Pot ({{ (potEnCours()?.montantTheoriqueXaf || 0).toLocaleString('fr-FR') }} XAF)</span>
+          <span>{{ i18n.isEn() ? 'Disburse Pot' : 'Décaisser le Pot' }} ({{ (potEnCours()?.montantTheoriqueXaf || 0).toLocaleString('fr-FR') }} XAF)</span>
         </button>
       }
     </div>

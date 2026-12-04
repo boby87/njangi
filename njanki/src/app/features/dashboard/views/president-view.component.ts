@@ -2,6 +2,7 @@ import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/cor
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { TontineStateService } from '@core/services/tontine-state.service';
+import { I18nService } from '@core/services/i18n.service';
 import { StatusBadgeComponent } from '@shared/ui/status-badge/status-badge.component';
 import { PenaltyModalComponent, SanctionFormValue } from '@shared/ui/penalty-modal/penalty-modal.component';
 
@@ -15,6 +16,7 @@ import { PenaltyModalComponent, SanctionFormValue } from '@shared/ui/penalty-mod
 })
 export class PresidentViewComponent {
   readonly tontineService = inject(TontineStateService);
+  readonly i18n = inject(I18nService);
 
   readonly groupe = this.tontineService.groupeActif;
   readonly session = this.tontineService.sessionActive;

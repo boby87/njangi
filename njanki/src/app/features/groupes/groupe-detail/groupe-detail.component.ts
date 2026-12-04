@@ -3,6 +3,7 @@ import {
   DestroyRef,
   PLATFORM_ID,
   computed,
+  effect,
   inject,
   signal,
   ChangeDetectionStrategy,
@@ -10,7 +11,11 @@ import {
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { TontineStateService } from '@core/services/tontine-state.service';
+import {
+  DemandeAdhesionItem,
+  TontineStateService,
+} from '@core/services/tontine-state.service';
+import { I18nService } from '@core/services/i18n.service';
 import { RoleBadgeComponent } from '@shared/ui/role-badge/role-badge.component';
 
 @Component({
@@ -23,6 +28,7 @@ import { RoleBadgeComponent } from '@shared/ui/role-badge/role-badge.component';
 })
 export class GroupeDetailComponent {
   readonly tontineService = inject(TontineStateService);
+  readonly i18n = inject(I18nService);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -30,10 +36,28 @@ export class GroupeDetailComponent {
   readonly session = this.tontineService.sessionActive;
   readonly mandat = this.tontineService.mandatActif;
   readonly membres = this.tontineService.membresGroupeActif;
+  readonly roleActif = this.tontineService.roleActif;
+
+  readonly peutGererGroupe = computed<boolean>(() => {
+    const r = this.roleActif();
+    return r === 'PRESIDENT' || r === 'CREATEUR';
+  });
+
+  readonly peutApprouverMembres = computed<boolean>(() => {
+    const r = this.roleActif();
+    return r === 'PRESIDENT' || r === 'CREATEUR' || r === 'SECRETAIRE';
+  });
 
   readonly ongletActif = signal<'MANDAT' | 'SESSION' | 'MEMBRES'>('MANDAT');
   readonly codeCopie = signal<boolean>(false);
   readonly lienCopie = signal<boolean>(false);
+
+  // Blason personnalisé & demandes d'adhésion en attente
+  readonly demandesEnAttente = signal<DemandeAdhesionItem[]>([]);
+  readonly blasonEnvoi = signal<boolean>(false);
+  readonly traitementMembreId = signal<string | null>(null);
+  readonly messageGroupe = signal<string>('');
+  readonly erreurGroupe = signal<string>('');
 
   // Formulaire Signal Form pur pour démarrer la Session #1
   readonly showSessionForm = signal<boolean>(false);
@@ -57,6 +81,100 @@ export class GroupeDetailComponent {
       this.sessionTours() >= 2
     );
   });
+
+  constructor() {
+    effect(() => {
+      const grpId = this.groupe().id;
+      const peutApprouver = this.peutApprouverMembres();
+      if (!isPlatformBrowser(this.platformId) || !grpId || grpId.startsWith('grp-') || !peutApprouver) {
+        this.demandesEnAttente.set([]);
+        return;
+      }
+      this.chargerDemandesEnAttente(grpId);
+    });
+  }
+
+  private chargerDemandesEnAttente(groupeId: string): void {
+    this.tontineService
+      .listerDemandesAdhesion(groupeId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((items) => this.demandesEnAttente.set(items));
+  }
+
+  onSessionLibelleInput(event: Event): void {
+    this.sessionLibelle.set((event.target as HTMLInputElement | null)?.value ?? '');
+  }
+
+  onSessionMontantInput(event: Event): void {
+    const raw = (event.target as HTMLInputElement | null)?.value ?? '0';
+    this.sessionMontant.set(Number(raw) || 0);
+  }
+
+  onSessionDateDebutInput(event: Event): void {
+    this.sessionDateDebut.set((event.target as HTMLInputElement | null)?.value ?? '');
+  }
+
+  onSessionToursInput(event: Event): void {
+    const raw = (event.target as HTMLInputElement | null)?.value ?? '0';
+    this.sessionTours.set(Number(raw) || 0);
+  }
+
+  onBlasonSelected(event: Event): void {
+    const input = event.target as HTMLInputElement | null;
+    const fichier = input?.files?.[0];
+    if (!fichier || this.blasonEnvoi()) {
+      return;
+    }
+
+    if (fichier.size > 2 * 1024 * 1024) {
+      this.erreurGroupe.set(
+        this.i18n.isEn()
+          ? 'Crest image is too large (max 2 MB, JPEG/PNG/WebP).'
+          : 'Image trop volumineuse (max 2 Mo, formats JPEG/PNG/WebP).'
+      );
+      input.value = '';
+      return;
+    }
+
+    this.blasonEnvoi.set(true);
+    this.erreurGroupe.set('');
+    this.messageGroupe.set('');
+
+    this.tontineService
+      .televerserBlasonGroupe(this.groupe().id, fichier)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((res) => {
+        this.blasonEnvoi.set(false);
+        input.value = '';
+        if (res.succes) {
+          this.messageGroupe.set(res.message);
+        } else {
+          this.erreurGroupe.set(res.message);
+        }
+      });
+  }
+
+  traiterDemande(membreId: string, approuve: boolean): void {
+    if (this.traitementMembreId()) {
+      return;
+    }
+    this.traitementMembreId.set(membreId);
+    this.erreurGroupe.set('');
+    this.messageGroupe.set('');
+
+    this.tontineService
+      .traiterDemandeAdhesion(this.groupe().id, membreId, approuve)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((res) => {
+        this.traitementMembreId.set(null);
+        if (res.succes) {
+          this.demandesEnAttente.update((list) => list.filter((d) => d.membreId !== membreId));
+          this.messageGroupe.set(res.message);
+        } else {
+          this.erreurGroupe.set(res.message);
+        }
+      });
+  }
 
   setOnglet(onglet: 'MANDAT' | 'SESSION' | 'MEMBRES'): void {
     this.ongletActif.set(onglet);

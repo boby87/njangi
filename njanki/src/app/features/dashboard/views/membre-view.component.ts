@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '@core/services/auth.service';
 import { DocumentPdfService } from '@core/services/document-pdf.service';
+import { I18nService } from '@core/services/i18n.service';
 import { TontineStateService } from '@core/services/tontine-state.service';
 import { AmountBadgeComponent } from '@shared/ui/amount-badge/amount-badge.component';
 import { StatusBadgeComponent } from '@shared/ui/status-badge/status-badge.component';
@@ -18,6 +19,7 @@ import { StatusBadgeComponent } from '@shared/ui/status-badge/status-badge.compo
 })
 export class MembreViewComponent {
   readonly tontineService = inject(TontineStateService);
+  readonly i18n = inject(I18nService);
   private readonly authService = inject(AuthService);
   private readonly documentPdfService = inject(DocumentPdfService);
   private readonly destroyRef = inject(DestroyRef);

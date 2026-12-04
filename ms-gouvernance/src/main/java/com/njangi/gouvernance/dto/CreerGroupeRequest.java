@@ -23,5 +23,16 @@ public record CreerGroupeRequest(
         @NotBlank(message = "La fréquence des réunions est obligatoire")
         String frequenceReunion,
         Integer nombreMembresMax,
-        String reglementInterieur
-) {}
+        String reglementInterieur,
+        Boolean approbationManuelle
+) {
+    public CreerGroupeRequest(
+            String nom, String description, UUID createurMembreId, TypeSiege typeSiege,
+            String adresseSiege, BigDecimal montantCotisationPrincipale, String frequenceReunion,
+            Integer nombreMembresMax, String reglementInterieur
+    ) {
+        this(nom, description, createurMembreId, typeSiege, adresseSiege,
+                montantCotisationPrincipale, frequenceReunion, nombreMembresMax,
+                reglementInterieur, Boolean.FALSE);
+    }
+}

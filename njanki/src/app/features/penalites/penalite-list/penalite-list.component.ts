@@ -1,6 +1,7 @@
 import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TontineStateService } from '@core/services/tontine-state.service';
+import { I18nService } from '@core/services/i18n.service';
 import { StatusBadgeComponent } from '@shared/ui/status-badge/status-badge.component';
 import { AmountBadgeComponent } from '@shared/ui/amount-badge/amount-badge.component';
 import { PenaltyModalComponent, SanctionFormValue } from '@shared/ui/penalty-modal/penalty-modal.component';
@@ -15,6 +16,7 @@ import { PenaltyModalComponent, SanctionFormValue } from '@shared/ui/penalty-mod
 })
 export class PenaliteListComponent {
   readonly tontineService = inject(TontineStateService);
+  readonly i18n = inject(I18nService);
 
   readonly groupe = this.tontineService.groupeActif;
   readonly penalites = this.tontineService.penalites;

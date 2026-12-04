@@ -2,15 +2,23 @@ package com.njangi.gouvernance.controller;
 
 import com.njangi.gouvernance.dto.*;
 import com.njangi.gouvernance.entity.RoleMembre;
+import com.njangi.gouvernance.entity.StatutMembreGroupe;
+import com.njangi.gouvernance.exception.BusinessException;
+import com.njangi.gouvernance.service.BlasonStorageService;
 import com.njangi.gouvernance.service.GroupeService;
 import com.njangi.gouvernance.service.RbacGouvernanceService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 
@@ -21,10 +29,16 @@ public class GroupeController {
 
     private final GroupeService groupeService;
     private final RbacGouvernanceService rbacService;
+    private final BlasonStorageService blasonStorageService;
 
-    public GroupeController(GroupeService groupeService, RbacGouvernanceService rbacService) {
+    public GroupeController(
+            GroupeService groupeService,
+            RbacGouvernanceService rbacService,
+            BlasonStorageService blasonStorageService
+    ) {
         this.groupeService = groupeService;
         this.rbacService = rbacService;
+        this.blasonStorageService = blasonStorageService;
     }
 
     @GetMapping
@@ -136,6 +150,57 @@ public class GroupeController {
             throw new IllegalArgumentException("Identifiant membre manquant (X-User-Id ou membreId requis)");
         }
         GroupeMembreDto dto = groupeService.rejoindreParCode(codeInvitation.trim(), effectiveMembreId);
-        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok("Vous avez rejoint la tontine avec succès", dto));
+        String msg = dto.statut() == StatutMembreGroupe.EN_ATTENTE
+                ? "Demande d'adhésion transmise au Président pour approbation."
+                : "Vous avez rejoint la tontine avec succès";
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(msg, dto));
+    }
+
+    @GetMapping("/{id}/demandes-adhesion")
+    @Operation(summary = "Lister les demandes d'adhésion en attente d'approbation (Président / Créateur / Secrétaire)")
+    public ResponseEntity<ApiResponse<List<GroupeMembreDto>>> listerDemandesEnAttente(
+            @PathVariable UUID id,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        rbacService.verifierRole(id, acteurId, RoleMembre.PRESIDENT, RoleMembre.CREATEUR, RoleMembre.SECRETAIRE);
+        return ResponseEntity.ok(ApiResponse.ok(groupeService.getDemandesEnAttente(id)));
+    }
+
+    @PutMapping("/{id}/membres/{membreId}/approbation")
+    @Operation(summary = "Approuver ou refuser une demande d'adhésion en attente (Président / Créateur / Secrétaire)")
+    public ResponseEntity<ApiResponse<GroupeMembreDto>> traiterDemandeAdhesion(
+            @PathVariable UUID id,
+            @PathVariable UUID membreId,
+            @RequestBody ApprobationMembreRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        rbacService.verifierRole(id, acteurId, RoleMembre.PRESIDENT, RoleMembre.CREATEUR, RoleMembre.SECRETAIRE);
+        GroupeMembreDto dto = groupeService.traiterDemandeAdhesion(id, membreId, request.approuve());
+        String msg = request.approuve() ? "Demande d'adhésion approuvée" : "Demande d'adhésion refusée";
+        return ResponseEntity.ok(ApiResponse.ok(msg, dto));
+    }
+
+    @PostMapping(value = "/{id}/blason", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Téléverser le blason / photo personnalisée d'une tontine (JPEG/PNG/WebP max 2 Mo)")
+    public ResponseEntity<ApiResponse<GroupeDto>> televerserBlason(
+            @PathVariable UUID id,
+            @RequestParam("fichier") MultipartFile fichier,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        rbacService.verifierRole(id, acteurId, RoleMembre.PRESIDENT, RoleMembre.CREATEUR);
+        try {
+            String url = blasonStorageService.enregistrer(id, fichier.getBytes());
+            GroupeDto updated = groupeService.mettreAJourLogoUrl(id, url + "?v=" + System.currentTimeMillis());
+            return ResponseEntity.ok(ApiResponse.ok("Blason de la tontine mis à jour", updated));
+        } catch (IOException e) {
+            throw new BusinessException("Impossible de lire l'image envoyée : " + e.getMessage());
+        }
+    }
+
+    @GetMapping("/{id}/blason")
+    @Operation(summary = "Afficher le blason / photo personnalisée d'une tontine")
+    public ResponseEntity<byte[]> obtenirBlason(@PathVariable UUID id) {
+        BlasonStorageService.BlasonCharge blason = blasonStorageService.charger(id);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(blason.contentType()))
+                .cacheControl(CacheControl.maxAge(Duration.ofMinutes(5)).cachePublic())
+                .body(blason.contenu());
     }
 }
