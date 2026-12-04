@@ -110,12 +110,23 @@ Puis décommentez `DOZZLE_AUTH_PROVIDER: simple` et montez `./deploy/dozzle/user
 
 ---
 
-## 6. Déploiement Continu via GitHub Actions
+## 6. Déploiement Continu 100% Automatisé via GitHub Actions (GHCR + Rollback)
 
-Dans **GitHub → Settings → Secrets and variables → Actions**, ajoutez :
-- `LUXVPS_HOST` : IP ou nom de domaine du VPS
-- `LUXVPS_USER` : utilisateur SSH (ex. `deploy`)
-- `LUXVPS_SSH_KEY` : clé privée SSH dédiée
+> **Règle d'or :** ne plus jamais compiler ni déployer manuellement sur LuxVps. Chaque `git push` sur `main` déclenche automatiquement :
+> 1. **Njangi CI** (`ci.yml`) : tests Java 25, JaCoCo, SpotBugs, Angular 22 SSR build + Vitest, Gitleaks, Trivy CVE, validation Compose & scripts shell.
+> 2. **Déploiement Production LuxVps** (`deploy-luxvps.yml`, déclenché automatiquement uniquement si la CI est verte) :
+>    - Compile et pousse les **7 images immuables** `ghcr.io/boby87/njangi-*:sha-<commit>` + `:latest` sur GitHub Container Registry (GHCR).
+>    - Exécute `scripts/deploy-release.sh` sur LuxVps : sauvegarde PostgreSQL pré-déploiement, `docker compose pull` + `up -d --no-build` (zéro compilation sur le VPS), attente healthchecks des 7 services, puis **smoke-checks HTTPS** (`/` → 200, `/api/v1/auth/social/config` → 200, `/api/v1/groupes/.../blason` → 404, `/swagger-ui` bloqué).
+>    - **Rollback automatique** vers `.last_good_release` en cas d'échec d'un healthcheck ou d'un smoke-check.
+
+### Rollback manuel en 1 clic (~30 secondes)
+Dans **GitHub → Actions → Déploiement Production LuxVps → Run workflow**, renseignez le champ **`rollback_tag`** avec un tag GHCR précédent (ex. `sha-b5ee66c`) : le job de build est ignoré et LuxVps bascule immédiatement sur la release demandée.
+
+### Secrets requis dans **GitHub → Settings → Secrets and variables → Actions**
+- `LUXVPS_HOST` : IP ou nom de domaine du VPS (`45.131.65.216`)
+- `LUXVPS_USER` : utilisateur SSH (`root` ou `deploy`)
+- `LUXVPS_SSH_KEY` : clé privée SSH dédiée (Ed25519)
 - `LUXVPS_APP_DIR` : `/opt/njangi` (optionnel)
+- Secrets applicatifs optionnels (synchronisés dans `.env.prod` si renseignés) : `GOOGLE_*`, `SMTP_*`, `FIREBASE_PROJECT_ID`, `FIREBASE_CREDENTIALS_B64`, `MTN_MOMO_WEBHOOK_SECRET`, `ORANGE_MONEY_WEBHOOK_SECRET`.
 
 Chaque `push` sur `main` exécute automatiquement `.github/workflows/ci.yml` (`mvn verify -Pquality` avec **JaCoCo + SpotBugs**, build/tests **Angular 22**, **Gitleaks** et **Trivy CVE**). Vous pouvez ensuite déclencher `.github/workflows/deploy-luxvps.yml` en un clic depuis l'onglet **Actions**.

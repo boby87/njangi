@@ -126,8 +126,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Vérifier docker-compose.prod.yml
+      - name: Vérifier docker-compose.prod.yml et scripts de déploiement
         run: |
           cp .env.prod.example .env.prod
           docker compose --env-file .env.prod -f docker-compose.prod.yml config --quiet
           rm -f .env.prod
+          bash -n scripts/deploy-release.sh scripts/backup-postgres.sh scripts/verify-backup-restore.sh

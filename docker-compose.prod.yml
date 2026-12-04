@@ -128,6 +128,7 @@ services:
   # 3. SERVICES SPRING BOOT 4 / JAVA 25 (Virtual Threads)
   # ---------------------------------------------------------------------------
   eureka-server:
+    image: ${REGISTRY:-ghcr.io/boby87}/njangi-eureka-server:${IMAGE_TAG:-latest}
     build: ./eureka-server
     container_name: njangi-eureka-server
     restart: unless-stopped
@@ -146,6 +147,7 @@ services:
       - njangi-prod-network
 
   api-gateway:
+    image: ${REGISTRY:-ghcr.io/boby87}/njangi-api-gateway:${IMAGE_TAG:-latest}
     build: ./api-gateway
     container_name: njangi-gateway
     restart: unless-stopped
@@ -176,6 +178,7 @@ services:
       - njangi-prod-network
 
   ms-identite:
+    image: ${REGISTRY:-ghcr.io/boby87}/njangi-ms-identite:${IMAGE_TAG:-latest}
     build: ./ms-identite
     container_name: njangi-ms-identite
     restart: unless-stopped
@@ -220,6 +223,7 @@ services:
       - njangi-prod-network
 
   ms-gouvernance:
+    image: ${REGISTRY:-ghcr.io/boby87}/njangi-ms-gouvernance:${IMAGE_TAG:-latest}
     build: ./ms-gouvernance
     container_name: njangi-ms-gouvernance
     restart: unless-stopped
@@ -256,6 +260,7 @@ services:
       - njangi-prod-network
 
   ms-finances:
+    image: ${REGISTRY:-ghcr.io/boby87}/njangi-ms-finances:${IMAGE_TAG:-latest}
     build: ./ms-finances
     container_name: njangi-ms-finances
     restart: unless-stopped
@@ -297,6 +302,7 @@ services:
       - njangi-prod-network
 
   ms-engagement:
+    image: ${REGISTRY:-ghcr.io/boby87}/njangi-ms-engagement:${IMAGE_TAG:-latest}
     build: ./ms-engagement
     container_name: njangi-ms-engagement
     restart: unless-stopped
@@ -344,6 +350,7 @@ services:
   # 4. PORTAIL WEB ANGULAR 22 SSR
   # ---------------------------------------------------------------------------
   njanki-web:
+    image: ${REGISTRY:-ghcr.io/boby87}/njangi-web:${IMAGE_TAG:-latest}
     build: ./njanki
     container_name: njangi-web
     restart: unless-stopped

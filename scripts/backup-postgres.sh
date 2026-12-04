@@ -13,7 +13,7 @@ TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
 OUTPUT_FILE="${BACKUP_DIR}/njangi_${TIMESTAMP}.sql.gz"
 
 echo "[BACKUP] Sauvegarde de ${DB_NAME} depuis le conteneur ${CONTAINER_NAME}..."
-docker exec -t "${CONTAINER_NAME}" pg_dump -U "${DB_USER}" -d "${DB_NAME}" --clean --if-exists \
+docker exec "${CONTAINER_NAME}" pg_dump -U "${DB_USER}" -d "${DB_NAME}" --clean --if-exists \
   | gzip -9 > "${OUTPUT_FILE}"
 
 # Empreinte SHA-256 pour vérification d'intégrité
