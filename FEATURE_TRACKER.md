@@ -20,7 +20,7 @@
 | **Groupes, Sessions & Mandats (`F-03`–`F-06`)** | `✅ Fait` | CRUD groupes/sessions/mandats/démotion créateur ✅, invitations `/rejoindre/:code` ✅, tirage au sort cryptographique `SecureRandom` & échange de tour (`F-06`) ✅ |
 | **Cotisations, Paiements & Pot (`F-07`–`F-11`)** | `🟡 Partiel` | ACID Cash + preuve upload ✅, reçu PDF SHA-256 ✅, génération auto sur `REUNION_DEMARREE` (`F-08`) ✅, frais de gestion + accusé réception pot (`F-10`) ✅ ; reste : connecteurs live MTN MoMo / Orange Money |
 | **Social Njangi (`F-12`–`F-14`)** | `✅ Fait` | Multi-cotisations + collectes événementielles à montant libre (`F-12`) ✅, PV PDF officiel (`F-13`) ✅, Chat de groupe temps réel, annonces épinglées & partage de documents (`F-14`) ✅ |
-| **Notifications (`F-15`–`F-17`)** | `🟡 Partiel` | Kafka consumer + In-App DB + SMTP réel + relances ✅ ; reste : fournisseur SMS réel, Web Push / FCM |
+| **Notifications (`F-15`–`F-17`)** | `✅ Fait` | Kafka consumer + In-App DB + Push Web/FCM (`F-15`) ✅ + **Meta WhatsApp Cloud API** OTP & rappels (`F-16`) ✅ + SMTP réel & rappels programmés J-3/J+2 (`F-17`) ✅ |
 | **Dashboards & Statistiques (`F-18`–`F-22`)** | `✅ Fait` | 6 vues par rôle (dont **Auditeur** lecture seule certifiée `F-21b` ✅) + upsert atomique stats + export Excel/CSV & PDF certifié SHA-256 (`F-22`) ✅ |
 | **Sécurité, RGPD & Prod LuxVps (`F-23`–`F-25`)** | `✅ Fait` | TLS 1.3 Caddy LuxVps (`njangi.kopsdev.com`) ✅, CI/CD GitHub Actions ✅, RBAC serveur (`F-23d`) ✅, 2FA OTP (`F-23b`) ✅, Audit log SHA-256 (`F-23c`) ✅, RGPD (`F-24`) ✅, Mode Clair WCAG AA & i18n FR/EN (`F-25`) ✅ |
 | **Mobile Android / iOS** | `⏸️ En pause` | Retiré temporairement du workspace (`njanki-mobile/` conservé au commit `8f1ffc4`) |
@@ -81,7 +81,7 @@
 | ID | Fonctionnalité | Priorité | Backend | Web (`njanki/`) | Détails & Reste à faire |
 |---|---|---|---|---|---|
 | **F-15** | Notifications In-App & Push (centre de notifications Web + FCM) | P1 | `✅ Fait` | `✅ Fait` | Migration `V3__push_devices.sql` (`engagement.appareil_push`), `/api/v1/notifications/push/**`, FCM multi-sources (`FIREBASE_CREDENTIALS_B64`/path/classpath), alertes navigateur temps réel & cloche In-App ✅ |
-| **F-16** | Notifications SMS réelles (OTP + fallback hors-ligne) | P0 | `🟡 Partiel` | `N/A` | Architecture prête dans `ms-engagement` ; brancher passerelle SMS Cameroun (Nexah / Orange SMS API / Twilio) |
+| **F-16** | Notifications WhatsApp / SMS réelles (OTP `+237`/Diaspora + rappels) | P0 | `✅ Fait` | `N/A` | Adaptateur officiel **Meta WhatsApp Cloud API** (`WhatsAppCloudService` v25.0 + `SmsService` + `WhatsAppController` `/api/v1/notifications/whatsapp/**` + rappels J-3/J+2 dans `RappelNotificationScheduler`) ✅ |
 | **F-17** | Notifications Email & Rappels programmés (OTP, bienvenue, reset, J-3 séance, J+2 retard) | P1 | `✅ Fait` | `✅ Fait` | SMTP réel LWS/Brevo/Gmail + templates HTML + relance directe + rappels automatiques quotidiens J-3 avant séance & J+2 retard cotisation (Email + Push + In-App, dédupliqués) via `RappelNotificationScheduler` ✅ |
 
 ### 3.7 Tableaux de bord & Statistiques (`ms-engagement` · `njanki/`)

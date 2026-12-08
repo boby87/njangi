@@ -37,6 +37,7 @@ public class RappelNotificationScheduler {
     private final EmailService emailService;
     private final NotificationService notificationService;
     private final PushDeviceService pushDeviceService;
+    private final WhatsAppCloudService whatsAppCloudService;
     private final RestClient restClient;
     private final boolean enabled;
     private final String gouvernanceUrl;
@@ -46,12 +47,16 @@ public class RappelNotificationScheduler {
     public record RappelsExecutionResult(int emailsRepris, int rappelsReunionJ3, int rappelsCotisationJ2) {
     }
 
+    private record ContactUtilisateur(String email, String telephone) {
+    }
+
     @Autowired
     public RappelNotificationScheduler(
             NotificationRepository notificationRepository,
             EmailService emailService,
             NotificationService notificationService,
             PushDeviceService pushDeviceService,
+            WhatsAppCloudService whatsAppCloudService,
             @Qualifier("eurekaRestClient") RestClient restClient,
             @Value("${njangi.scheduler.enabled:true}") boolean enabled,
             @Value("${njangi.services.gouvernance-url:http://ms-gouvernance}") String gouvernanceUrl,
@@ -62,6 +67,7 @@ public class RappelNotificationScheduler {
         this.emailService = emailService;
         this.notificationService = notificationService;
         this.pushDeviceService = pushDeviceService;
+        this.whatsAppCloudService = whatsAppCloudService;
         this.restClient = restClient;
         this.enabled = enabled;
         this.gouvernanceUrl = gouvernanceUrl;
@@ -74,7 +80,7 @@ public class RappelNotificationScheduler {
             EmailService emailService,
             boolean enabled
     ) {
-        this(notificationRepository, emailService, null, null, null, enabled,
+        this(notificationRepository, emailService, null, null, null, null, enabled,
                 "http://ms-gouvernance", "http://ms-finances", "http://ms-identite");
     }
 
@@ -221,10 +227,17 @@ public class RappelNotificationScheduler {
             );
         }
 
-        String email = resoudreEmailUtilisateur(membreId);
-        if (email != null && email.contains("@")) {
+        ContactUtilisateur contact = resoudreContactUtilisateur(membreId);
+        if (contact.email() != null && contact.email().contains("@")) {
             notificationService.envoyer(new EnvoyerNotificationRequest(
-                    membreId, groupeId, Canal.EMAIL, type + "_EMAIL", titre, contenu, referenceObjet, typeObjet, email
+                    membreId, groupeId, Canal.EMAIL, type + "_EMAIL", titre, contenu, referenceObjet, typeObjet, contact.email()
+            ));
+        }
+
+        if (whatsAppCloudService != null && whatsAppCloudService.isActif()
+                && contact.telephone() != null && !contact.telephone().isBlank()) {
+            notificationService.envoyer(new EnvoyerNotificationRequest(
+                    membreId, groupeId, Canal.SMS, type + "_WHATSAPP", titre, contenu, referenceObjet, typeObjet, contact.telephone()
             ));
         }
     }
@@ -254,7 +267,7 @@ public class RappelNotificationScheduler {
     }
 
     @SuppressWarnings("unchecked")
-    private String resoudreEmailUtilisateur(UUID utilisateurId) {
+    private ContactUtilisateur resoudreContactUtilisateur(UUID utilisateurId) {
         String[] endpoints = {
                 identiteUrl + "/api/v1/membres/{id}",
                 identiteUrl + "/api/v1/membres/auth/{id}"
@@ -266,14 +279,18 @@ public class RappelNotificationScheduler {
                         .retrieve()
                         .body(Map.class);
                 Object data = resp != null ? resp.get("data") : null;
-                if (data instanceof Map<?, ?> map && map.get("email") != null) {
-                    return map.get("email").toString();
+                if (data instanceof Map<?, ?> map) {
+                    String email = map.get("email") != null ? map.get("email").toString() : null;
+                    String tel = map.get("telephone") != null ? map.get("telephone").toString() : null;
+                    if ((email != null && !email.isBlank()) || (tel != null && !tel.isBlank())) {
+                        return new ContactUtilisateur(email, tel);
+                    }
                 }
             } catch (Exception ignored) {
                 // Essayer le endpoint alternatif (ID membre vs ID auth)
             }
         }
-        return null;
+        return new ContactUtilisateur(null, null);
     }
 
     @SuppressWarnings("unchecked")

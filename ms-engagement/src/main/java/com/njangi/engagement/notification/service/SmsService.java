@@ -2,28 +2,61 @@ package com.njangi.engagement.notification.service;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Service de messagerie mobile (F-16) :
+ * - Priorité : Meta WhatsApp Cloud API si configurée (WHATSAPP_PHONE_NUMBER_ID + WHATSAPP_ACCESS_TOKEN)
+ * - Fallback : journalisation structurée en environnement local / sans passerelle configurée
+ */
 @Service
 public class SmsService {
 
     private static final Logger log = LoggerFactory.getLogger(SmsService.class);
+    private static final Pattern OTP_CODE_PATTERN = Pattern.compile("\\b([0-9]{6})\\b");
 
-    /**
-     * Envoi d'un SMS au format international E.164 (+237... ou diaspora).
-     * En production, intégration via passerelle SMS Orange / MTN MoMo ou Twilio / Infobip.
-     * En environnement local / test, journalise l'envoi avec accusé de réception simulé.
-     */
+    private final WhatsAppCloudService whatsAppCloudService;
+
+    @Autowired
+    public SmsService(WhatsAppCloudService whatsAppCloudService) {
+        this.whatsAppCloudService = whatsAppCloudService;
+    }
+
+    public SmsService() {
+        this(null);
+    }
+
     public boolean envoyerSms(String telephone, String message) {
         if (telephone == null || telephone.isBlank()) {
-            log.warn("[SMS-ECHEC] Numéro de téléphone destinataire manquant pour le message: {}", message);
+            log.warn("[MOBILE-ECHEC] Numéro de téléphone destinataire manquant pour le message: {}", message);
             return false;
         }
 
-        String formattedPhone = formatNumero(telephone);
-        log.info("[SMS-ENVOI] Destinataire: {} | Longueur: {} chars | Contenu: {}",
-                formattedPhone, message.length(), message);
+        if (whatsAppCloudService != null && whatsAppCloudService.isActif()) {
+            String safeMsg = message != null ? message : "";
+            Matcher otpMatcher = OTP_CODE_PATTERN.matcher(safeMsg);
+            String lower = safeMsg.toLowerCase(Locale.ROOT);
+            boolean looksLikeOtp = lower.contains("otp")
+                    || lower.contains("code")
+                    || lower.contains("vérification");
+            if (looksLikeOtp && otpMatcher.find()) {
+                return whatsAppCloudService.envoyerOtp(telephone, otpMatcher.group(1));
+            }
+            String[] parts = safeMsg.split("\\s*:\\s*", 2);
+            if (parts.length == 2) {
+                return whatsAppCloudService.envoyerMessage(telephone, parts[0], parts[1]);
+            }
+            return whatsAppCloudService.envoyerMessage(telephone, "Njangi", safeMsg);
+        }
 
+        String formattedPhone = formatNumero(telephone);
+        log.info("[SMS-SIMULE] Destinataire: {} | Longueur: {} chars | Contenu: {}",
+                formattedPhone, message != null ? message.length() : 0, message);
         return true;
     }
 

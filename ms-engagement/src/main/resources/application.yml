@@ -75,6 +75,14 @@ njangi:
   scheduler:
     enabled: ${NJANGI_SCHEDULER_ENABLED:true}
     rappels-cron: ${NJANGI_RAPPELS_CRON:0 0 8 * * *}
+  whatsapp:
+    graph-base-url: ${WHATSAPP_GRAPH_BASE_URL:https://graph.facebook.com}
+    api-version: ${WHATSAPP_API_VERSION:v25.0}
+    phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
+    access-token: ${WHATSAPP_ACCESS_TOKEN:}
+    otp-template: ${WHATSAPP_OTP_TEMPLATE:}
+    reminder-template: ${WHATSAPP_REMINDER_TEMPLATE:}
+    language: ${WHATSAPP_LANGUAGE:fr}
 
 eureka:
   client:
