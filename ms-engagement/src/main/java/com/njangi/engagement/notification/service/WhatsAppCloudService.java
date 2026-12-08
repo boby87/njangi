@@ -60,6 +60,10 @@ public class WhatsAppCloudService {
         return !phoneNumberId.isBlank() && !accessToken.isBlank();
     }
 
+    public boolean isRappelActif() {
+        return isActif() && !reminderTemplate.isBlank();
+    }
+
     public String getApiVersion() {
         return apiVersion;
     }

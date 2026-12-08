@@ -41,7 +41,22 @@ class WhatsAppCloudServiceTest {
         WhatsAppCloudService service = new WhatsAppCloudService(
                 "https://graph.facebook.com", "v25.0", "", "", "", "", "fr");
         assertFalse(service.isActif());
+        assertFalse(service.isRappelActif());
         assertFalse(service.envoyerOtp("+237699123456", "123456"));
+    }
+
+    @Test
+    @DisplayName("N'active les rappels WhatsApp que si WHATSAPP_REMINDER_TEMPLATE est renseigné (mode OTP seul supporté)")
+    void testModeOtpSeulSansRappelsWhatsApp() {
+        WhatsAppCloudService otpSeul = new WhatsAppCloudService(
+                "https://graph.facebook.com", "v25.0", "1518613331331387", "token_test", "njangi_otp_code", "", "fr");
+        assertTrue(otpSeul.isActif());
+        assertFalse(otpSeul.isRappelActif());
+
+        WhatsAppCloudService otpEtRappels = new WhatsAppCloudService(
+                "https://graph.facebook.com", "v25.0", "1518613331331387", "token_test", "njangi_otp_code", "njangi_rappel_tontine", "fr");
+        assertTrue(otpEtRappels.isActif());
+        assertTrue(otpEtRappels.isRappelActif());
     }
 
     @Test

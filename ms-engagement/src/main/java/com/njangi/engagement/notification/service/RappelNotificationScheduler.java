@@ -234,7 +234,7 @@ public class RappelNotificationScheduler {
             ));
         }
 
-        if (whatsAppCloudService != null && whatsAppCloudService.isActif()
+        if (whatsAppCloudService != null && whatsAppCloudService.isRappelActif()
                 && contact.telephone() != null && !contact.telephone().isBlank()) {
             notificationService.envoyer(new EnvoyerNotificationRequest(
                     membreId, groupeId, Canal.SMS, type + "_WHATSAPP", titre, contenu, referenceObjet, typeObjet, contact.telephone()

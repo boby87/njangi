@@ -12,9 +12,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import tools.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -27,6 +29,7 @@ public class WhatsAppController {
     private final WhatsAppCloudService whatsAppCloudService;
     private final String webhookVerifyToken;
     private final String appSecret;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Autowired
     public WhatsAppController(
@@ -55,7 +58,8 @@ public class WhatsAppController {
                 "apiVersion", whatsAppCloudService.getApiVersion(),
                 "webhookConfigure", !webhookVerifyToken.isBlank(),
                 "otpTemplateConfigure", !whatsAppCloudService.getOtpTemplate().isBlank(),
-                "rappelTemplateConfigure", !whatsAppCloudService.getReminderTemplate().isBlank()
+                "rappelTemplateConfigure", !whatsAppCloudService.getReminderTemplate().isBlank(),
+                "rappelsWhatsAppActifs", whatsAppCloudService.isRappelActif()
         )));
     }
 
@@ -104,7 +108,63 @@ public class WhatsAppController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body("INVALID_SIGNATURE");
         }
         log.info("[WHATSAPP-WEBHOOK] Événement Meta reçu ({} octets).", rawPayload != null ? rawPayload.length() : 0);
+        journaliserStatutsWebhook(rawPayload);
         return ResponseEntity.ok().contentType(MediaType.TEXT_PLAIN).body("EVENT_RECEIVED");
+    }
+
+    private void journaliserStatutsWebhook(String rawPayload) {
+        if (rawPayload == null || rawPayload.isBlank()) {
+            return;
+        }
+        try {
+            Object parsed = objectMapper.readValue(rawPayload, Map.class);
+            if (!(parsed instanceof Map<?, ?> root) || !(root.get("entry") instanceof List<?> entries)) {
+                return;
+            }
+            for (Object entryObj : entries) {
+                if (!(entryObj instanceof Map<?, ?> entry) || !(entry.get("changes") instanceof List<?> changes)) {
+                    continue;
+                }
+                for (Object changeObj : changes) {
+                    if (!(changeObj instanceof Map<?, ?> change)
+                            || !(change.get("value") instanceof Map<?, ?> value)
+                            || !(value.get("statuses") instanceof List<?> statuses)) {
+                        continue;
+                    }
+                    for (Object statusObj : statuses) {
+                        if (!(statusObj instanceof Map<?, ?> st)) {
+                            continue;
+                        }
+                        String status = text(st.get("status"));
+                        String recipient = text(st.get("recipient_id"));
+                        String msgId = text(st.get("id"));
+                        if ("failed".equalsIgnoreCase(status)) {
+                            String code = "";
+                            String title = "";
+                            String details = "";
+                            if (st.get("errors") instanceof List<?> errors && !errors.isEmpty()
+                                    && errors.get(0) instanceof Map<?, ?> err) {
+                                code = text(err.get("code"));
+                                title = text(err.get("title"));
+                                details = err.get("error_data") instanceof Map<?, ?> ed
+                                        ? text(ed.get("details"))
+                                        : text(err.get("message"));
+                            }
+                            log.error("[WHATSAPP-DELIVERY-FAILED] to=+{} id={} code={} title='{}' details='{}'",
+                                    recipient, msgId, code, title, details);
+                        } else if (!status.isBlank()) {
+                            log.info("[WHATSAPP-STATUS] status={} to=+{} id={}", status, recipient, msgId);
+                        }
+                    }
+                }
+            }
+        } catch (Exception ex) {
+            log.debug("[WHATSAPP-WEBHOOK] Payload non parsé : {}", ex.getMessage());
+        }
+    }
+
+    private static String text(Object value) {
+        return value != null ? String.valueOf(value) : "";
     }
 
     @PostMapping("/test")

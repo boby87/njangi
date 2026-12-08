@@ -47,11 +47,15 @@ public class SmsService {
             if (looksLikeOtp && otpMatcher.find()) {
                 return whatsAppCloudService.envoyerOtp(telephone, otpMatcher.group(1));
             }
-            String[] parts = safeMsg.split("\\s*:\\s*", 2);
-            if (parts.length == 2) {
-                return whatsAppCloudService.envoyerMessage(telephone, parts[0], parts[1]);
+            if (whatsAppCloudService.isRappelActif()) {
+                String[] parts = safeMsg.split("\\s*:\\s*", 2);
+                if (parts.length == 2) {
+                    return whatsAppCloudService.envoyerMessage(telephone, parts[0], parts[1]);
+                }
+                return whatsAppCloudService.envoyerMessage(telephone, "Njangi", safeMsg);
             }
-            return whatsAppCloudService.envoyerMessage(telephone, "Njangi", safeMsg);
+            log.info("[WHATSAPP-IGNORE] Message non-OTP ignoré (WHATSAPP_REMINDER_TEMPLATE vide : rappels gérés par email uniquement)");
+            return false;
         }
 
         String formattedPhone = formatNumero(telephone);
