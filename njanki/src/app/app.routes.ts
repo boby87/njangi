@@ -17,6 +17,10 @@ export const routes: Routes = [
     loadComponent: () => import('./features/legal/legal.component').then(m => m.LegalComponent)
   },
   {
+    path: 'aide',
+    loadComponent: () => import('./features/aide/aide.component').then(m => m.AideComponent)
+  },
+  {
     path: 'rejoindre/:code',
     loadComponent: () =>
       import('./features/groupes/rejoindre-groupe/rejoindre-groupe.component').then(

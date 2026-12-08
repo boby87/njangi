@@ -41,6 +41,32 @@
     </div>
   </div>
 
+  <!-- Bandeau d'amorçage si aucune session financière n'a encore été démarrée -->
+  @if (!session()) {
+    <div class="p-4 rounded-2xl bg-emerald-950/35 border border-emerald-600/40 flex flex-wrap items-center justify-between gap-3">
+      <div class="space-y-0.5">
+        <p class="text-xs font-bold text-emerald-300">
+          🚀 {{ i18n.isEn() ? 'Next pilot step: Start Session #1' : 'Prochaine étape pilote : Démarrer la Session #1' }}
+        </p>
+        <p class="text-xs text-slate-300">
+          {{ i18n.isEn() ? 'Your board is elected. Launch the first financial cycle and draw the rotating pot order.' : 'Votre bureau est élu. Lancez le 1er cycle financier et effectuez le tirage au sort du pot.' }}
+        </p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <a
+          routerLink="/aide"
+          class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 transition-colors">
+          📖 {{ i18n.isEn() ? 'Guide' : 'Guide' }}
+        </a>
+        <a
+          [routerLink]="['/groupes', groupe().id]"
+          class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors">
+          {{ i18n.isEn() ? 'Configure Session #1 →' : 'Configurer la Session #1 →' }}
+        </a>
+      </div>
+    </div>
+  }
+
   <!-- Cartes d'indicateurs de gouvernance -->
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
     

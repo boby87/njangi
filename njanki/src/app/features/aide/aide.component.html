@@ -1,0 +1,192 @@
+<div class="min-h-screen bg-slate-950 text-slate-100 py-8 px-4 sm:px-6 lg:px-8">
+  <div class="max-w-5xl mx-auto space-y-8 animate-fade-in">
+
+    <!-- Barre supérieure -->
+    <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800 print:hidden">
+      <div class="flex items-center gap-3">
+        <a [routerLink]="estConnecte() ? '/dashboard' : '/'" class="flex items-center gap-2.5 group">
+          <app-brand-logo size="sm"></app-brand-logo>
+          <span class="text-xs font-semibold text-slate-300 group-hover:text-emerald-400 transition-colors">
+            {{ estConnecte() ? i18n.t('profil.backDashboard') : (i18n.isEn() ? '← Back to Home' : '← Retour à l’accueil') }}
+          </span>
+        </a>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          (click)="i18n.toggleLang()"
+          class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 transition-colors">
+          {{ i18n.isEn() ? 'FR' : 'EN' }}
+        </button>
+        <button
+          type="button"
+          (click)="themeService.toggleTheme()"
+          class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 transition-colors">
+          {{ themeService.isLight() ? '🌙' : '☀️' }}
+        </button>
+        <button
+          type="button"
+          (click)="imprimerGuide()"
+          class="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors">
+          🖨️ {{ i18n.isEn() ? 'Print / PDF' : 'Imprimer / PDF' }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Hero Guide Pilote -->
+    <header class="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-emerald-950/60 via-slate-900 to-slate-900 border border-emerald-700/40 shadow-2xl space-y-3">
+      <span class="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+        {{ i18n.isEn() ? 'Pilot Launch Playbook — Njangi Platform' : 'Guide de Démarrage Rapide — Lancement Pilote Njangi' }}
+      </span>
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-white font-heading">
+        {{ i18n.isEn() ? 'Launch your first digital Njangi group in 4 simple steps' : 'Réussir le lancement de votre première tontine sur Njangi en 4 étapes' }}
+      </h1>
+      <p class="text-sm text-slate-300 max-w-3xl leading-relaxed">
+        {{ i18n.isEn()
+          ? 'Designed for Presidents, Treasurers, Secretaries and Members (Cameroon & Diaspora). Share this guide on WhatsApp before your inaugural session.'
+          : 'Conçu pour les Présidents, Trésoriers, Secrétaires et Membres (Cameroun & Diaspora). Partagez ce guide directement sur votre groupe WhatsApp avant la 1ʳᵉ séance.' }}
+      </p>
+    </header>
+
+    <!-- 4 Étapes chronologiques de lancement -->
+    <section class="space-y-4">
+      <h2 class="text-lg font-bold text-white font-heading">
+        {{ i18n.isEn() ? '1. The 4-Step Launch Sequence' : '1. Les 4 étapes clés du lancement pilote' }}
+      </h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="p-5 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-300 font-bold text-sm">1</span>
+          <h3 class="text-sm font-bold text-white">
+            {{ i18n.isEn() ? 'Create & Brand the Group' : 'Créer & Personnaliser' }}
+          </h3>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            {{ i18n.isEn() ? 'Set venue (fixed or rotating), contribution amount in XAF, optional President approval and upload your group crest.' : 'Définissez le siège (fixe/rotatif), la cotisation en XAF, l’approbation manuelle et ajoutez le blason du groupe.' }}
+          </p>
+        </div>
+
+        <div class="p-5 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-amber-500/20 text-amber-300 font-bold text-sm">2</span>
+          <h3 class="text-sm font-bold text-white">
+            {{ i18n.isEn() ? 'Invite via WhatsApp' : 'Inviter par WhatsApp' }}
+          </h3>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            {{ i18n.isEn() ? 'Send your /rejoindre/CODE link. Members sign in with Google, Apple, Email or Phone OTP and join in 30 seconds.' : 'Envoyez le lien /rejoindre/CODE. Vos membres se connectent via Google, Apple, Email ou OTP et intègrent le groupe en 30 s.' }}
+          </p>
+        </div>
+
+        <div class="p-5 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-purple-500/20 text-purple-300 font-bold text-sm">3</span>
+          <h3 class="text-sm font-bold text-white">
+            {{ i18n.isEn() ? 'Elect the 1st Board' : 'Élire le 1er Bureau' }}
+          </h3>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            {{ i18n.isEn() ? 'From 3 members onward, designate President, Treasurer and Secretary. Founder technical rights hand over automatically.' : 'Dès 3 membres, désignez Président, Trésorier et Secrétaire : les pouvoirs provisoires du Créateur sont transférés automatiquement.' }}
+          </p>
+        </div>
+
+        <div class="p-5 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-sky-500/20 text-sky-300 font-bold text-sm">4</span>
+          <h3 class="text-sm font-bold text-white">
+            {{ i18n.isEn() ? 'Start Session #1 & Pot Draw' : 'Session #1 & Tirage du Pot' }}
+          </h3>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            {{ i18n.isEn() ? 'Open the financial cycle, run the cryptographic pot draw, collect dues and disburse with 2FA + SHA-256 PDF receipts.' : 'Ouvrez le cycle financier, lancez le tirage cryptographique du pot, encaissez et décaissez avec 2FA + reçus PDF SHA-256.' }}
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Guide interactif par rôle -->
+    <section class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h2 class="text-lg font-bold text-white font-heading">
+          {{ i18n.isEn() ? '2. Playbook by Governance Role' : '2. Guide opérationnel par rôle' }}
+        </h2>
+        <div class="flex flex-wrap items-center gap-1.5 print:hidden">
+          @for (f of filtresRoles; track f.id) {
+            <button
+              type="button"
+              (click)="choisirRole(f.id)"
+              [class]="roleFiltre() === f.id
+                ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white'
+                : 'px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-900 text-slate-300 hover:text-white border border-slate-800'">
+              {{ i18n.isEn() ? f.labelEn : f.labelFr }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        @for (card of cartesVisibles(); track card.role) {
+          <article class="p-5 rounded-2xl border space-y-3" [class]="card.accentClass">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2.5 py-0.5 rounded-lg bg-slate-950/70 text-xs font-bold text-white">
+                {{ i18n.isEn() ? card.badgeEn : card.badgeFr }}
+              </span>
+            </div>
+            <h3 class="text-base font-bold text-white font-heading">
+              {{ i18n.isEn() ? card.titreEn : card.titreFr }}
+            </h3>
+            <ul class="space-y-2 text-xs text-slate-200 leading-relaxed">
+              @for (item of (i18n.isEn() ? card.actionsEn : card.actionsFr); track item) {
+                <li class="flex items-start gap-2">
+                  <span class="text-emerald-400 font-bold shrink-0">✓</span>
+                  <span>{{ item }}</span>
+                </li>
+              }
+            </ul>
+          </article>
+        }
+      </div>
+    </section>
+
+    <!-- FAQ Terrain interactive -->
+    <section class="space-y-4">
+      <h2 class="text-lg font-bold text-white font-heading">
+        {{ i18n.isEn() ? '3. Field FAQ & Trust Rules' : '3. Questions fréquentes & garanties de confiance' }}
+      </h2>
+      <div class="space-y-2.5">
+        @for (faq of faqs; track faq.id) {
+          <div class="rounded-2xl bg-slate-900/90 border border-slate-800 overflow-hidden">
+            <button
+              type="button"
+              (click)="basculerFaq(faq.id)"
+              [attr.aria-expanded]="faqOuverteId() === faq.id"
+              class="w-full px-5 py-4 text-left flex items-center justify-between gap-4 hover:bg-slate-800/40 transition-colors">
+              <span class="text-sm font-bold text-white">
+                {{ i18n.isEn() ? faq.questionEn : faq.questionFr }}
+              </span>
+              <span class="text-emerald-400 font-bold text-base shrink-0">
+                {{ faqOuverteId() === faq.id ? '−' : '+' }}
+              </span>
+            </button>
+            @if (faqOuverteId() === faq.id) {
+              <div class="px-5 pb-4 text-xs text-slate-300 leading-relaxed border-t border-slate-800/80 pt-3">
+                {{ i18n.isEn() ? faq.reponseEn : faq.reponseFr }}
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- Pied de page CTA -->
+    <footer class="p-6 rounded-2xl bg-slate-900/90 border border-slate-800 flex flex-wrap items-center justify-between gap-4 print:hidden">
+      <div>
+        <p class="text-sm font-bold text-white">
+          {{ i18n.isEn() ? 'Ready to launch your pilot group?' : 'Prêt à démarrer votre groupe pilote ?' }}
+        </p>
+        <p class="text-xs text-slate-300 mt-0.5">
+          {{ i18n.isEn() ? 'Every transaction is SHA-256 audited and GDPR compliant.' : 'Chaque écriture est auditée SHA-256 et conforme RGPD.' }}
+        </p>
+      </div>
+      <a
+        [routerLink]="estConnecte() ? '/groupes/creer' : '/login'"
+        class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors">
+        {{ estConnecte() ? i18n.t('groups.createBtn') : (i18n.isEn() ? 'Sign in / Create account →' : 'Se connecter / Créer un compte →') }}
+      </a>
+    </footer>
+
+  </div>
+</div>

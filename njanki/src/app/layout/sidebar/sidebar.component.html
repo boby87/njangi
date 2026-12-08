@@ -182,11 +182,18 @@
         <span>Cameroun — XAF</span>
       </div>
       <p class="leading-relaxed">Paiements certifiés Mobile Money (Orange & MTN) et Reçus signés.</p>
-      <a
-        routerLink="/legal"
-        class="inline-block mt-2 text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 underline underline-offset-2">
-        {{ i18n.t('sidebar.legal') }}
-      </a>
+      <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <a
+          routerLink="/aide"
+          class="text-[11px] font-semibold text-amber-300 hover:text-amber-200 underline underline-offset-2">
+          📖 {{ i18n.t('sidebar.guide') }}
+        </a>
+        <a
+          routerLink="/legal"
+          class="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 underline underline-offset-2">
+          {{ i18n.t('sidebar.legal') }}
+        </a>
+      </div>
     </div>
 
     <!-- Déconnexion rapide -->

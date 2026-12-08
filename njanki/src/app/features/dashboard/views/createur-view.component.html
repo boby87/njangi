@@ -52,6 +52,154 @@
     </div>
   }
 
+  <!-- Checklist interactive de lancement Pilote (4 étapes) -->
+  <div class="p-6 rounded-2xl bg-slate-900/90 border border-emerald-700/40 shadow-xl space-y-5">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-bold uppercase tracking-wider">
+            {{ i18n.isEn() ? 'Pilot Launch Checklist' : 'Parcours de Lancement Pilote' }}
+          </span>
+          <span class="text-xs font-bold text-amber-300">
+            {{ progressionOnboarding().completes }} / {{ progressionOnboarding().total }}
+            ({{ progressionOnboarding().pourcentage }}%)
+          </span>
+        </div>
+        <h3 class="text-base font-bold text-white font-heading mt-1">
+          {{ i18n.isEn() ? '4 steps to launch your first Njangi meeting' : '4 étapes pour lancer votre première séance Njangi' }}
+        </h3>
+      </div>
+      <a
+        routerLink="/aide"
+        class="px-3.5 py-2 rounded-xl text-xs font-semibold text-emerald-200 bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/35 transition-colors self-start sm:self-auto">
+        📖 {{ i18n.isEn() ? 'Quick Start Guide' : 'Guide de démarrage rapide' }}
+      </a>
+    </div>
+
+    <!-- Barre de progression -->
+    <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+      <div
+        class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-amber-400 transition-all duration-500"
+        [style.width.%]="progressionOnboarding().pourcentage">
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <!-- Étape 1 : Blason -->
+      <div
+        class="p-4 rounded-xl border flex flex-col justify-between gap-3 transition-all"
+        [class.bg-emerald-950/25]="etapeBlasonFait()"
+        [class.border-emerald-600/40]="etapeBlasonFait()"
+        [class.bg-slate-950/60]="!etapeBlasonFait()"
+        [class.border-slate-800]="!etapeBlasonFait()">
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-slate-400">{{ i18n.isEn() ? 'Step 1' : 'Étape 1' }}</span>
+            <span class="text-xs font-bold" [class.text-emerald-400]="etapeBlasonFait()" [class.text-amber-300]="!etapeBlasonFait()">
+              {{ etapeBlasonFait() ? '✓ Fait' : 'À faire' }}
+            </span>
+          </div>
+          <p class="text-xs font-bold text-white">
+            {{ i18n.isEn() ? 'Add group crest' : 'Personnaliser le blason' }}
+          </p>
+          <p class="text-[11px] text-slate-300 leading-relaxed">
+            {{ i18n.isEn() ? 'Upload your tontine emblem so invited members recognize it instantly.' : 'Ajoutez le logo ou blason de votre tontine pour rassurer vos invités.' }}
+          </p>
+        </div>
+        <a
+          [routerLink]="['/groupes', groupe().id]"
+          class="text-xs font-semibold text-emerald-400 hover:text-emerald-300">
+          {{ etapeBlasonFait() ? (i18n.isEn() ? 'Update crest →' : 'Modifier le blason →') : (i18n.isEn() ? 'Upload crest →' : 'Téléverser le blason →') }}
+        </a>
+      </div>
+
+      <!-- Étape 2 : Inviter 3 membres -->
+      <div
+        class="p-4 rounded-xl border flex flex-col justify-between gap-3 transition-all"
+        [class.bg-emerald-950/25]="etapeMembresFait()"
+        [class.border-emerald-600/40]="etapeMembresFait()"
+        [class.bg-slate-950/60]="!etapeMembresFait()"
+        [class.border-slate-800]="!etapeMembresFait()">
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-slate-400">{{ i18n.isEn() ? 'Step 2' : 'Étape 2' }}</span>
+            <span class="text-xs font-bold" [class.text-emerald-400]="etapeMembresFait()" [class.text-amber-300]="!etapeMembresFait()">
+              {{ membres().length }} / 3
+            </span>
+          </div>
+          <p class="text-xs font-bold text-white">
+            {{ i18n.isEn() ? 'Invite 3+ founding members' : 'Inviter au moins 3 membres' }}
+          </p>
+          <p class="text-[11px] text-slate-300 leading-relaxed">
+            {{ i18n.isEn() ? 'Share the WhatsApp invite link so members join in 30 seconds.' : 'Partagez le lien WhatsApp pour que vos membres rejoignent en 30 secondes.' }}
+          </p>
+        </div>
+        <button
+          type="button"
+          (click)="copierCodeInvitation()"
+          class="text-left text-xs font-semibold text-amber-300 hover:text-amber-200">
+          🔗 {{ i18n.isEn() ? 'Copy WhatsApp invite link' : 'Copier le lien WhatsApp' }}
+        </button>
+      </div>
+
+      <!-- Étape 3 : Élire le 1er bureau -->
+      <div
+        class="p-4 rounded-xl border flex flex-col justify-between gap-3 transition-all"
+        [class.bg-emerald-950/25]="etapeBureauFait()"
+        [class.border-emerald-600/40]="etapeBureauFait()"
+        [class.bg-slate-950/60]="!etapeBureauFait()"
+        [class.border-slate-800]="!etapeBureauFait()">
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-slate-400">{{ i18n.isEn() ? 'Step 3' : 'Étape 3' }}</span>
+            <span class="text-xs font-bold" [class.text-emerald-400]="etapeBureauFait()" [class.text-amber-300]="!etapeBureauFait()">
+              {{ etapeBureauFait() ? '✓ Élu' : (i18n.isEn() ? 'Pending' : 'En attente') }}
+            </span>
+          </div>
+          <p class="text-xs font-bold text-white">
+            {{ i18n.isEn() ? 'Elect the 1st Executive Board' : 'Élire le 1er Bureau Exécutif' }}
+          </p>
+          <p class="text-[11px] text-slate-300 leading-relaxed">
+            {{ i18n.isEn() ? 'Designate President, Treasurer and Secretary below to activate governance.' : 'Désignez Président, Trésorier et Secrétaire ci-dessous pour activer la gouvernance.' }}
+          </p>
+        </div>
+        <a
+          href="#election-premier-bureau"
+          class="text-xs font-semibold text-emerald-400 hover:text-emerald-300">
+          {{ i18n.isEn() ? 'Go to board election ↓' : 'Aller à l’élection ↓' }}
+        </a>
+      </div>
+
+      <!-- Étape 4 : Démarrer Session #1 -->
+      <div
+        class="p-4 rounded-xl border flex flex-col justify-between gap-3 transition-all"
+        [class.bg-emerald-950/25]="etapeSessionFait()"
+        [class.border-emerald-600/40]="etapeSessionFait()"
+        [class.bg-slate-950/60]="!etapeSessionFait()"
+        [class.border-slate-800]="!etapeSessionFait()">
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-slate-400">{{ i18n.isEn() ? 'Step 4' : 'Étape 4' }}</span>
+            <span class="text-xs font-bold" [class.text-emerald-400]="etapeSessionFait()" [class.text-amber-300]="!etapeSessionFait()">
+              {{ etapeSessionFait() ? '✓ Active' : (i18n.isEn() ? 'To start' : 'À démarrer') }}
+            </span>
+          </div>
+          <p class="text-xs font-bold text-white">
+            {{ i18n.isEn() ? 'Start Session #1' : 'Démarrer la Session #1' }}
+          </p>
+          <p class="text-[11px] text-slate-300 leading-relaxed">
+            {{ i18n.isEn() ? 'Launch the financial cycle, set the pot amount and run the random draw.' : 'Ouvrez le cycle financier, fixez la cagnotte et tirez au sort l’ordre du pot.' }}
+          </p>
+        </div>
+        <a
+          [routerLink]="['/groupes', groupe().id]"
+          class="text-xs font-semibold text-emerald-400 hover:text-emerald-300">
+          {{ etapeSessionFait() ? (i18n.isEn() ? 'View active session →' : 'Voir la session →') : (i18n.isEn() ? 'Start Session #1 →' : 'Lancer la Session #1 →') }}
+        </a>
+      </div>
+    </div>
+  </div>
+
   <!-- Alerte statutaire Njangi : Transition démocratique -->
   <div class="p-5 rounded-2xl bg-amber-950/30 border border-amber-800/40 text-xs text-amber-200 flex items-start gap-3.5">
     <span class="p-2 rounded-xl bg-amber-500/20 text-amber-400 shrink-0 text-base">⚠️</span>
@@ -64,7 +212,7 @@
   </div>
 
   <!-- Organiser l'élection du premier bureau -->
-  <div class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-6">
+  <div id="election-premier-bureau" class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
       <div>
         <h3 class="text-base font-bold text-white font-heading">
@@ -109,7 +257,7 @@
           <select 
             id="createur-president"
             [value]="presidentId()"
-            (change)="presidentId.set($any($event.target).value)"
+            (change)="onPresidentChange($event)"
             class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-emerald-500 outline-none">
             @for (m of membres(); track m.id) {
               <option [value]="m.id">{{ m.prenom }} {{ m.nom }}</option>
@@ -125,7 +273,7 @@
           <select 
             id="createur-tresorier"
             [value]="tresorierId()"
-            (change)="tresorierId.set($any($event.target).value)"
+            (change)="onTresorierChange($event)"
             class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-emerald-500 outline-none">
             @for (m of membres(); track m.id) {
               <option [value]="m.id">{{ m.prenom }} {{ m.nom }}</option>
@@ -141,7 +289,7 @@
           <select 
             id="createur-secretaire"
             [value]="secretaireId()"
-            (change)="secretaireId.set($any($event.target).value)"
+            (change)="onSecretaireChange($event)"
             class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-emerald-500 outline-none">
             @for (m of membres(); track m.id) {
               <option [value]="m.id">{{ m.prenom }} {{ m.nom }}</option>
