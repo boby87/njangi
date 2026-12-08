@@ -205,8 +205,9 @@ public class StripeDiasporaService {
                 || "checkout.session.async_payment_failed".equals(eventType);
 
         if (!succes && !echec) {
-            Paiement existing = paiementRepository.findByReference(reference)
-                    .orElseThrow(() -> new BusinessException("Paiement introuvable : " + reference));
+            final String resolvedReference = reference;
+            Paiement existing = paiementRepository.findByReference(resolvedReference)
+                    .orElseThrow(() -> new BusinessException("Paiement introuvable : " + resolvedReference));
             return paiementService.toDto(existing);
         }
 
