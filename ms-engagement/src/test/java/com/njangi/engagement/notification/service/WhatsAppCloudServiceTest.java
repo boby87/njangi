@@ -43,4 +43,18 @@ class WhatsAppCloudServiceTest {
         assertFalse(service.isActif());
         assertFalse(service.envoyerOtp("+237699123456", "123456"));
     }
+
+    @Test
+    @DisplayName("Vérifie la signature HMAC-SHA256 X-Hub-Signature-256 des webhooks Meta")
+    void testVerificationSignatureMetaWebhook() throws Exception {
+        String body = "{\"object\":\"whatsapp_business_account\",\"entry\":[]}";
+        String secret = "meta_test_app_secret";
+        javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+        mac.init(new javax.crypto.spec.SecretKeySpec(secret.getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256"));
+        String sig = "sha256=" + java.util.HexFormat.of().formatHex(mac.doFinal(body.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+
+        assertTrue(WhatsAppCloudService.verifierSignatureMeta(body, sig, secret));
+        assertFalse(WhatsAppCloudService.verifierSignatureMeta(body, "sha256=deadbeef", secret));
+        assertFalse(WhatsAppCloudService.verifierSignatureMeta(body, null, secret));
+    }
 }

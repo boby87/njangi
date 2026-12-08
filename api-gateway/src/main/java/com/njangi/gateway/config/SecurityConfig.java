@@ -57,6 +57,7 @@ public class SecurityConfig {
                     "/api/v1/auth/valider",
                     "/api/v1/auth/valider-token",
                     "/api/v1/paiements/webhooks/**",
+                    "/api/v1/notifications/whatsapp/webhook",
                     "/actuator/health",
                     "/actuator/info"
                 ).permitAll()

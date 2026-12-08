@@ -9,8 +9,15 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -206,6 +213,27 @@ public class WhatsAppCloudService {
             return null;
         }
         return digits;
+    }
+
+    public static boolean verifierSignatureMeta(String rawPayload, String signatureHeader, String appSecret) {
+        if (rawPayload == null || signatureHeader == null || appSecret == null || appSecret.isBlank()) {
+            return false;
+        }
+        if (!signatureHeader.startsWith("sha256=")) {
+            return false;
+        }
+        String receivedHex = signatureHeader.substring("sha256=".length()).trim().toLowerCase(Locale.ROOT);
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(appSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            String expectedHex = HexFormat.of().formatHex(mac.doFinal(rawPayload.getBytes(StandardCharsets.UTF_8)));
+            return MessageDigest.isEqual(
+                    expectedHex.getBytes(StandardCharsets.UTF_8),
+                    receivedHex.getBytes(StandardCharsets.UTF_8)
+            );
+        } catch (GeneralSecurityException ex) {
+            return false;
+        }
     }
 
     private boolean executerEnvoi(Map<String, Object> payload, String to, String contexte) {

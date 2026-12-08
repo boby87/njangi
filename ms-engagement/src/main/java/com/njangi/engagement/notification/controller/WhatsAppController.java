@@ -4,20 +4,39 @@ import com.njangi.engagement.common.ApiResponse;
 import com.njangi.engagement.notification.service.WhatsAppCloudService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/notifications/whatsapp")
-@Tag(name = "WhatsApp Cloud API", description = "Statut et test d'envoi de notifications & OTP via Meta WhatsApp Cloud API (F-16)")
+@Tag(name = "WhatsApp Cloud API", description = "Statut, webhook officiel Meta et test d'envoi via WhatsApp Cloud API (F-16)")
 public class WhatsAppController {
 
-    private final WhatsAppCloudService whatsAppCloudService;
+    private static final Logger log = LoggerFactory.getLogger(WhatsAppController.class);
 
-    public WhatsAppController(WhatsAppCloudService whatsAppCloudService) {
+    private final WhatsAppCloudService whatsAppCloudService;
+    private final String webhookVerifyToken;
+    private final String appSecret;
+
+    @Autowired
+    public WhatsAppController(
+            WhatsAppCloudService whatsAppCloudService,
+            @Value("${njangi.whatsapp.webhook-verify-token:}") String webhookVerifyToken,
+            @Value("${njangi.whatsapp.app-secret:}") String appSecret
+    ) {
         this.whatsAppCloudService = whatsAppCloudService;
+        this.webhookVerifyToken = webhookVerifyToken != null ? webhookVerifyToken.trim() : "";
+        this.appSecret = appSecret != null ? appSecret.trim() : "";
     }
 
     public record TestWhatsAppRequest(
@@ -34,9 +53,58 @@ public class WhatsAppController {
         return ResponseEntity.ok(ApiResponse.success(Map.of(
                 "actif", whatsAppCloudService.isActif(),
                 "apiVersion", whatsAppCloudService.getApiVersion(),
+                "webhookConfigure", !webhookVerifyToken.isBlank(),
                 "otpTemplateConfigure", !whatsAppCloudService.getOtpTemplate().isBlank(),
                 "rappelTemplateConfigure", !whatsAppCloudService.getReminderTemplate().isBlank()
         )));
+    }
+
+    /**
+     * Handshake officiel Meta Webhooks (GET) :
+     * Meta appelle GET /api/v1/notifications/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=...&hub.challenge=...
+     * et attend le challenge brut en text/plain (HTTP 200).
+     */
+    @GetMapping(value = "/webhook", produces = MediaType.TEXT_PLAIN_VALUE)
+    @Operation(summary = "Vérification du webhook Meta WhatsApp Cloud API (hub.challenge)")
+    public ResponseEntity<String> verifierWebhook(
+            @RequestParam(name = "hub.mode", required = false) String mode,
+            @RequestParam(name = "hub.verify_token", required = false) String verifyToken,
+            @RequestParam(name = "hub.challenge", required = false) String challenge
+    ) {
+        if (webhookVerifyToken.isBlank()) {
+            log.warn("[WHATSAPP-WEBHOOK] WHATSAPP_WEBHOOK_VERIFY_TOKEN non configuré côté serveur.");
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("VERIFY_TOKEN_NOT_CONFIGURED");
+        }
+        if ("subscribe".equals(mode)
+                && verifyToken != null
+                && challenge != null
+                && MessageDigest.isEqual(
+                        webhookVerifyToken.getBytes(StandardCharsets.UTF_8),
+                        verifyToken.getBytes(StandardCharsets.UTF_8))) {
+            log.info("[WHATSAPP-WEBHOOK] Handshake Meta vérifié avec succès.");
+            return ResponseEntity.ok()
+                    .contentType(MediaType.TEXT_PLAIN)
+                    .body(challenge);
+        }
+        log.warn("[WHATSAPP-WEBHOOK] Échec de vérification du token Meta (mode={}).", mode);
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body("INVALID_VERIFY_TOKEN");
+    }
+
+    /**
+     * Réception des notifications Meta Webhooks (statuts sent / delivered / read / failed et messages entrants).
+     */
+    @PostMapping(value = "/webhook", produces = MediaType.TEXT_PLAIN_VALUE)
+    @Operation(summary = "Recevoir les événements Meta WhatsApp Webhooks avec vérification X-Hub-Signature-256")
+    public ResponseEntity<String> recevoirWebhook(
+            @RequestBody String rawPayload,
+            @RequestHeader(value = "X-Hub-Signature-256", required = false) String signatureHeader
+    ) {
+        if (!appSecret.isBlank() && !WhatsAppCloudService.verifierSignatureMeta(rawPayload, signatureHeader, appSecret)) {
+            log.warn("[WHATSAPP-WEBHOOK] Signature X-Hub-Signature-256 invalide rejetée.");
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("INVALID_SIGNATURE");
+        }
+        log.info("[WHATSAPP-WEBHOOK] Événement Meta reçu ({} octets).", rawPayload != null ? rawPayload.length() : 0);
+        return ResponseEntity.ok().contentType(MediaType.TEXT_PLAIN).body("EVENT_RECEIVED");
     }
 
     @PostMapping("/test")

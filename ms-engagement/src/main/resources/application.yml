@@ -83,6 +83,8 @@ njangi:
     otp-template: ${WHATSAPP_OTP_TEMPLATE:}
     reminder-template: ${WHATSAPP_REMINDER_TEMPLATE:}
     language: ${WHATSAPP_LANGUAGE:fr}
+    webhook-verify-token: ${WHATSAPP_WEBHOOK_VERIFY_TOKEN:}
+    app-secret: ${WHATSAPP_APP_SECRET:}
 
 eureka:
   client:
