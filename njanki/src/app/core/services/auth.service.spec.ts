@@ -194,7 +194,15 @@ describe('AuthService', () => {
   });
 
   it('loads public SSO config from GET /auth/social/config', () => {
-    let configResult: { googleEnabled: boolean; googleClientId: string; devFallbackEnabled: boolean } | null = null;
+    let configResult: {
+      googleEnabled: boolean;
+      googleClientId: string;
+      devFallbackEnabled: boolean;
+      appleEnabled: boolean;
+      appleClientId: string;
+      facebookEnabled: boolean;
+      facebookAppId: string;
+    } | null = null;
     service.chargerConfigSso().subscribe((cfg) => {
       configResult = cfg;
     });
@@ -208,6 +216,10 @@ describe('AuthService', () => {
         googleEnabled: true,
         googleClientId: '12345-web.apps.googleusercontent.com',
         devFallbackEnabled: false,
+        appleEnabled: true,
+        appleClientId: 'com.njangi.web',
+        facebookEnabled: false,
+        facebookAppId: '',
       },
     });
 
@@ -215,6 +227,10 @@ describe('AuthService', () => {
       googleEnabled: true,
       googleClientId: '12345-web.apps.googleusercontent.com',
       devFallbackEnabled: false,
+      appleEnabled: true,
+      appleClientId: 'com.njangi.web',
+      facebookEnabled: false,
+      facebookAppId: '',
     });
   });
 

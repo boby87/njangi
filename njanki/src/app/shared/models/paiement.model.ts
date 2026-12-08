@@ -1,6 +1,6 @@
 import { TypeCotisation } from './cotisation.model';
 
-export type ModePaiement = 'CASH' | 'ORANGE_MONEY' | 'MTN_MOMO' | 'CARTE';
+export type ModePaiement = 'CASH' | 'ORANGE_MONEY' | 'MTN_MOMO' | 'CARTE_BANCAIRE' | 'CARTE';
 export type StatutPaiement =
   | 'INITIE'
   | 'EN_ATTENTE_VALIDATION'

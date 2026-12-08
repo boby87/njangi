@@ -22,5 +22,21 @@ public interface SocialTokenVerifierPort {
 
     String getPrimaryGoogleClientId();
 
+    default boolean isAppleConfigured() {
+        return false;
+    }
+
+    default String getPrimaryAppleClientId() {
+        return "";
+    }
+
+    default boolean isFacebookConfigured() {
+        return false;
+    }
+
+    default String getFacebookAppId() {
+        return "";
+    }
+
     boolean isDevFallbackEnabled();
 }

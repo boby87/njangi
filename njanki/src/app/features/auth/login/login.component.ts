@@ -17,6 +17,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ProblemDetail } from '@shared/models/api-response.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { GoogleSsoService } from '../../../core/services/google-sso.service';
+import { SocialProvidersSsoService } from '../../../core/services/social-providers-sso.service';
 import { I18nService } from '../../../core/services/i18n.service';
 import { ThemeService } from '../../../core/services/theme.service';
 import { BrandLogoComponent } from '@shared/ui/brand-logo/brand-logo.component';
@@ -40,6 +41,7 @@ const PHONE_REGEX = /^(\+[1-9][0-9]{6,14}|[236][0-9]{8})$/;
 export class LoginComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly googleSsoService = inject(GoogleSsoService);
+  private readonly socialProvidersSso = inject(SocialProvidersSsoService);
   readonly i18n = inject(I18nService);
   readonly themeService = inject(ThemeService);
   private readonly route = inject(ActivatedRoute);
@@ -88,10 +90,14 @@ export class LoginComponent implements OnInit {
   readonly confirmationReset = signal<string>('');
   readonly otpResetEnvoye = signal<boolean>(false);
 
-  // Authentification SSO Google OIDC & liaison téléphone
+  // Authentification SSO multi-fournisseurs (Google, Apple OIDC, Facebook) & liaison téléphone
   readonly isSocialLoading = signal<boolean>(false);
   readonly googleOidcPret = signal<boolean>(false);
   readonly googleDevFallbackActif = signal<boolean>(false);
+  readonly appleEnabled = signal<boolean>(false);
+  readonly appleClientId = signal<string>('');
+  readonly facebookEnabled = signal<boolean>(false);
+  readonly facebookAppId = signal<string>('');
   readonly telephoneLiaison = signal<string>('');
   readonly codeOtpLiaison = signal<string>('');
   readonly otpLiaisonEnvoye = signal<boolean>(false);
@@ -170,6 +176,10 @@ export class LoginComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((config) => {
         this.googleDevFallbackActif.set(config.devFallbackEnabled);
+        this.appleEnabled.set(config.appleEnabled);
+        this.appleClientId.set(config.appleClientId);
+        this.facebookEnabled.set(config.facebookEnabled);
+        this.facebookAppId.set(config.facebookAppId);
         if (config.googleEnabled && config.googleClientId) {
           this.googleSsoService
             .initialize(config.googleClientId)
@@ -576,6 +586,111 @@ export class LoginComponent implements OnInit {
           this.isSocialLoading.set(false);
           this.messageErreur.set(
             this.extraireMessageErreur(err, 'Impossible de se connecter via Google.')
+          );
+        },
+      });
+  }
+
+  connexionAvecApple(): void {
+    if (this.isSocialLoading() || this.chargement()) {
+      return;
+    }
+    this.messageErreur.set('');
+    this.messageInfo.set('');
+    this.isSocialLoading.set(true);
+
+    if (this.appleEnabled() && this.appleClientId()) {
+      this.socialProvidersSso
+        .signInWithApple(this.appleClientId())
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: (res) => this.finaliserConnexionProvider('APPLE', res.token, res.nom, res.prenom),
+          error: (err: unknown) => {
+            this.isSocialLoading.set(false);
+            this.messageErreur.set(
+              this.extraireMessageErreur(err, 'Connexion Sign in with Apple annulée ou indisponible.')
+            );
+          },
+        });
+      return;
+    }
+
+    if (this.googleDevFallbackActif()) {
+      this.finaliserConnexionProvider('APPLE');
+      return;
+    }
+
+    this.isSocialLoading.set(false);
+    this.messageErreur.set(
+      this.i18n.isEn()
+        ? 'Sign in with Apple is not configured yet on this server.'
+        : 'Sign in with Apple n’est pas encore configuré sur ce serveur.'
+    );
+  }
+
+  connexionAvecFacebook(): void {
+    if (this.isSocialLoading() || this.chargement()) {
+      return;
+    }
+    this.messageErreur.set('');
+    this.messageInfo.set('');
+    this.isSocialLoading.set(true);
+
+    if (this.facebookEnabled() && this.facebookAppId()) {
+      this.socialProvidersSso
+        .signInWithFacebook(this.facebookAppId())
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: (res) => this.finaliserConnexionProvider('FACEBOOK', res.token),
+          error: (err: unknown) => {
+            this.isSocialLoading.set(false);
+            this.messageErreur.set(
+              this.extraireMessageErreur(err, 'Connexion Facebook annulée ou indisponible.')
+            );
+          },
+        });
+      return;
+    }
+
+    if (this.googleDevFallbackActif()) {
+      this.finaliserConnexionProvider('FACEBOOK');
+      return;
+    }
+
+    this.isSocialLoading.set(false);
+    this.messageErreur.set(
+      this.i18n.isEn()
+        ? 'Facebook Login is not configured yet on this server.'
+        : 'Facebook Login n’est pas encore configuré sur ce serveur.'
+    );
+  }
+
+  private finaliserConnexionProvider(
+    provider: 'APPLE' | 'FACEBOOK',
+    token?: string,
+    nom?: string,
+    prenom?: string
+  ): void {
+    this.authService
+      .connexionSociale(provider, token ? { token, nom, prenom } : undefined)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (resultat) => {
+          this.isSocialLoading.set(false);
+          if (!resultat.succes) {
+            this.messageErreur.set(`Échec de la connexion avec ${provider}.`);
+            return;
+          }
+          if (resultat.telephoneRequis) {
+            this.etape.set('LIER_TELEPHONE');
+          } else {
+            this.naviguerApresConnexion();
+          }
+        },
+        error: (err: unknown) => {
+          this.isSocialLoading.set(false);
+          this.messageErreur.set(
+            this.extraireMessageErreur(err, `Impossible de se connecter via ${provider}.`)
           );
         },
       });

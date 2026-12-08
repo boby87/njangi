@@ -59,6 +59,18 @@ public class Paiement {
     @Column(name = "commentaire", columnDefinition = "TEXT")
     private String commentaire;
 
+    @Column(name = "devise_origine", nullable = false, length = 10)
+    private String deviseOrigine = "XAF";
+
+    @Column(name = "montant_devise_origine", precision = 15, scale = 2)
+    private BigDecimal montantDeviseOrigine;
+
+    @Column(name = "taux_change", precision = 12, scale = 4)
+    private BigDecimal tauxChange;
+
+    @Column(name = "stripe_session_id", length = 150)
+    private String stripeSessionId;
+
     @Column(name = "date_paiement", nullable = false)
     private LocalDateTime datePaiement;
 
@@ -222,6 +234,38 @@ public class Paiement {
 
     public void setCommentaire(String commentaire) {
         this.commentaire = commentaire;
+    }
+
+    public String getDeviseOrigine() {
+        return deviseOrigine;
+    }
+
+    public void setDeviseOrigine(String deviseOrigine) {
+        this.deviseOrigine = deviseOrigine != null ? deviseOrigine : "XAF";
+    }
+
+    public BigDecimal getMontantDeviseOrigine() {
+        return montantDeviseOrigine;
+    }
+
+    public void setMontantDeviseOrigine(BigDecimal montantDeviseOrigine) {
+        this.montantDeviseOrigine = montantDeviseOrigine;
+    }
+
+    public BigDecimal getTauxChange() {
+        return tauxChange;
+    }
+
+    public void setTauxChange(BigDecimal tauxChange) {
+        this.tauxChange = tauxChange;
+    }
+
+    public String getStripeSessionId() {
+        return stripeSessionId;
+    }
+
+    public void setStripeSessionId(String stripeSessionId) {
+        this.stripeSessionId = stripeSessionId;
     }
 
     public LocalDateTime getDatePaiement() {

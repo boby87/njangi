@@ -149,6 +149,10 @@ export interface SsoPublicConfig {
   googleEnabled: boolean;
   googleClientId: string;
   devFallbackEnabled: boolean;
+  appleEnabled: boolean;
+  appleClientId: string;
+  facebookEnabled: boolean;
+  facebookAppId: string;
 }
 
 export interface InscriptionPayload {
@@ -288,12 +292,20 @@ export class AuthService {
         googleEnabled: Boolean(res.data?.googleEnabled || environment.googleClientId),
         googleClientId: environment.googleClientId || res.data?.googleClientId || '',
         devFallbackEnabled: Boolean(res.data?.devFallbackEnabled),
+        appleEnabled: Boolean(res.data?.appleEnabled),
+        appleClientId: res.data?.appleClientId || '',
+        facebookEnabled: Boolean(res.data?.facebookEnabled),
+        facebookAppId: res.data?.facebookAppId || '',
       })),
       catchError(() =>
         of({
           googleEnabled: Boolean(environment.googleClientId),
           googleClientId: environment.googleClientId || '',
           devFallbackEnabled: !environment.production,
+          appleEnabled: false,
+          appleClientId: '',
+          facebookEnabled: false,
+          facebookAppId: '',
         })
       )
     );
@@ -320,13 +332,15 @@ export class AuthService {
   }
 
   connexionSociale(
-    provider: 'GOOGLE' | 'FACEBOOK',
+    provider: 'GOOGLE' | 'APPLE' | 'FACEBOOK',
     payload?: SocialLoginPayload
   ): Observable<{ succes: boolean; telephoneRequis: boolean }> {
     const body = payload?.token
       ? {
           provider,
           token: payload.token,
+          nom: payload.nom || undefined,
+          prenom: payload.prenom || undefined,
         }
       : {
           provider,

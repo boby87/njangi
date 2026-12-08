@@ -4,38 +4,45 @@ import com.njangi.finances.common.ApiResponse;
 import com.njangi.finances.paiement.dto.*;
 import com.njangi.finances.paiement.service.PaiementService;
 import com.njangi.finances.paiement.service.RecuPdfService;
+import com.njangi.finances.paiement.service.StripeDiasporaService;
 import com.njangi.finances.paiement.service.WebhookSignatureVerifier;
 import com.njangi.finances.security.FinancesRbacService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/paiements")
-@Tag(name = "Paiements & Caisse", description = "Règlements Cash avec preuve obligatoire, paiements Mobile Money MTN/Orange et webhooks idempotents")
+@Tag(name = "Paiements & Caisse", description = "Règlements Cash avec preuve obligatoire, Mobile Money MTN/Orange, Carte Diaspora Stripe et webhooks idempotents")
 public class PaiementController {
 
     private final PaiementService paiementService;
     private final FinancesRbacService rbacService;
     private final RecuPdfService recuPdfService;
     private final WebhookSignatureVerifier webhookSignatureVerifier;
+    private final StripeDiasporaService stripeDiasporaService;
 
+    @Autowired
     public PaiementController(PaiementService paiementService,
                               FinancesRbacService rbacService,
                               RecuPdfService recuPdfService,
-                              WebhookSignatureVerifier webhookSignatureVerifier) {
+                              WebhookSignatureVerifier webhookSignatureVerifier,
+                              StripeDiasporaService stripeDiasporaService) {
         this.paiementService = paiementService;
         this.rbacService = rbacService;
         this.recuPdfService = recuPdfService;
         this.webhookSignatureVerifier = webhookSignatureVerifier;
+        this.stripeDiasporaService = stripeDiasporaService;
     }
 
     @PostMapping("/cash")
@@ -67,6 +74,35 @@ public class PaiementController {
         PaiementDto dto = paiementService.initierPaiementMobileMoney(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success(dto, "Demande de paiement Mobile Money initiée avec succès"));
+    }
+
+    @GetMapping("/carte/devis")
+    @Operation(summary = "Calculer la conversion Diaspora EUR/USD/GBP/CAD -> XAF pour paiement par carte (F-07c)")
+    public ResponseEntity<ApiResponse<DevisCarteDiasporaDto>> calculerDevisCarte(
+            @RequestParam BigDecimal montantXaf,
+            @RequestParam(defaultValue = "EUR") String devise) {
+        DevisCarteDiasporaDto devis = stripeDiasporaService.calculerDevis(montantXaf, devise);
+        return ResponseEntity.ok(ApiResponse.success(devis));
+    }
+
+    @PostMapping("/carte/checkout")
+    @Operation(summary = "Initier un paiement carte bancaire Diaspora via Stripe Checkout (EUR/USD/GBP/CAD -> XAF)")
+    public ResponseEntity<ApiResponse<CheckoutCarteResponseDto>> initierCheckoutCarte(
+            @Valid @RequestBody InitierPaiementCarteRequest request) {
+        CheckoutCarteResponseDto res = stripeDiasporaService.initierCheckoutCarte(request);
+        String msg = res.modeSimulation()
+                ? "Paiement carte Diaspora enregistré (mode test : renseignez STRIPE_SECRET_KEY pour ouvrir Stripe Checkout)"
+                : "Session Stripe Checkout créée avec succès";
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(res, msg));
+    }
+
+    @PostMapping("/webhooks/stripe")
+    @Operation(summary = "Webhook officiel Stripe Checkout avec vérification HMAC-SHA256 Stripe-Signature")
+    public ResponseEntity<ApiResponse<PaiementDto>> traiterWebhookStripe(
+            @RequestBody String rawPayload,
+            @RequestHeader(value = "Stripe-Signature", required = false) String stripeSignature) {
+        PaiementDto dto = stripeDiasporaService.traiterWebhookStripe(rawPayload, stripeSignature);
+        return ResponseEntity.ok(ApiResponse.success(dto, "Webhook Stripe traité avec succès"));
     }
 
     @PostMapping("/webhooks/{operateur}")

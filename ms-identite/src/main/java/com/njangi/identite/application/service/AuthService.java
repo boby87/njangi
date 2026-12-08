@@ -248,7 +248,11 @@ public class AuthService {
         return new SsoPublicConfigDto(
                 socialTokenVerifier.isGoogleConfigured(),
                 socialTokenVerifier.getPrimaryGoogleClientId(),
-                socialTokenVerifier.isDevFallbackEnabled()
+                socialTokenVerifier.isDevFallbackEnabled(),
+                socialTokenVerifier.isAppleConfigured(),
+                socialTokenVerifier.getPrimaryAppleClientId(),
+                socialTokenVerifier.isFacebookConfigured(),
+                socialTokenVerifier.getFacebookAppId()
         );
     }
 

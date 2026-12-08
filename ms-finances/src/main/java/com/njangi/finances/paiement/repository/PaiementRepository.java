@@ -16,6 +16,8 @@ public interface PaiementRepository extends JpaRepository<Paiement, UUID> {
 
     Optional<Paiement> findByReference(String reference);
 
+    Optional<Paiement> findByStripeSessionId(String stripeSessionId);
+
     List<Paiement> findByCotisationId(UUID cotisationId);
 
     List<Paiement> findByMembreId(UUID membreId);

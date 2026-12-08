@@ -1,14 +1,16 @@
 import {
   Component,
   DestroyRef,
+  PLATFORM_ID,
   signal,
   computed,
+  effect,
   inject,
   ChangeDetectionStrategy,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TontineStateService } from '@core/services/tontine-state.service';
 import { AuthService } from '@core/services/auth.service';
@@ -19,12 +21,39 @@ import { TypeCotisation } from '@shared/models/cotisation.model';
 import { ProofPreviewComponent } from '@shared/ui/proof-preview/proof-preview.component';
 import { environment } from '../../../../environments/environment';
 
+type DeviseDiaspora = 'EUR' | 'USD' | 'GBP' | 'CAD';
+
 interface PreuveUploadResponse {
   nomFichier: string;
   url: string;
   contentType: string;
   tailleOctets: number;
 }
+
+interface DevisCarteDiaspora {
+  montantXaf: number;
+  deviseOrigine: DeviseDiaspora;
+  montantDeviseOrigine: number;
+  tauxChange: number;
+  stripeActif: boolean;
+}
+
+interface CheckoutCarteResponse {
+  paiement?: { id?: string; reference?: string };
+  deviseOrigine: string;
+  montantDeviseOrigine: number;
+  tauxChange: number;
+  stripeSessionId?: string;
+  checkoutUrl?: string;
+  modeSimulation: boolean;
+}
+
+const TAUX_DIASPORA_FALLBACK: Record<DeviseDiaspora, number> = {
+  EUR: 655.957,
+  USD: 605,
+  GBP: 770,
+  CAD: 440,
+};
 
 const MAX_PREUVE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
@@ -43,7 +72,9 @@ export class PaiementFormComponent {
   readonly i18n = inject(I18nService);
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly platformId = inject(PLATFORM_ID);
 
   readonly groupe = this.tontineService.groupeActif;
   readonly session = this.tontineService.sessionActive;
@@ -59,6 +90,10 @@ export class PaiementFormComponent {
       0
   );
   readonly modePaiement = signal<ModePaiement>('CASH');
+  readonly devisesDiaspora: ReadonlyArray<DeviseDiaspora> = ['EUR', 'USD', 'GBP', 'CAD'];
+  readonly deviseDiaspora = signal<DeviseDiaspora>('EUR');
+  readonly devisServeur = signal<DevisCarteDiaspora | null>(null);
+  readonly checkoutEnCours = signal<boolean>(false);
   readonly referenceTransaction = signal<string>('');
   readonly preuveRecuUrl = signal<string>(
     this.authService.estModeDemo()
@@ -72,6 +107,67 @@ export class PaiementFormComponent {
   readonly messageSucces = signal<string>('');
   readonly commentaire = signal<string>('Règlement séance ordinaire avec remise de reçu');
   readonly showProofModal = signal<boolean>(false);
+
+  readonly montantDeviseEstime = computed<number>(() => {
+    const serveur = this.devisServeur();
+    if (serveur && serveur.deviseOrigine === this.deviseDiaspora() && serveur.montantXaf === this.montantXaf()) {
+      return serveur.montantDeviseOrigine;
+    }
+    const taux = TAUX_DIASPORA_FALLBACK[this.deviseDiaspora()];
+    return Math.round((this.montantXaf() / taux) * 100) / 100;
+  });
+
+  readonly tauxChangeAffiche = computed<number>(() => {
+    const serveur = this.devisServeur();
+    if (serveur && serveur.deviseOrigine === this.deviseDiaspora()) {
+      return serveur.tauxChange;
+    }
+    return TAUX_DIASPORA_FALLBACK[this.deviseDiaspora()];
+  });
+
+  constructor() {
+    if (isPlatformBrowser(this.platformId)) {
+      const stripeStatus = this.route.snapshot.queryParamMap.get('stripe');
+      const ref = this.route.snapshot.queryParamMap.get('ref');
+      if (stripeStatus === 'success') {
+        this.messageSucces.set(
+          this.i18n.isEn()
+            ? `Diaspora card payment confirmed (${ref || 'Stripe'}). Your ledger is being updated.`
+            : `Paiement carte Diaspora confirmé (${ref || 'Stripe'}). Votre cotisation est en cours de validation.`
+        );
+      } else if (stripeStatus === 'cancel') {
+        this.uploadErreur.set(
+          this.i18n.isEn()
+            ? 'Stripe Checkout session was cancelled. No charge was made.'
+            : 'Paiement Stripe annulé. Aucun débit n’a été effectué.'
+        );
+      }
+    }
+
+    effect(() => {
+      const mode = this.modePaiement();
+      const montant = this.montantXaf();
+      const devise = this.deviseDiaspora();
+      if (!isPlatformBrowser(this.platformId) || mode !== 'CARTE_BANCAIRE' || montant < 500 || this.estModeDemo()) {
+        return;
+      }
+      this.http
+        .get<ApiResponse<DevisCarteDiaspora>>(
+          `${environment.apiUrl}/paiements/carte/devis?montantXaf=${montant}&devise=${devise}`
+        )
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: (res) => {
+            if (res?.data) {
+              this.devisServeur.set(res.data);
+            }
+          },
+          error: () => {
+            // Fallback local BEAC affiché automatiquement
+          },
+        });
+    });
+  }
 
   // Validation réactive avec computed()
   // RÈGLE OBLIGATOIRE GEMINI.md : pour le CASH, la preuve (reçu signé téléversé) est obligatoire !
@@ -117,7 +213,13 @@ export class PaiementFormComponent {
       this.referenceTransaction.set('MTN-' + Date.now().toString().substring(6));
     } else if (mode === 'ORANGE_MONEY') {
       this.referenceTransaction.set('OM-' + Date.now().toString().substring(6));
+    } else if (mode === 'CARTE_BANCAIRE') {
+      this.referenceTransaction.set('CARD-' + Date.now().toString().substring(6));
     }
+  }
+
+  onDeviseDiasporaChange(devise: DeviseDiaspora): void {
+    this.deviseDiaspora.set(devise);
   }
 
   onRefInput(event: Event): void {
@@ -199,7 +301,12 @@ export class PaiementFormComponent {
   }
 
   onSubmit(): void {
-    if (!this.isValid()) {
+    if (!this.isValid() || this.checkoutEnCours()) {
+      return;
+    }
+
+    if (this.modePaiement() === 'CARTE_BANCAIRE' && !this.estModeDemo()) {
+      this.lancerCheckoutStripeDiaspora();
       return;
     }
 
@@ -220,6 +327,56 @@ export class PaiementFormComponent {
       'Paiement enregistré avec succès ! Quittance et preuve certifiée inscrites au registre.'
     );
     setTimeout(() => this.router.navigate(['/dashboard']), 900);
+  }
+
+  private lancerCheckoutStripeDiaspora(): void {
+    const cotisationOuverte = this.tontineService
+      .cotisations()
+      .find((c) => c.groupeId === this.groupe().id && c.membreId === this.membreId() && c.statut !== 'PAYE');
+    const cotisationId = cotisationOuverte?.id || this.session()?.id || this.groupe().id;
+
+    this.checkoutEnCours.set(true);
+    this.uploadErreur.set('');
+    this.messageSucces.set('');
+
+    const origin = isPlatformBrowser(this.platformId) ? window.location.origin : '';
+    this.http
+      .post<ApiResponse<CheckoutCarteResponse>>(`${environment.apiUrl}/paiements/carte/checkout`, {
+        cotisationId,
+        membreId: this.membreId(),
+        groupeId: this.groupe().id,
+        montantXaf: this.montantXaf(),
+        devise: this.deviseDiaspora(),
+        cleIdempotence: `card-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`,
+        emailPayeur: this.authService.utilisateur().email || undefined,
+        successUrl: origin ? `${origin}/paiements?stripe=success` : undefined,
+        cancelUrl: origin ? `${origin}/paiements?stripe=cancel` : undefined,
+        commentaire: this.commentaire(),
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => {
+          this.checkoutEnCours.set(false);
+          const data = res?.data;
+          if (data?.checkoutUrl && isPlatformBrowser(this.platformId)) {
+            window.location.href = data.checkoutUrl;
+            return;
+          }
+          this.messageSucces.set(
+            res?.message ||
+              `Paiement Diaspora initié (${data?.montantDeviseOrigine ?? this.montantDeviseEstime()} ${this.deviseDiaspora()} = ${this.montantXaf().toLocaleString('fr-FR')} XAF).`
+          );
+          this.tontineService.chargerDonneesGroupe(this.groupe().id);
+        },
+        error: (err: { error?: { detail?: string; message?: string }; message?: string }) => {
+          this.checkoutEnCours.set(false);
+          this.uploadErreur.set(
+            err?.error?.detail ||
+              err?.error?.message ||
+              'Impossible d’initier le paiement par carte Diaspora.'
+          );
+        },
+      });
   }
 
   onAnnuler(): void {

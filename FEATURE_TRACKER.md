@@ -37,7 +37,7 @@
 | **F-01b** | Vérification KYC (upload CNI/Passeport) | P2 | `✅ Fait` | `✅ Fait` | Migration `V4__kyc_documents.sql` (`ms-identite` DDD hexagonal), validation magic-bytes (JPEG/PNG/PDF max 5 Mo), empreinte SHA-256, masquage numéro, volume `identite_kyc` & workflow bureau dans `/profil` ✅ |
 | **F-02a** | Connexion Email & mot de passe + OTP (Email/SMS) + Mot de passe oublié | P0 | `✅ Fait` | `✅ Fait` | Connexion Email/Mot de passe, OTP Email via SMTP HTML (`ms-engagement`), réinitialisation `/mot-de-passe/oublie` & `/reinitialiser`, code dev `123456` désactivable (`NJANGI_OTP_ALLOW_DEV_CODE`) ✅ ; reste : vrai fournisseur SMS Cameroun |
 | **F-02b** | Connexion SSO **Google OIDC** | P0 | `✅ Fait` | `✅ Fait` | Vérification cryptographique RS256 JWKS (`GoogleOidcTokenVerifierAdapter`) + GIS Web + liaison téléphone OTP en 2 étapes ✅ |
-| **F-02c** | Autres SSO (Facebook / Apple / Microsoft) | P2 | `🟡 Partiel` | `⬜ À faire` | Port hexagonal `SocialTokenVerifierPort` prêt ; implémenter adaptateurs Graph API / Apple OIDC si besoin |
+| **F-02c** | Autres SSO (Apple Sign-In OIDC / Facebook Graph API) | P2 | `✅ Fait` | `✅ Fait` | Adaptateur `GoogleOidcTokenVerifierAdapter` étendu (Apple RS256 JWKS `appleid.apple.com` + Facebook `debug_token`/`/me`), `/api/v1/auth/social/config`, `SocialProvidersSsoService` RxJS et boutons Apple/Facebook dans `/login` ✅ |
 | **F-02d** | Déconnexion auto après inactivité + Refresh Token | P1 | `✅ Fait` | `✅ Fait` | Refresh Token rotatif hashé SHA-256 (`V2__refresh_tokens.sql`, détection réutilisation, `/api/v1/auth/refresh`, `/deconnexion`), refresh auto 401 dans `authInterceptor` + `InactivityService` RxJS (15 min + bandeau 60s) ✅ |
 
 ### 3.2 Groupes, Rôles, Sessions & Mandats (`ms-gouvernance` · `ms-identite`)
@@ -56,7 +56,7 @@
 |---|---|---|---|---|---|
 | **F-07a** | Paiement Cash par Trésorier + preuve photo obligatoire | P0 | `✅ Fait` | `✅ Fait` | Règle métier + transaction ACID + upload multipart sécurisé (`/api/v1/paiements/preuves/upload`, MIME/magic-bytes, max 5 Mo, volume persistant `finances_uploads`) & aperçu Web ✅ |
 | **F-07b** | Intégration réelle **MTN MoMo Cameroun** & **Orange Money** | P0 | `🟡 Partiel` | `🟡 Partiel` | Clé d'idempotence + webhooks prêts dans `ms-finances` ; brancher les APIs opérateurs réelles (Collections / Disbursements MTN MoMo & Orange Money WebPay + vérification signature webhook) |
-| **F-07c** | Paiement carte bancaire Diaspora (Stripe / CinetPay) | P2 | `⬜ À faire` | `⬜ À faire` | Adaptateur paiement carte pour membres de la diaspora (EUR/USD → XAF) |
+| **F-07c** | Paiement carte bancaire Diaspora (Stripe EUR/USD/GBP/CAD → XAF) | P2 | `✅ Fait` | `✅ Fait` | Migration `V3__paiement_carte_diaspora.sql`, `StripeDiasporaService` (parité BEAC `655.957` EUR/XAF + USD/GBP/CAD, Checkout Session idempotente, webhook officiel `Stripe-Signature` HMAC-SHA256) & sélecteur Diaspora dans `/paiements` ✅ |
 | **F-07d** | Reçu numérique PDF certifié par paiement | P1 | `✅ Fait` | `✅ Fait` | OpenPDF (`GET /api/v1/paiements/{id}/recu-pdf`) avec empreinte SHA-256 + boutons téléchargement Web Trésorier & Membre ✅ |
 | **F-08** | Suivi des cotisations multi-caisses (Pot, Secours, Réserve) | P0 | `✅ Fait` | `✅ Fait` | Statuts `EN_ATTENTE`→`PENALISE` ✅ + génération auto en début de séance via Kafka `REUNION_DEMARREE` (`GouvernanceEventsConsumer`) & `/reunion/{id}/generer-auto` + bouton Web ✅ |
 | **F-09** | Gestion des pénalités (barèmes, auto/manuel, historique) | P0 | `✅ Fait` | `✅ Fait` | Barèmes + sanction auto sur retard + règlement ACID ✅ |

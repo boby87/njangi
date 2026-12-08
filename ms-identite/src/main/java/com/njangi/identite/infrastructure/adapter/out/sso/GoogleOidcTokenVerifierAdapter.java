@@ -12,13 +12,17 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
- * Adaptateur sortant vérifiant cryptographiquement les Google ID Tokens (OIDC JWT RS256)
- * via le jeu de clés publiques JWKS de Google (https://www.googleapis.com/oauth2/v3/certs).
+ * Adaptateur sortant SSO multi-fournisseurs (F-02b / F-02c) :
+ * - GOOGLE : vérification cryptographique OIDC RS256 via JWKS Google
+ * - APPLE  : vérification cryptographique OIDC RS256 via JWKS Apple (appleid.apple.com/auth/keys)
+ * - FACEBOOK : vérification du jeton d'accès auprès de Facebook Graph API (+ debug_token si appSecret défini)
  */
 @Component
 @EnableConfigurationProperties(SsoProperties.class)
@@ -27,19 +31,37 @@ public class GoogleOidcTokenVerifierAdapter implements SocialTokenVerifierPort {
     private static final Logger log = LoggerFactory.getLogger(GoogleOidcTokenVerifierAdapter.class);
 
     private final SsoProperties properties;
+    private final RestClient restClient;
     private volatile JwtDecoder googleJwtDecoder;
+    private volatile JwtDecoder appleJwtDecoder;
 
     @Autowired
     public GoogleOidcTokenVerifierAdapter(SsoProperties properties) {
         this.properties = properties;
+        this.restClient = RestClient.builder().build();
     }
 
     /**
-     * Constructeur dédié aux tests unitaires permettant d'injecter un JwtDecoder RSA en mémoire.
+     * Constructeur dédié aux tests unitaires permettant d'injecter un JwtDecoder RSA Google en mémoire.
      */
     public GoogleOidcTokenVerifierAdapter(SsoProperties properties, JwtDecoder customGoogleDecoder) {
         this.properties = properties;
+        this.restClient = RestClient.builder().build();
         this.googleJwtDecoder = customGoogleDecoder;
+    }
+
+    /**
+     * Constructeur dédié aux tests unitaires permettant d'injecter des JwtDecoder RSA Google et Apple en mémoire.
+     */
+    public GoogleOidcTokenVerifierAdapter(
+            SsoProperties properties,
+            JwtDecoder customGoogleDecoder,
+            JwtDecoder customAppleDecoder
+    ) {
+        this.properties = properties;
+        this.restClient = RestClient.builder().build();
+        this.googleJwtDecoder = customGoogleDecoder;
+        this.appleJwtDecoder = customAppleDecoder;
     }
 
     @Override
@@ -53,22 +75,14 @@ public class GoogleOidcTokenVerifierAdapter implements SocialTokenVerifierPort {
             String fallbackPhotoUrl
     ) {
         String normalizedProvider = provider == null ? "" : provider.trim().toUpperCase(Locale.ROOT);
-        if (!"GOOGLE".equals(normalizedProvider) && !"FACEBOOK".equals(normalizedProvider)) {
-            throw new BusinessException("Fournisseur SSO non supporté : " + provider + ". Utilisez 'GOOGLE'.");
-        }
-
-        if ("GOOGLE".equals(normalizedProvider)) {
-            return verifyGoogle(token, fallbackProviderId, fallbackEmail, fallbackNom, fallbackPrenom, fallbackPhotoUrl);
-        }
-
-        return handleDevFallbackOnly(
-                normalizedProvider,
-                fallbackProviderId,
-                fallbackEmail,
-                fallbackNom,
-                fallbackPrenom,
-                fallbackPhotoUrl
-        );
+        return switch (normalizedProvider) {
+            case "GOOGLE" -> verifyGoogle(token, fallbackProviderId, fallbackEmail, fallbackNom, fallbackPrenom, fallbackPhotoUrl);
+            case "APPLE" -> verifyApple(token, fallbackProviderId, fallbackEmail, fallbackNom, fallbackPrenom, fallbackPhotoUrl);
+            case "FACEBOOK" -> verifyFacebook(token, fallbackProviderId, fallbackEmail, fallbackNom, fallbackPrenom, fallbackPhotoUrl);
+            default -> throw new BusinessException(
+                    "Fournisseur SSO non supporté : " + provider + ". Utilisez 'GOOGLE', 'APPLE' ou 'FACEBOOK'."
+            );
+        };
     }
 
     @Override
@@ -79,6 +93,26 @@ public class GoogleOidcTokenVerifierAdapter implements SocialTokenVerifierPort {
     @Override
     public String getPrimaryGoogleClientId() {
         return properties.getGoogle().resolvePrimaryWebClientId();
+    }
+
+    @Override
+    public boolean isAppleConfigured() {
+        return !properties.getApple().resolveAllClientIds().isEmpty();
+    }
+
+    @Override
+    public String getPrimaryAppleClientId() {
+        return properties.getApple().resolvePrimaryClientId();
+    }
+
+    @Override
+    public boolean isFacebookConfigured() {
+        return properties.getFacebook().isConfigured();
+    }
+
+    @Override
+    public String getFacebookAppId() {
+        return properties.getFacebook().getAppId() != null ? properties.getFacebook().getAppId().trim() : "";
     }
 
     @Override
@@ -97,7 +131,6 @@ public class GoogleOidcTokenVerifierAdapter implements SocialTokenVerifierPort {
         List<String> allowedClientIds = properties.getGoogle().resolveAllClientIds();
         boolean hasToken = idToken != null && !idToken.isBlank();
 
-        // Si un token est fourni et Google est configuré (ou même sans clientId en mode strict) → vérification cryptographique
         if (hasToken && (!allowedClientIds.isEmpty() || !properties.isAllowDevFallback())) {
             if (allowedClientIds.isEmpty()) {
                 throw new BusinessException(
@@ -107,12 +140,10 @@ public class GoogleOidcTokenVerifierAdapter implements SocialTokenVerifierPort {
             return decodeAndValidateGoogleIdToken(idToken.trim(), allowedClientIds);
         }
 
-        // Si Google est configuré, exiger impérativement un vrai ID token Google
         if (!allowedClientIds.isEmpty()) {
             throw new BusinessException("Le jeton Google ID Token (credential) est obligatoire.");
         }
 
-        // Aucun GOOGLE_CLIENT_ID configuré : fallback autorisé uniquement si allowDevFallback=true
         return handleDevFallbackOnly(
                 "GOOGLE",
                 fallbackProviderId,
@@ -121,6 +152,137 @@ public class GoogleOidcTokenVerifierAdapter implements SocialTokenVerifierPort {
                 fallbackPrenom,
                 fallbackPhotoUrl
         );
+    }
+
+    private SocialUserProfile verifyApple(
+            String idToken,
+            String fallbackProviderId,
+            String fallbackEmail,
+            String fallbackNom,
+            String fallbackPrenom,
+            String fallbackPhotoUrl
+    ) {
+        List<String> allowedClientIds = properties.getApple().resolveAllClientIds();
+        boolean hasToken = idToken != null && !idToken.isBlank();
+
+        if (hasToken && (!allowedClientIds.isEmpty() || !properties.isAllowDevFallback())) {
+            if (allowedClientIds.isEmpty()) {
+                throw new BusinessException(
+                        "Sign in with Apple n'est pas encore configuré sur le serveur (variable APPLE_SERVICE_ID manquante)."
+                );
+            }
+            return decodeAndValidateAppleIdToken(idToken.trim(), allowedClientIds, fallbackNom, fallbackPrenom);
+        }
+
+        if (!allowedClientIds.isEmpty()) {
+            throw new BusinessException("Le jeton Apple ID Token (identityToken) est obligatoire.");
+        }
+
+        return handleDevFallbackOnly(
+                "APPLE",
+                fallbackProviderId,
+                fallbackEmail,
+                fallbackNom,
+                fallbackPrenom,
+                fallbackPhotoUrl
+        );
+    }
+
+    @SuppressWarnings("unchecked")
+    private SocialUserProfile verifyFacebook(
+            String accessToken,
+            String fallbackProviderId,
+            String fallbackEmail,
+            String fallbackNom,
+            String fallbackPrenom,
+            String fallbackPhotoUrl
+    ) {
+        SsoProperties.FacebookProperties fb = properties.getFacebook();
+        boolean hasToken = accessToken != null && !accessToken.isBlank();
+
+        if (hasToken && (fb.isConfigured() || !properties.isAllowDevFallback())) {
+            if (!fb.isConfigured()) {
+                throw new BusinessException(
+                        "Facebook Login n'est pas encore configuré sur le serveur (variable FACEBOOK_APP_ID manquante)."
+                );
+            }
+            String token = accessToken.trim();
+            if (fb.getAppSecret() != null && !fb.getAppSecret().isBlank()) {
+                verifierFacebookAppToken(fb, token);
+            }
+
+            try {
+                Map<String, Object> profile = restClient.get()
+                        .uri(fb.getGraphBaseUrl() + "/me?fields=id,email,first_name,last_name,name,picture.type(large)&access_token={token}", token)
+                        .retrieve()
+                        .body(Map.class);
+                if (profile == null || profile.get("id") == null) {
+                    throw new BusinessException("Impossible de récupérer votre profil Facebook.");
+                }
+                String sub = profile.get("id").toString();
+                String email = profile.get("email") != null ? profile.get("email").toString() : null;
+                String firstName = profile.get("first_name") != null ? profile.get("first_name").toString() : fallbackPrenom;
+                String lastName = profile.get("last_name") != null ? profile.get("last_name").toString() : fallbackNom;
+                String photoUrl = extractFacebookPictureUrl(profile.get("picture"));
+
+                return new SocialUserProfile(
+                        "FACEBOOK",
+                        sub,
+                        email,
+                        email != null && !email.isBlank(),
+                        lastName != null && !lastName.isBlank() ? lastName : "Njangi",
+                        firstName != null && !firstName.isBlank() ? firstName : "Membre",
+                        photoUrl
+                );
+            } catch (BusinessException ex) {
+                throw ex;
+            } catch (Exception ex) {
+                log.warn("Échec vérification Facebook Graph API : {}", ex.getMessage());
+                throw new BusinessException("Jeton Facebook invalide ou expiré. Veuillez vous reconnecter via Facebook.");
+            }
+        }
+
+        if (fb.isConfigured()) {
+            throw new BusinessException("Le jeton Facebook Access Token est obligatoire.");
+        }
+
+        return handleDevFallbackOnly(
+                "FACEBOOK",
+                fallbackProviderId,
+                fallbackEmail,
+                fallbackNom,
+                fallbackPrenom,
+                fallbackPhotoUrl
+        );
+    }
+
+    @SuppressWarnings("unchecked")
+    private void verifierFacebookAppToken(SsoProperties.FacebookProperties fb, String userAccessToken) {
+        try {
+            String appToken = fb.getAppId().trim() + "|" + fb.getAppSecret().trim();
+            Map<String, Object> resp = restClient.get()
+                    .uri(fb.getGraphBaseUrl() + "/debug_token?input_token={input}&access_token={app}", userAccessToken, appToken)
+                    .retrieve()
+                    .body(Map.class);
+            Object dataObj = resp != null ? resp.get("data") : null;
+            if (!(dataObj instanceof Map<?, ?> data)
+                    || !Boolean.TRUE.equals(data.get("is_valid"))
+                    || !fb.getAppId().trim().equals(String.valueOf(data.get("app_id")))) {
+                throw new BusinessException("Ce jeton Facebook n'est pas valide pour l'application Njangi.");
+            }
+        } catch (BusinessException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            log.warn("Échec debug_token Facebook : {}", ex.getMessage());
+            throw new BusinessException("Impossible de vérifier l'authenticité du jeton Facebook.");
+        }
+    }
+
+    private String extractFacebookPictureUrl(Object pictureObj) {
+        if (pictureObj instanceof Map<?, ?> pic && pic.get("data") instanceof Map<?, ?> data && data.get("url") != null) {
+            return data.get("url").toString();
+        }
+        return null;
     }
 
     private SocialUserProfile decodeAndValidateGoogleIdToken(String idToken, List<String> allowedClientIds) {
@@ -132,7 +294,6 @@ public class GoogleOidcTokenVerifierAdapter implements SocialTokenVerifierPort {
             throw new BusinessException("Jeton Google invalide ou expiré. Veuillez vous reconnecter via Google.");
         }
 
-        // 1. Validation de l'émetteur (iss)
         String issuer = jwt.getIssuer() != null ? jwt.getIssuer().toString() : jwt.getClaimAsString("iss");
         List<String> allowedIssuers = properties.getGoogle().getIssuers();
         if (issuer == null || !allowedIssuers.contains(issuer)) {
@@ -140,7 +301,6 @@ public class GoogleOidcTokenVerifierAdapter implements SocialTokenVerifierPort {
             throw new BusinessException("Émetteur du jeton Google non autorisé.");
         }
 
-        // 2. Validation stricte de l'audience (aud) contre les Client IDs Njangi (Web / Android)
         List<String> audiences = jwt.getAudience();
         boolean audienceValide = audiences != null && audiences.stream().anyMatch(allowedClientIds::contains);
         if (!audienceValide) {
@@ -148,7 +308,6 @@ public class GoogleOidcTokenVerifierAdapter implements SocialTokenVerifierPort {
             throw new BusinessException("Ce jeton Google n'a pas été émis pour l'application Njangi.");
         }
 
-        // 3. Extraction sécurisée des claims certifiés par Google
         String sub = jwt.getSubject();
         if (sub == null || sub.isBlank()) {
             throw new BusinessException("Identifiant utilisateur (sub) absent du jeton Google.");
@@ -183,6 +342,58 @@ public class GoogleOidcTokenVerifierAdapter implements SocialTokenVerifierPort {
         );
     }
 
+    private SocialUserProfile decodeAndValidateAppleIdToken(
+            String idToken,
+            List<String> allowedClientIds,
+            String fallbackNom,
+            String fallbackPrenom
+    ) {
+        Jwt jwt;
+        try {
+            jwt = getOrCreateAppleDecoder().decode(idToken);
+        } catch (JwtException ex) {
+            log.warn("Échec de validation cryptographique du Apple ID Token : {}", ex.getMessage());
+            throw new BusinessException("Jeton Apple invalide ou expiré. Veuillez vous reconnecter via Apple.");
+        }
+
+        String issuer = jwt.getIssuer() != null ? jwt.getIssuer().toString() : jwt.getClaimAsString("iss");
+        String expectedIssuer = properties.getApple().getIssuer();
+        if (issuer == null || !expectedIssuer.equals(issuer)) {
+            log.warn("Issuer Apple non autorisé : {}", issuer);
+            throw new BusinessException("Émetteur du jeton Apple non autorisé.");
+        }
+
+        List<String> audiences = jwt.getAudience();
+        boolean audienceValide = audiences != null && audiences.stream().anyMatch(allowedClientIds::contains);
+        if (!audienceValide) {
+            log.warn("Audience Apple invalide : aud={}, attendus={}", audiences, allowedClientIds);
+            throw new BusinessException("Ce jeton Apple n'a pas été émis pour l'application Njangi.");
+        }
+
+        String sub = jwt.getSubject();
+        if (sub == null || sub.isBlank()) {
+            throw new BusinessException("Identifiant utilisateur (sub) absent du jeton Apple.");
+        }
+
+        String email = jwt.getClaimAsString("email");
+        Object emailVerifiedRaw = jwt.getClaim("email_verified");
+        boolean emailVerified = Boolean.TRUE.equals(emailVerifiedRaw)
+                || "true".equalsIgnoreCase(String.valueOf(emailVerifiedRaw));
+
+        String nom = fallbackNom != null && !fallbackNom.isBlank() ? fallbackNom.trim() : "Njangi";
+        String prenom = fallbackPrenom != null && !fallbackPrenom.isBlank() ? fallbackPrenom.trim() : "Membre";
+
+        return new SocialUserProfile(
+                "APPLE",
+                sub,
+                email,
+                emailVerified,
+                nom,
+                prenom,
+                null
+        );
+    }
+
     private SocialUserProfile handleDevFallbackOnly(
             String provider,
             String fallbackProviderId,
@@ -193,7 +404,7 @@ public class GoogleOidcTokenVerifierAdapter implements SocialTokenVerifierPort {
     ) {
         if (!properties.isAllowDevFallback()) {
             throw new BusinessException(
-                    "Authentification SSO " + provider + " non configurée. Définissez GOOGLE_CLIENT_ID sur le serveur."
+                    "Authentification SSO " + provider + " non configurée sur le serveur."
             );
         }
         if (fallbackProviderId == null || fallbackProviderId.isBlank()) {
@@ -222,6 +433,20 @@ public class GoogleOidcTokenVerifierAdapter implements SocialTokenVerifierPort {
                 if (decoder == null) {
                     decoder = NimbusJwtDecoder.withJwkSetUri(properties.getGoogle().getJwkSetUri()).build();
                     this.googleJwtDecoder = decoder;
+                }
+            }
+        }
+        return decoder;
+    }
+
+    private JwtDecoder getOrCreateAppleDecoder() {
+        JwtDecoder decoder = this.appleJwtDecoder;
+        if (decoder == null) {
+            synchronized (this) {
+                decoder = this.appleJwtDecoder;
+                if (decoder == null) {
+                    decoder = NimbusJwtDecoder.withJwkSetUri(properties.getApple().getJwkSetUri()).build();
+                    this.appleJwtDecoder = decoder;
                 }
             }
         }
