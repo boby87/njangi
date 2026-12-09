@@ -214,6 +214,38 @@ public class AuthService {
         return toDto(u);
     }
 
+    @Transactional
+    public UtilisateurDto mettreAJourProfil(UUID userId, MettreAJourProfilRequest request) {
+        Utilisateur u = utilisateurRepository.trouverParId(userId)
+                .orElseThrow(() -> new NotFoundException("Utilisateur introuvable avec l'ID : " + userId));
+
+        if (u.isSuspendu()) {
+            throw new BusinessException("Ce compte est suspendu.");
+        }
+
+        String prenom = request.prenom() != null ? request.prenom().trim() : "";
+        String nom = request.nom() != null ? request.nom().trim() : "";
+        if (prenom.isBlank() || nom.isBlank()) {
+            throw new IllegalArgumentException("Le prénom et le nom sont obligatoires.");
+        }
+
+        String photoUrl = request.photoUrl() != null ? request.photoUrl().trim() : "";
+        if (!photoUrl.isEmpty() && !photoUrl.startsWith("https://") && !photoUrl.startsWith("http://")) {
+            throw new IllegalArgumentException("L'URL de la photo doit commencer par https:// ou http://.");
+        }
+
+        u.setPrenom(prenom);
+        u.setNom(nom);
+        u.setVille(request.ville() != null && !request.ville().isBlank() ? request.ville().trim() : null);
+        u.setPays(request.pays() != null && !request.pays().isBlank() ? request.pays().trim() : null);
+        u.setPhotoUrl(photoUrl.isEmpty() ? null : photoUrl);
+        u.setModifieLe(LocalDateTime.now());
+
+        Utilisateur saved = utilisateurRepository.sauvegarder(u);
+        log.info("Profil utilisateur mis à jour : ID={}, NomComplet={}", saved.getId(), saved.getNomComplet());
+        return toDto(saved);
+    }
+
     @Transactional(readOnly = true)
     public List<UtilisateurDto> trouverUtilisateursParIds(Collection<UUID> ids) {
         if (ids == null || ids.isEmpty()) {

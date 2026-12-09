@@ -136,6 +136,14 @@ interface BackendAdhesionGroupeDto {
   dateAdhesion?: string;
 }
 
+export interface MiseAJourProfilPayload {
+  prenom: string;
+  nom: string;
+  ville?: string;
+  pays?: string;
+  photoUrl?: string;
+}
+
 export interface SocialLoginPayload {
   token?: string;
   providerId?: string;
@@ -364,6 +372,62 @@ export class AuthService {
           return this.finaliserAuthentification(data).pipe(
             map((succes) => ({ succes, telephoneRequis }))
           );
+        })
+      );
+  }
+
+  mettreAJourProfil(payload: MiseAJourProfilPayload): Observable<boolean> {
+    const cleanPayload = {
+      prenom: payload.prenom.trim(),
+      nom: payload.nom.trim(),
+      ville: payload.ville?.trim() || undefined,
+      pays: payload.pays?.trim() || undefined,
+      photoUrl: payload.photoUrl?.trim() || undefined,
+    };
+
+    if (this.estModeDemo()) {
+      this.session.update((current) => {
+        const updated: UtilisateurSession = {
+          ...current,
+          membre: {
+            ...current.membre,
+            prenom: cleanPayload.prenom,
+            nom: cleanPayload.nom,
+            ville: cleanPayload.ville ?? '',
+            pays: cleanPayload.pays || current.membre.pays,
+            avatarUrl: cleanPayload.photoUrl || current.membre.avatarUrl,
+          },
+        };
+        this.sauvegarderSession(updated);
+        return updated;
+      });
+      return of(true);
+    }
+
+    return this.http
+      .put<ApiResponse<BackendUtilisateurDto>>(`${this.authUrl}/moi`, cleanPayload)
+      .pipe(
+        map((res) => {
+          const data = res?.data;
+          this.session.update((current) => {
+            const membreMaj = data
+              ? this.mapperUtilisateurVersMembre(data)
+              : {
+                  ...current.membre,
+                  prenom: cleanPayload.prenom,
+                  nom: cleanPayload.nom,
+                  ville: cleanPayload.ville ?? '',
+                  pays: cleanPayload.pays || current.membre.pays,
+                  avatarUrl: cleanPayload.photoUrl || current.membre.avatarUrl,
+                };
+            const updated: UtilisateurSession = {
+              ...current,
+              membre: membreMaj,
+            };
+            this.sauvegarderSession(updated);
+            return updated;
+          });
+          return true;
         })
       );
   }

@@ -439,4 +439,34 @@ class AuthServiceTest {
         assertEquals("ghislain@kopsdev.com", result.get(0).email());
         assertEquals("Alice", result.get(1).prenom());
     }
+
+    @Test
+    @DisplayName("Mise à jour du profil utilisateur (prénom, nom, ville, pays, photo) et rejet URL non HTTP(S)")
+    void testMettreAJourProfil() {
+        UUID userId = UUID.randomUUID();
+        Utilisateur u = new Utilisateur();
+        u.setId(userId);
+        u.setPrenom("Ancien");
+        u.setNom("Nom");
+        u.setStatut(StatutUtilisateur.ACTIF);
+
+        when(utilisateurRepository.trouverParId(userId)).thenReturn(Optional.of(u));
+        when(utilisateurRepository.sauvegarder(any(Utilisateur.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UtilisateurDto updated = authService.mettreAJourProfil(
+                userId,
+                new MettreAJourProfilRequest("Ghislain", "Fokou", "Douala", "Cameroun", "https://njangi.kopsdev.com/icon-192.png")
+        );
+
+        assertEquals("Ghislain", updated.prenom());
+        assertEquals("Fokou", updated.nom());
+        assertEquals("Douala", updated.ville());
+        assertEquals("Cameroun", updated.pays());
+        assertEquals("https://njangi.kopsdev.com/icon-192.png", updated.photoUrl());
+
+        assertThrows(IllegalArgumentException.class, () -> authService.mettreAJourProfil(
+                userId,
+                new MettreAJourProfilRequest("Ghislain", "Fokou", "Douala", "Cameroun", "javascript:alert(1)")
+        ));
+    }
 }

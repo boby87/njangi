@@ -131,6 +131,27 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success(dto));
     }
 
+    @PutMapping({"/moi", "/me"})
+    @Operation(summary = "Mettre à jour le profil de l'utilisateur connecté", description = "Modifie le prénom, nom, ville, pays et l'URL de photo de l'utilisateur connecté")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Profil mis à jour avec succès"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Données de profil invalides"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Utilisateur introuvable")
+    })
+    public ResponseEntity<ApiResponse<UtilisateurDto>> mettreAJourMoi(
+            @RequestHeader(value = "X-User-Id", required = false) UUID headerUserId,
+            @RequestHeader(value = "Authorization", required = false) String authHeader,
+            @Valid @RequestBody MettreAJourProfilRequest request
+    ) {
+        UUID effectiveId = resolveUserId(headerUserId, authHeader);
+        if (effectiveId == null) {
+            throw new IllegalArgumentException("Identifiant utilisateur manquant (en-tête X-User-Id ou Authorization Bearer requis)");
+        }
+
+        UtilisateurDto dto = authService.mettreAJourProfil(effectiveId, request);
+        return ResponseEntity.ok(ApiResponse.success("Profil mis à jour avec succès", dto));
+    }
+
     @PostMapping("/utilisateurs/batch")
     @Operation(summary = "Résoudre plusieurs profils utilisateurs par IDs", description = "Retourne les informations de profil (prénom, nom, email, téléphone, photo) d'une liste d'utilisateurs Njangi")
     public ResponseEntity<ApiResponse<List<UtilisateurDto>>> utilisateursParIds(

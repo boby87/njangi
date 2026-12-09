@@ -43,6 +43,17 @@ export class ProfilComponent implements OnInit {
   readonly groupes = this.tontineService.groupes;
   readonly estModeDemo = this.authService.estModeDemo;
 
+  // Signal Form pur pour l'édition du profil (prénom, nom, ville, pays, photo)
+  readonly editionProfilOuverte = signal<boolean>(false);
+  readonly prenomEdit = signal<string>('');
+  readonly nomEdit = signal<string>('');
+  readonly villeEdit = signal<string>('');
+  readonly paysEdit = signal<string>('');
+  readonly photoUrlEdit = signal<string>('');
+  readonly profilEnvoiEnCours = signal<boolean>(false);
+  readonly messageProfilSucces = signal<string>('');
+  readonly messageProfilErreur = signal<string>('');
+
   // Signal Form pur pour lier / confirmer le numéro Mobile Money par OTP
   readonly telephoneInput = signal<string>('');
   readonly otpInput = signal<string>('');
@@ -91,6 +102,14 @@ export class ProfilComponent implements OnInit {
 
   readonly isOtpValide = computed<boolean>(() => this.otpInput().trim().length === 6);
 
+  readonly isProfilEditValide = computed<boolean>(() => {
+    const prenomOk = this.prenomEdit().trim().length >= 2;
+    const nomOk = this.nomEdit().trim().length >= 2;
+    const url = this.photoUrlEdit().trim();
+    const urlOk = url.length === 0 || url.startsWith('https://') || url.startsWith('http://');
+    return prenomOk && nomOk && urlOk;
+  });
+
   readonly mesGroupesAvecRole = computed(() => {
     const adhs = this.adhesions();
     return this.groupes().map((g) => {
@@ -101,6 +120,87 @@ export class ProfilComponent implements OnInit {
       };
     });
   });
+
+  ouvrirEditionProfil(): void {
+    const u = this.utilisateur();
+    this.prenomEdit.set(u.prenom || '');
+    this.nomEdit.set(u.nom || '');
+    this.villeEdit.set(u.ville || '');
+    this.paysEdit.set(u.pays || 'Cameroun');
+    this.photoUrlEdit.set(
+      u.avatarUrl && !u.avatarUrl.startsWith('data:') && !u.avatarUrl.includes('ui-avatars.com')
+        ? u.avatarUrl
+        : ''
+    );
+    this.messageProfilSucces.set('');
+    this.messageProfilErreur.set('');
+    this.editionProfilOuverte.set(true);
+  }
+
+  fermerEditionProfil(): void {
+    this.editionProfilOuverte.set(false);
+    this.messageProfilErreur.set('');
+  }
+
+  onPrenomEditInput(event: Event): void {
+    this.prenomEdit.set((event.target as HTMLInputElement | null)?.value ?? '');
+  }
+
+  onNomEditInput(event: Event): void {
+    this.nomEdit.set((event.target as HTMLInputElement | null)?.value ?? '');
+  }
+
+  onVilleEditInput(event: Event): void {
+    this.villeEdit.set((event.target as HTMLInputElement | null)?.value ?? '');
+  }
+
+  onPaysEditInput(event: Event): void {
+    this.paysEdit.set((event.target as HTMLInputElement | null)?.value ?? '');
+  }
+
+  onPhotoUrlEditInput(event: Event): void {
+    this.photoUrlEdit.set((event.target as HTMLInputElement | null)?.value ?? '');
+  }
+
+  enregistrerProfil(event: Event): void {
+    event.preventDefault();
+    if (!this.isProfilEditValide() || this.profilEnvoiEnCours()) {
+      return;
+    }
+
+    this.profilEnvoiEnCours.set(true);
+    this.messageProfilSucces.set('');
+    this.messageProfilErreur.set('');
+
+    this.authService
+      .mettreAJourProfil({
+        prenom: this.prenomEdit(),
+        nom: this.nomEdit(),
+        ville: this.villeEdit(),
+        pays: this.paysEdit(),
+        photoUrl: this.photoUrlEdit(),
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.profilEnvoiEnCours.set(false);
+          this.editionProfilOuverte.set(false);
+          this.messageProfilSucces.set(
+            this.i18n.isEn()
+              ? 'Your profile has been updated successfully.'
+              : 'Votre profil a été mis à jour avec succès.'
+          );
+        },
+        error: () => {
+          this.profilEnvoiEnCours.set(false);
+          this.messageProfilErreur.set(
+            this.i18n.isEn()
+              ? 'Unable to save profile changes. Check your fields.'
+              : 'Impossible d’enregistrer les modifications du profil. Vérifiez vos champs.'
+          );
+        },
+      });
+  }
 
   demanderOtpTelephone(estRenvoi = false): void {
     if (!this.isTelephoneValide() || this.chargement()) {

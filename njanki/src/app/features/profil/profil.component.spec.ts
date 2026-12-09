@@ -41,4 +41,23 @@ describe('ProfilComponent', () => {
     expect(comp.otpEnvoye()).toBe(false);
     expect(comp.otpInput()).toBe('');
   });
+
+  it('valide le formulaire d edition de profil (prenom, nom et URL photo securisee)', () => {
+    const fixture = TestBed.createComponent(ProfilComponent);
+    const comp = fixture.componentInstance;
+
+    comp.ouvrirEditionProfil();
+    expect(comp.editionProfilOuverte()).toBe(true);
+
+    comp.prenomEdit.set('G');
+    comp.nomEdit.set('Fokou');
+    expect(comp.isProfilEditValide()).toBe(false);
+
+    comp.prenomEdit.set('Ghislain');
+    comp.photoUrlEdit.set('javascript:alert(1)');
+    expect(comp.isProfilEditValide()).toBe(false);
+
+    comp.photoUrlEdit.set('https://njangi.kopsdev.com/icon-192.png');
+    expect(comp.isProfilEditValide()).toBe(true);
+  });
 });
