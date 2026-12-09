@@ -132,6 +132,22 @@
         <span>{{ i18n.t('sidebar.contributions') }}</span>
       </a>
 
+      <!-- Prêts & Cassation, Parts Multiples & Enchères (Njangi V2 : F-26, F-27, F-28) -->
+      <a 
+        routerLink="/njangi-avance" 
+        routerLinkActive="bg-emerald-600/20 text-emerald-300 border-emerald-500/40"
+        class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/60 border border-transparent transition-all group">
+        <div class="flex items-center gap-3">
+          <span class="p-1 rounded-lg bg-slate-800 group-hover:bg-slate-700 text-slate-300 group-hover:text-amber-400 transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path>
+            </svg>
+          </span>
+          <span>{{ i18n.t('sidebar.njangiV2') }}</span>
+        </div>
+        <span class="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">V2</span>
+      </a>
+
       <!-- Caisse & Paiements -->
       <a 
         routerLink="/paiements" 

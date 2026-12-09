@@ -19,7 +19,7 @@
 | **Authentification & SSO (`F-01`–`F-02`)** | `✅ Fait` | Google Sign-In OIDC RS256 Prod + Branding publié ✅, Apple/Facebook SSO ✅, Email SMTP + WhatsApp Cloud API OTP + bouton renvoi 60s ✅, Rate-limiting anti-abus Gateway/ms-identite & invalidation après 5 essais ✅, KYC upload ✅ |
 | **Groupes, Sessions & Mandats (`F-03`–`F-06`)** | `✅ Fait` | CRUD groupes/sessions/mandats/démotion créateur ✅, invitations `/rejoindre/:code` ✅, tirage au sort cryptographique `SecureRandom` & échange de tour (`F-06`) ✅ |
 | **Cotisations, Paiements & Pot (`F-07`–`F-11`)** | `🟡 Partiel` | ACID Cash + preuve upload ✅, reçu PDF SHA-256 ✅, génération auto sur `REUNION_DEMARREE` (`F-08`) ✅, frais de gestion + accusé réception pot (`F-10`) ✅ ; reste : connecteurs live MTN MoMo / Orange Money |
-| **Social Njangi (`F-12`–`F-14`)** | `✅ Fait` | Multi-cotisations + collectes événementielles à montant libre (`F-12`) ✅, PV PDF officiel (`F-13`) ✅, Chat de groupe temps réel, annonces épinglées & partage de documents (`F-14`) ✅ |
+| **Social Njangi (`F-12`–`F-14`, `F-26`–`F-28`)** | `✅ Fait` | Multi-cotisations + collectes libres (`F-12`) ✅, PV PDF (`F-13`) ✅, Chat (`F-14`) ✅, **Prêts & Cassation (`F-26`)**, **Parts multiples / Demi-parts (`F-27`)**, **Vente de la bouffe / Enchères (`F-28`)** ✅ |
 | **Notifications (`F-15`–`F-17`)** | `✅ Fait` | Kafka consumer + In-App DB + Push Web/FCM (`F-15`) ✅ + **Meta WhatsApp Cloud API** OTP & rappels (`F-16`) ✅ + SMTP réel & rappels programmés J-3/J+2 (`F-17`) ✅ |
 | **Dashboards & Statistiques (`F-18`–`F-22`)** | `✅ Fait` | 6 vues par rôle (dont **Auditeur** `F-21b`) + **Page dédiée `/mon-etat` (Mon État & Relevé Personnel** multi-caisses, reste dû, pénalités, assiduité, export CSV & impression A4 PDF) ✅ + exports groupe CSV/PDF SHA-256 (`F-22`) ✅ |
 | **Sécurité, RGPD & Prod LuxVps (`F-23`–`F-25`)** | `✅ Fait` | TLS 1.3 Caddy LuxVps (`njangi.kopsdev.com`) ✅, CI/CD GitHub Actions ✅, RBAC serveur (`F-23d`) ✅, 2FA OTP (`F-23b`) ✅, Audit log SHA-256 (`F-23c`) ✅, RGPD (`F-24`) ✅, Mode Clair WCAG AA & i18n FR/EN (`F-25`) ✅ |
@@ -105,6 +105,14 @@
 | **F-23d** | Contrôle RBAC fin côté microservices (rôle par groupe via `X-User-Id`) | P0 | `✅ Fait` | `RbacGouvernanceService` (`ms-gouvernance`) + `FinancesRbacService` via Eureka (`ms-finances`) avec RFC 9457 HTTP 403 ✅ |
 | **F-24** | Conformité RGPD (consentement CGU, export données, suppression compte) | P1 | `✅ Fait` | Migration `V3__rgpd_consentement.sql`, endpoints `ms-identite` (`/api/v1/auth/rgpd/export`, `/consentement`, `/compte` avec anonymisation PII + révocation Refresh Tokens), page bilingue `/legal`, case CGU obligatoire à l'inscription et contrôles RGPD dans `/profil` ✅ |
 | **F-25** | Accessibilité WCAG 2.1 AA + i18n FR/EN + Mode Clair/Sombre | P1 | `✅ Fait` | `ThemeService` (mode clair plein soleil haut contraste `html.theme-light` WCAG 2.1 AA) + `I18nService` (sélecteur FR/EN réactif Signals intégré sur toutes les pages métier, 6 vues dashboard, groupes, membres, séances, cotisations, pot, paiements, pénalités, chat, stats, profil & `/legal`) ✅ |
+
+### 3.9 Pratiques Avancées du Njangi Camerounais — V2 (`ms-finances` · `/njangi-avance`)
+
+| ID | Fonctionnalité | Priorité | Backend | Web (`njanki/`) | Détails |
+|---|---|---|---|---|---|
+| **F-26** | Prêts / Crédits sur la caisse & Cassation de fin d'année | P1 | `✅ Fait` | `✅ Fait` | Migration `V4__pratiques_njangi_v2.sql` (`finances.pret_caisse`), API `/api/v1/cotisations/prets/**` (octroi ACID, remboursements partiels/totaux, bilan de Cassation au prorata des parts) & onglet Prêts/Cassation dans `/njangi-avance` ✅ |
+| **F-27** | Parts multiples & Demi-parts (« avoir 2 noms ») | P1 | `✅ Fait` | `✅ Fait` | Table `finances.part_membre`, API `/api/v1/cotisations/parts/**` (`0.5` à `10.0` parts, co-titulaire demi-part, calcul auto cotisation par séance & quote-part cassation) & onglet Parts dans `/njangi-avance` ✅ |
+| **F-28** | Tontine aux enchères (« vente de la bouffe ») | P1 | `✅ Fait` | `✅ Fait` | Tables `finances.enchere_pot` & `finances.offre_enchere`, API `/api/v1/cotisations/encheres/**` (ouverture, enchères croissantes horodatées, adjudication nette & reversement intérêt en cassation) & onglet Enchères dans `/njangi-avance` ✅ |
 
 ---
 

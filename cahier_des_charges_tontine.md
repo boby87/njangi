@@ -1,8 +1,8 @@
 # Cahier des Charges — Application de Tontine Camerounaise (Njangi)
 
-**Version :** 2.0  
-**Date :** 21 novembre 2026  
-**Statut :** Validé — Architecture consolidée (4 microservices métier)
+**Version :** 2.1  
+**Date :** 9 décembre 2026  
+**Statut :** Validé — Architecture consolidée (4 microservices métier + Pratiques Njangi V2)
 
 ---
 
@@ -248,6 +248,24 @@ Chaque utilisateur dispose d'un **tableau de bord personnalisé** qui s'adapte s
 - Support des grandes tailles de police
 - Contraste suffisant pour les environnements lumineux (usage extérieur)
 - Interface utilisable avec une connexion internet faible (mode offline partiel)
+
+---
+
+### 3.9 Pratiques avancées du Njangi camerounais (V2)
+
+**F-26 — Prêts / Crédits sur la caisse & « Cassation » de fin de session**
+- Octroi de prêts aux membres depuis la caisse de réserve/épargne avec taux d'intérêt mensuel configurable (ex. 5 %/mois), durée en mois et garant/avaliste optionnel
+- Calcul automatique des intérêts dus, du montant total à rembourser et suivi des remboursements partiels ou totaux (`ACTIF`, `REMBOURSE`, `EN_RETARD`)
+- **Cassation de fin de session** : consolidation automatique des bénéfices (intérêts des prêts + intérêts des enchères adjugées) et calcul transparent de la quote-part revenant à chaque membre au prorata de ses parts
+
+**F-27 — Parts multiples & Demi-parts (« avoir 2 noms »)**
+- Attribution d'un nombre de parts configurable par membre dans un groupe (`0,5` demi-part partagée avec co-titulaire optionnel, `1,0` part standard, `1,5`, `2,0`, etc.)
+- Ajustement automatique du montant de cotisation dû par séance (`montantBase × nombreParts`) et de la clé de répartition à la cassation
+
+**F-28 — Tontine aux enchères (« vente de la bouffe »)**
+- Ouverture d'une vente aux enchères sur le pot du jour avec montant du pot et mise minimale (taux plancher en XAF)
+- Enchères en direct par les membres (validation stricte d'offre croissante inférieure au pot) avec historique immuable des offres
+- Adjudication par le bureau : attribution au plus offrant, calcul du net versé au gagnant (`montantPot - meilleureOffre`) et affectation de l'intérêt acquis à la caisse de cassation
 
 ---
 

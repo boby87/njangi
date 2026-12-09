@@ -1,0 +1,791 @@
+<div class="space-y-6 pb-12">
+
+  <!-- En-tête de la page Njangi V2 -->
+  <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-slate-900/70 border border-slate-800 rounded-2xl p-6">
+    <div class="space-y-1.5">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30">
+          Njangi V2 · Cameroun
+        </span>
+        @if (hasGroupes()) {
+          <app-role-badge [role]="roleActif()" />
+        }
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+        {{ i18n.isEn() ? 'Loans, Multiple Shares & Pot Auctions' : 'Prêts & Cassation, Parts Multiples & Enchères' }}
+      </h1>
+      <p class="text-sm text-slate-300 max-w-3xl">
+        {{ i18n.isEn()
+          ? 'Advanced Cameroonian Njangi practices: treasury loans with end-of-session Cassation profit sharing (F-26), multiple/half shares (F-27), and live pot bidding (F-28).'
+          : 'Pratiques avancées des tontines camerounaises : prêts sur la caisse avec Cassation de fin de session (F-26), parts multiples & demi-parts « 2 noms » (F-27) et vente de la bouffe aux enchères (F-28).' }}
+      </p>
+    </div>
+
+    @if (hasGroupes()) {
+      <div class="flex flex-wrap items-center gap-3 shrink-0">
+        <div class="px-4 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800 text-right">
+          <p class="text-[11px] uppercase tracking-wider text-slate-400">
+            {{ i18n.isEn() ? 'Cassation Profit Pool' : 'Bénéfices Cassation' }}
+          </p>
+          <p class="text-lg font-extrabold text-emerald-400">
+            {{ (cassation()?.totalBeneficesDistribuablesXaf ?? 0).toLocaleString('fr-FR') }} XAF
+          </p>
+        </div>
+      </div>
+    }
+  </div>
+
+  @if (!hasGroupes()) {
+    <div class="p-8 rounded-2xl bg-slate-900/70 border border-slate-800 text-center space-y-3">
+      <p class="text-base font-semibold text-white">
+        {{ i18n.isEn() ? 'No active group selected' : 'Aucune tontine active sélectionnée' }}
+      </p>
+      <p class="text-sm text-slate-300">
+        {{ i18n.isEn() ? 'Create or join a tontine group to manage loans, shares, and auctions.' : 'Créez ou rejoignez une tontine pour accéder aux prêts, parts multiples et enchères.' }}
+      </p>
+      <a
+        routerLink="/groupes/creer"
+        class="inline-flex items-center px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition-colors">
+        {{ i18n.t('sidebar.createGroup') }}
+      </a>
+    </div>
+  } @else {
+
+    <!-- Bandeaux de feedback -->
+    @if (messageSucces()) {
+      <div class="p-4 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 text-sm font-medium flex items-center justify-between">
+        <span>✓ {{ messageSucces() }}</span>
+      </div>
+    }
+    @if (messageErreur()) {
+      <div class="p-4 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-200 text-sm font-medium">
+        ✕ {{ messageErreur() }}
+      </div>
+    }
+
+    <!-- Barre d'onglets F-26 / F-27 / F-28 -->
+    <div class="flex flex-wrap gap-2 border-b border-slate-800 pb-3" role="tablist">
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="ongletActif() === 'PRETS'"
+        (click)="choisirOnglet('PRETS')"
+        class="px-4 py-2.5 rounded-xl text-sm font-semibold border transition-all flex items-center gap-2"
+        [class]="ongletActif() === 'PRETS'
+          ? 'bg-emerald-600/20 text-emerald-300 border-emerald-500/50'
+          : 'bg-slate-900/60 text-slate-300 border-slate-800 hover:text-white hover:bg-slate-800/70'">
+        <span>🏦 {{ i18n.isEn() ? 'Loans & Cassation' : 'Prêts & Cassation' }}</span>
+        <span class="px-1.5 py-0.5 text-[11px] rounded-full bg-slate-950/70 text-slate-200">{{ pretsActifsCount() }}</span>
+      </button>
+
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="ongletActif() === 'PARTS'"
+        (click)="choisirOnglet('PARTS')"
+        class="px-4 py-2.5 rounded-xl text-sm font-semibold border transition-all flex items-center gap-2"
+        [class]="ongletActif() === 'PARTS'
+          ? 'bg-emerald-600/20 text-emerald-300 border-emerald-500/50'
+          : 'bg-slate-900/60 text-slate-300 border-slate-800 hover:text-white hover:bg-slate-800/70'">
+        <span>👥 {{ i18n.isEn() ? 'Shares & Half-Shares' : 'Parts & Demi-parts (2 noms)' }}</span>
+        <span class="px-1.5 py-0.5 text-[11px] rounded-full bg-slate-950/70 text-slate-200">{{ totalPartsActives() }}</span>
+      </button>
+
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="ongletActif() === 'ENCHERES'"
+        (click)="choisirOnglet('ENCHERES')"
+        class="px-4 py-2.5 rounded-xl text-sm font-semibold border transition-all flex items-center gap-2"
+        [class]="ongletActif() === 'ENCHERES'
+          ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
+          : 'bg-slate-900/60 text-slate-300 border-slate-800 hover:text-white hover:bg-slate-800/70'">
+        <span>🔨 {{ i18n.isEn() ? 'Pot Auctions' : 'Enchères (Vente de la bouffe)' }}</span>
+        @if (encheresOuvertesCount() > 0) {
+          <span class="px-1.5 py-0.5 text-[11px] rounded-full bg-amber-500/30 text-amber-200 font-bold">
+            {{ encheresOuvertesCount() }} Live
+          </span>
+        }
+      </button>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- ONGLET 1 : F-26 PRÊTS SUR CAISSE & CASSATION                        -->
+    <!-- =================================================================== -->
+    @if (ongletActif() === 'PRETS') {
+      <div class="space-y-6">
+        <!-- Cartes KPI Cassation -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-800">
+            <p class="text-xs text-slate-400">{{ i18n.isEn() ? 'Active Loan Balance' : 'Encours prêts à recouvrer' }}</p>
+            <p class="text-xl font-extrabold text-amber-300 mt-1">
+              {{ (cassation()?.totalEncoursPretsXaf ?? 0).toLocaleString('fr-FR') }} XAF
+            </p>
+          </div>
+          <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-800">
+            <p class="text-xs text-slate-400">{{ i18n.isEn() ? 'Loan Interests' : 'Intérêts des prêts' }}</p>
+            <p class="text-xl font-extrabold text-emerald-400 mt-1">
+              +{{ (cassation()?.totalInteretsPretsXaf ?? 0).toLocaleString('fr-FR') }} XAF
+            </p>
+          </div>
+          <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-800">
+            <p class="text-xs text-slate-400">{{ i18n.isEn() ? 'Auction Interests' : 'Intérêts des enchères' }}</p>
+            <p class="text-xl font-extrabold text-sky-400 mt-1">
+              +{{ (cassation()?.totalInteretsEncheresXaf ?? 0).toLocaleString('fr-FR') }} XAF
+            </p>
+          </div>
+          <div class="p-4 rounded-2xl bg-emerald-950/30 border border-emerald-500/40">
+            <p class="text-xs text-emerald-300 font-semibold">{{ i18n.isEn() ? 'Distributable Cassation' : 'Cagnotte Cassation à partager' }}</p>
+            <p class="text-xl font-extrabold text-white mt-1">
+              {{ (cassation()?.totalBeneficesDistribuablesXaf ?? 0).toLocaleString('fr-FR') }} XAF
+            </p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <!-- Formulaire Octroi de Prêt (Bureau uniquement) -->
+          @if (peutGererBureau()) {
+            <form (submit)="soumettrePret($event)" class="p-5 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-4 h-fit">
+              <div>
+                <h2 class="text-base font-bold text-white">
+                  {{ i18n.isEn() ? 'Grant a Treasury Loan' : 'Accorder un prêt sur la caisse' }}
+                </h2>
+                <p class="text-xs text-slate-400 mt-0.5">
+                  {{ i18n.isEn() ? 'Interest is automatically calculated and added to Cassation.' : 'Les intérêts générés alimentent automatiquement la Cassation de fin de session.' }}
+                </p>
+              </div>
+
+              <div class="space-y-1">
+                <label class="text-xs font-semibold text-slate-200" for="pret-emprunteur">
+                  {{ i18n.isEn() ? 'Borrower' : 'Membre emprunteur' }}
+                </label>
+                <select
+                  id="pret-emprunteur"
+                  [value]="pretEmprunteurId()"
+                  (change)="onPretEmprunteurChange($event)"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-500 focus:outline-none">
+                  @for (m of membresDisponibles(); track m.id) {
+                    <option [value]="m.id">{{ m.nomComplet }}</option>
+                  }
+                </select>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div class="space-y-1">
+                  <label class="text-xs font-semibold text-slate-200" for="pret-montant">
+                    {{ i18n.isEn() ? 'Principal (XAF)' : 'Montant (XAF)' }}
+                  </label>
+                  <input
+                    id="pret-montant"
+                    type="number"
+                    min="1000"
+                    step="1000"
+                    [value]="pretMontantStr()"
+                    (input)="onPretMontantInput($event)"
+                    class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-500 focus:outline-none" />
+                </div>
+
+                <div class="space-y-1">
+                  <label class="text-xs font-semibold text-slate-200" for="pret-taux">
+                    {{ i18n.isEn() ? 'Monthly Rate (%)' : 'Taux mensuel (%)' }}
+                  </label>
+                  <input
+                    id="pret-taux"
+                    type="number"
+                    min="0"
+                    max="50"
+                    step="0.5"
+                    [value]="pretTauxStr()"
+                    (input)="onPretTauxInput($event)"
+                    class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-500 focus:outline-none" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div class="space-y-1">
+                  <label class="text-xs font-semibold text-slate-200" for="pret-duree">
+                    {{ i18n.isEn() ? 'Duration (months)' : 'Durée (mois)' }}
+                  </label>
+                  <input
+                    id="pret-duree"
+                    type="number"
+                    min="1"
+                    max="24"
+                    [value]="pretDureeStr()"
+                    (input)="onPretDureeInput($event)"
+                    class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-500 focus:outline-none" />
+                </div>
+
+                <div class="space-y-1">
+                  <label class="text-xs font-semibold text-slate-200" for="pret-garant">
+                    {{ i18n.isEn() ? 'Guarantor (optional)' : 'Avaliseur / Garant' }}
+                  </label>
+                  <input
+                    id="pret-garant"
+                    type="text"
+                    [value]="pretGarantNom()"
+                    (input)="onPretGarantInput($event)"
+                    placeholder="Ex. Jean-Paul Mbarga"
+                    class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none" />
+                </div>
+              </div>
+
+              <div class="space-y-1">
+                <label class="text-xs font-semibold text-slate-200" for="pret-motif">
+                  {{ i18n.isEn() ? 'Purpose (optional)' : 'Motif du prêt (optionnel)' }}
+                </label>
+                <input
+                  id="pret-motif"
+                  type="text"
+                  [value]="pretMotif()"
+                  (input)="onPretMotifInput($event)"
+                  placeholder="Ex. Fonds de commerce, scolarité..."
+                  class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none" />
+              </div>
+
+              <!-- Simulation live -->
+              <div class="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1.5 text-xs">
+                <div class="flex justify-between text-slate-300">
+                  <span>{{ i18n.isEn() ? 'Computed interests' : 'Intérêts calculés' }}</span>
+                  <span class="font-bold text-emerald-400">+{{ pretInteretsEstimes().toLocaleString('fr-FR') }} XAF</span>
+                </div>
+                <div class="flex justify-between text-white font-bold pt-1 border-t border-slate-800">
+                  <span>{{ i18n.isEn() ? 'Total due at maturity' : 'Total à rembourser' }}</span>
+                  <span>{{ pretTotalDuEstime().toLocaleString('fr-FR') }} XAF</span>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                [disabled]="!pretFormValide() || actionEnCours()"
+                class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-bold transition-colors">
+                {{ i18n.isEn() ? 'Approve & Disburse Loan' : 'Accorder ce prêt' }}
+              </button>
+            </form>
+          }
+
+          <!-- Liste des prêts + Tableau de Cassation -->
+          <div class="space-y-6" [class]="peutGererBureau() ? 'xl:col-span-2' : 'xl:col-span-3'">
+            <div class="p-5 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-4">
+              <div class="flex items-center justify-between">
+                <h2 class="text-base font-bold text-white">
+                  {{ i18n.isEn() ? 'Treasury Loans Register' : 'Registre des prêts sur la caisse' }}
+                </h2>
+                <span class="text-xs text-slate-400">{{ prets().length }} {{ i18n.isEn() ? 'record(s)' : 'dossier(s)' }}</span>
+              </div>
+
+              @if (prets().length === 0) {
+                <p class="text-sm text-slate-400 py-6 text-center">
+                  {{ i18n.isEn() ? 'No loans granted yet in this group.' : 'Aucun prêt accordé pour le moment dans cette tontine.' }}
+                </p>
+              } @else {
+                <div class="space-y-3">
+                  @for (pret of prets(); track pret.id) {
+                    <div class="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3">
+                      <div class="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <div class="flex items-center gap-2">
+                            <span class="font-bold text-white text-sm">{{ pret.emprunteurNom }}</span>
+                            <span
+                              class="px-2 py-0.5 rounded-full text-[11px] font-bold"
+                              [class]="pret.statut === 'REMBOURSE'
+                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                                : pret.statut === 'EN_RETARD'
+                                  ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                                  : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'">
+                              {{ libelleStatutPret(pret.statut) }}
+                            </span>
+                          </div>
+                          <p class="text-xs text-slate-400 mt-0.5">
+                            {{ pret.tauxInteretMensuel }}%/mois · {{ pret.dureeMois }} mois · Échéance {{ pret.dateEcheance }}
+                            @if (pret.garantNom) {
+                              · Garant : <span class="text-slate-200">{{ pret.garantNom }}</span>
+                            }
+                          </p>
+                          @if (pret.motif) {
+                            <p class="text-xs text-slate-300 italic mt-1">« {{ pret.motif }} »</p>
+                          }
+                        </div>
+
+                        <div class="text-right">
+                          <app-amount-badge [amount]="pret.montantTotalDuXaf" size="sm" />
+                          <p class="text-[11px] text-slate-400 mt-0.5">
+                            Principal {{ pret.montantPrincipalXaf.toLocaleString('fr-FR') }} + Intérêts {{ pret.montantInteretsXaf.toLocaleString('fr-FR') }}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800/80 text-xs">
+                        <div class="flex flex-wrap gap-4">
+                          <span class="text-emerald-300">
+                            {{ i18n.isEn() ? 'Repaid:' : 'Remboursé :' }}
+                            <strong>{{ pret.montantRembourseXaf.toLocaleString('fr-FR') }} XAF</strong>
+                          </span>
+                          <span class="text-amber-300">
+                            {{ i18n.isEn() ? 'Remaining:' : 'Reste dû :' }}
+                            <strong>{{ pret.resteAPayerXaf.toLocaleString('fr-FR') }} XAF</strong>
+                          </span>
+                        </div>
+
+                        @if (peutGererBureau() && pret.statut !== 'REMBOURSE' && pret.statut !== 'ANNULE') {
+                          @if (pretRemboursementId() === pret.id) {
+                            <div class="flex items-center gap-2">
+                              <input
+                                type="number"
+                                min="100"
+                                [max]="pret.resteAPayerXaf"
+                                [value]="pretRemboursementMontantStr()"
+                                (input)="onRemboursementMontantInput($event)"
+                                class="w-32 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-600 text-xs text-white" />
+                              <button
+                                type="button"
+                                (click)="confirmerRemboursement(pret)"
+                                [disabled]="actionEnCours()"
+                                class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">
+                                {{ i18n.isEn() ? 'Confirm' : 'Valider' }}
+                              </button>
+                              <button
+                                type="button"
+                                (click)="annulerRemboursement()"
+                                class="px-2 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white">
+                                ✕
+                              </button>
+                            </div>
+                          } @else {
+                            <button
+                              type="button"
+                              (click)="ouvrirRemboursement(pret)"
+                              class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 font-semibold transition-colors">
+                              + {{ i18n.isEn() ? 'Record Repayment' : 'Enregistrer un remboursement' }}
+                            </button>
+                          }
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+
+            <!-- Tableau de répartition de la Cassation -->
+            <div class="p-5 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-base font-bold text-white">
+                    🎉 {{ i18n.isEn() ? 'End-of-Session Cassation Distribution' : 'Simulation de la Cassation (Partage des bénéfices)' }}
+                  </h2>
+                  <p class="text-xs text-slate-400">
+                    {{ i18n.isEn()
+                      ? 'Loan interests + auction interests split proportionally to each member\'s shares.'
+                      : 'Intérêts des prêts + intérêts des enchères répartis automatiquement au prorata des parts (F-27).' }}
+                  </p>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-xs font-bold text-emerald-300">
+                  {{ (cassation()?.totalPartsGroupe ?? 0) }} {{ i18n.isEn() ? 'total share(s)' : 'part(s) au total' }}
+                </span>
+              </div>
+
+              @if (!cassation() || cassation()!.repartitionMembres.length === 0) {
+                <p class="text-sm text-slate-400 py-4 text-center">
+                  {{ i18n.isEn()
+                    ? 'Assign member shares in the "Shares & Half-Shares" tab to compute the Cassation breakdown.'
+                    : 'Définissez les parts des membres dans l’onglet « Parts & Demi-parts » pour calculer la répartition exacte.' }}
+                </p>
+              } @else {
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left text-sm">
+                    <thead>
+                      <tr class="border-b border-slate-800 text-xs text-slate-400 uppercase">
+                        <th class="py-2 pr-4">{{ i18n.isEn() ? 'Member' : 'Membre' }}</th>
+                        <th class="py-2 px-3 text-center">{{ i18n.isEn() ? 'Shares' : 'Parts' }}</th>
+                        <th class="py-2 px-3 text-center">{{ i18n.isEn() ? 'Weight' : 'Poids' }}</th>
+                        <th class="py-2 pl-3 text-right">{{ i18n.isEn() ? 'Cassation Payout' : 'Bénéfice Cassation' }}</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-800/70">
+                      @for (q of cassation()!.repartitionMembres; track q.membreId) {
+                        <tr class="hover:bg-slate-800/30">
+                          <td class="py-2.5 pr-4 font-semibold text-white">{{ q.membreNom }}</td>
+                          <td class="py-2.5 px-3 text-center text-slate-200">{{ q.nombreParts }}</td>
+                          <td class="py-2.5 px-3 text-center text-slate-300">{{ q.pourcentageParts }}%</td>
+                          <td class="py-2.5 pl-3 text-right font-extrabold text-emerald-400">
+                            +{{ q.beneficeAttribueXaf.toLocaleString('fr-FR') }} XAF
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- =================================================================== -->
+    <!-- ONGLET 2 : F-27 PARTS MULTIPLES & DEMI-PARTS (« 2 NOMS »)           -->
+    <!-- =================================================================== -->
+    @if (ongletActif() === 'PARTS') {
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        @if (peutGererBureau()) {
+          <form (submit)="soumettrePart($event)" class="p-5 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-4 h-fit">
+            <div>
+              <h2 class="text-base font-bold text-white">
+                {{ i18n.isEn() ? 'Assign Member Shares' : 'Attribuer des parts à un membre' }}
+              </h2>
+              <p class="text-xs text-slate-400 mt-0.5">
+                {{ i18n.isEn()
+                  ? 'Supports 0.5 (half-share), 1, 1.5, 2 (« 2 noms ») up to 10 shares.'
+                  : 'Prend en charge les demi-parts (0,5), parts simples (1) et parts multiples (2 noms, 3 noms...).' }}
+              </p>
+            </div>
+
+            <div class="space-y-1">
+              <label class="text-xs font-semibold text-slate-200" for="part-membre">
+                {{ i18n.isEn() ? 'Member' : 'Membre' }}
+              </label>
+              <select
+                id="part-membre"
+                [value]="partMembreId()"
+                (change)="onPartMembreChange($event)"
+                class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-500 focus:outline-none">
+                @for (m of membresDisponibles(); track m.id) {
+                  <option [value]="m.id">{{ m.nomComplet }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="space-y-2">
+              <label class="text-xs font-semibold text-slate-200" for="part-nombre">
+                {{ i18n.isEn() ? 'Number of shares (step 0.5)' : 'Nombre de parts (pas de 0,5)' }}
+              </label>
+              <div class="flex flex-wrap gap-1.5">
+                @for (preset of presetsParts; track preset) {
+                  <button
+                    type="button"
+                    (click)="choisirPresetPart(preset)"
+                    class="px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors"
+                    [class]="partNombre() === preset
+                      ? 'bg-emerald-600/30 border-emerald-400 text-emerald-200'
+                      : 'bg-slate-950 border-slate-700 text-slate-300 hover:text-white'">
+                    {{ preset === 0.5 ? '½ (0.5)' : preset }}
+                  </button>
+                }
+              </div>
+              <input
+                id="part-nombre"
+                type="number"
+                min="0.5"
+                max="10"
+                step="0.5"
+                [value]="partNombreStr()"
+                (input)="onPartNombreInput($event)"
+                class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-500 focus:outline-none" />
+              @if (!partEstDemiOuMultipleValide()) {
+                <p class="text-xs text-rose-400">
+                  {{ i18n.isEn() ? 'Must be a multiple of 0.5 between 0.5 and 10.' : 'Doit être un multiple de 0,5 entre 0,5 et 10.' }}
+                </p>
+              }
+            </div>
+
+            <div class="space-y-1">
+              <label class="text-xs font-semibold text-slate-200" for="part-cotitulaire">
+                {{ i18n.isEn() ? 'Co-holder name (for half-share)' : 'Co-titulaire / Binôme (si demi-part 0,5)' }}
+              </label>
+              <input
+                id="part-cotitulaire"
+                type="text"
+                [value]="partCoTitulaire()"
+                (input)="onPartCoTitulaireInput($event)"
+                placeholder="Ex. Estelle Tchoumi"
+                class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none" />
+            </div>
+
+            <div class="space-y-1">
+              <label class="text-xs font-semibold text-slate-200" for="part-obs">
+                {{ i18n.isEn() ? 'Notes (optional)' : 'Observations (optionnel)' }}
+              </label>
+              <input
+                id="part-obs"
+                type="text"
+                [value]="partObservations()"
+                (input)="onPartObservationsInput($event)"
+                placeholder="Ex. Double tour de pot convenu"
+                class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none" />
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs flex justify-between items-center">
+              <span class="text-slate-300">
+                {{ i18n.isEn() ? 'Adjusted session contribution' : 'Cotisation ajustée / séance' }}
+              </span>
+              <span class="text-sm font-extrabold text-amber-300">
+                {{ partCotisationCalculee().toLocaleString('fr-FR') }} XAF
+              </span>
+            </div>
+
+            <button
+              type="submit"
+              [disabled]="!partFormValide() || actionEnCours()"
+              class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-bold transition-colors">
+              {{ i18n.isEn() ? 'Save Member Shares' : 'Enregistrer les parts' }}
+            </button>
+          </form>
+        }
+
+        <div class="p-5 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-4" [class]="peutGererBureau() ? 'xl:col-span-2' : 'xl:col-span-3'">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-white">
+                {{ i18n.isEn() ? 'Active Shares Registry' : 'Tableau des parts & demi-parts de la tontine' }}
+              </h2>
+              <p class="text-xs text-slate-400">
+                {{ i18n.isEn() ? 'Base contribution (1 share):' : 'Cotisation de base (1 part) :' }}
+                <strong class="text-slate-200">{{ cotisationBaseGroupe().toLocaleString('fr-FR') }} XAF</strong>
+              </p>
+            </div>
+            <span class="px-3 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs font-bold text-emerald-300">
+              Total : {{ totalPartsActives() }} {{ i18n.isEn() ? 'share(s)' : 'part(s)' }}
+            </span>
+          </div>
+
+          @if (parts().length === 0) {
+            <p class="text-sm text-slate-400 py-6 text-center">
+              {{ i18n.isEn() ? 'No custom shares configured yet (all members default to 1 share).' : 'Aucune part personnalisée enregistrée (par défaut chaque membre détient 1 part).' }}
+            </p>
+          } @else {
+            <div class="space-y-2.5">
+              @for (p of parts(); track p.id) {
+                <div class="p-4 rounded-xl bg-slate-950/70 border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="font-bold text-white text-sm">{{ p.membreNom }}</span>
+                      <span
+                        class="px-2 py-0.5 rounded-full text-xs font-extrabold"
+                        [class]="p.nombreParts < 1
+                          ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30'
+                          : p.nombreParts > 1
+                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                            : 'bg-slate-800 text-slate-200 border border-slate-700'">
+                        {{ p.nombreParts === 0.5 ? '½ part (0.5)' : p.nombreParts + (p.nombreParts > 1 ? ' parts' : ' part') }}
+                      </span>
+                    </div>
+                    @if (p.coTitulaireNom) {
+                      <p class="text-xs text-sky-300 mt-0.5">
+                        🤝 {{ i18n.isEn() ? 'Co-holder:' : 'Binôme demi-part :' }} {{ p.coTitulaireNom }}
+                      </p>
+                    }
+                    @if (p.observations) {
+                      <p class="text-xs text-slate-400 mt-0.5">{{ p.observations }}</p>
+                    }
+                  </div>
+
+                  <div class="flex items-center gap-3">
+                    <div class="text-right">
+                      <p class="text-sm font-extrabold text-amber-300">
+                        {{ cotisationPourParts(p.nombreParts).toLocaleString('fr-FR') }} XAF
+                      </p>
+                      <p class="text-[11px] text-slate-400">{{ i18n.isEn() ? 'per meeting' : 'par séance' }}</p>
+                    </div>
+                    @if (peutGererBureau()) {
+                      <button
+                        type="button"
+                        (click)="selectionnerPartPourEdition(p)"
+                        class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200">
+                        {{ i18n.isEn() ? 'Edit' : 'Modifier' }}
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- =================================================================== -->
+    <!-- ONGLET 3 : F-28 ENCHÈRES / VENTE DE LA BOUFFE                       -->
+    <!-- =================================================================== -->
+    @if (ongletActif() === 'ENCHERES') {
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        @if (peutGererBureau()) {
+          <form (submit)="soumettreOuvertureEnchere($event)" class="p-5 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-4 h-fit">
+            <div>
+              <h2 class="text-base font-bold text-white">
+                🔨 {{ i18n.isEn() ? 'Open Live Pot Auction' : 'Ouvrir une vente de la bouffe' }}
+              </h2>
+              <p class="text-xs text-slate-400 mt-0.5">
+                {{ i18n.isEn()
+                  ? 'Members bid to win today\'s pot. The winning bid stays in treasury for Cassation.'
+                  : 'Les membres enchérissent en direct pour remporter le pot. Le montant de l’enchère reste en caisse pour la Cassation.' }}
+              </p>
+            </div>
+
+            <div class="space-y-1">
+              <label class="text-xs font-semibold text-slate-200" for="enc-libelle">
+                {{ i18n.isEn() ? 'Auction title' : 'Libellé de la vente' }}
+              </label>
+              <input
+                id="enc-libelle"
+                type="text"
+                [value]="enchereLibelle()"
+                (input)="onEnchereLibelleInput($event)"
+                placeholder="Ex. Vente Séance #5 — Janvier 2027"
+                class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder:text-slate-500 focus:border-amber-500 focus:outline-none" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div class="space-y-1">
+                <label class="text-xs font-semibold text-slate-200" for="enc-pot">
+                  {{ i18n.isEn() ? 'Pot amount (XAF)' : 'Montant du pot (XAF)' }}
+                </label>
+                <input
+                  id="enc-pot"
+                  type="number"
+                  min="1000"
+                  step="5000"
+                  [value]="encherePotStr()"
+                  (input)="onEncherePotInput($event)"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-amber-500 focus:outline-none" />
+              </div>
+
+              <div class="space-y-1">
+                <label class="text-xs font-semibold text-slate-200" for="enc-min">
+                  {{ i18n.isEn() ? 'Min. bid (XAF)' : 'Mise minimale (XAF)' }}
+                </label>
+                <input
+                  id="enc-min"
+                  type="number"
+                  min="0"
+                  step="1000"
+                  [value]="enchereMiseMinStr()"
+                  (input)="onEnchereMiseMinInput($event)"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-amber-500 focus:outline-none" />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              [disabled]="!enchereFormValide() || actionEnCours()"
+              class="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 text-sm font-extrabold transition-colors">
+              {{ i18n.isEn() ? 'Launch Auction' : 'Ouvrir les enchères' }}
+            </button>
+          </form>
+        }
+
+        <div class="space-y-4" [class]="peutGererBureau() ? 'xl:col-span-2' : 'xl:col-span-3'">
+          @if (encheres().length === 0) {
+            <div class="p-8 rounded-2xl bg-slate-900/70 border border-slate-800 text-center text-sm text-slate-400">
+              {{ i18n.isEn() ? 'No pot auctions opened yet.' : 'Aucune vente aux enchères ouverte pour le moment.' }}
+            </div>
+          } @else {
+            @for (enc of encheres(); track enc.id) {
+              <div
+                class="p-5 rounded-2xl border space-y-4"
+                [class]="enc.statut === 'OUVERTE'
+                  ? 'bg-slate-900/80 border-amber-500/40'
+                  : 'bg-slate-900/60 border-slate-800'">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <h3 class="text-base font-bold text-white">{{ enc.libelle }}</h3>
+                      <span
+                        class="px-2 py-0.5 rounded-full text-[11px] font-extrabold uppercase"
+                        [class]="enc.statut === 'OUVERTE'
+                          ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                          : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'">
+                        {{ enc.statut === 'OUVERTE' ? (i18n.isEn() ? 'Live Open' : 'Enchère ouverte') : (i18n.isEn() ? 'Awarded' : 'Adjugée') }}
+                      </span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-0.5">
+                      {{ i18n.isEn() ? 'Minimum bid:' : 'Mise minimale :' }} {{ enc.miseMinimaleXaf.toLocaleString('fr-FR') }} XAF
+                    </p>
+                  </div>
+
+                  <div class="text-right">
+                    <p class="text-[11px] text-slate-400 uppercase">{{ i18n.isEn() ? 'Pot Value' : 'Pot mis en jeu' }}</p>
+                    <p class="text-lg font-extrabold text-white">{{ enc.montantPotXaf.toLocaleString('fr-FR') }} XAF</p>
+                  </div>
+                </div>
+
+                <!-- État courant de la meilleure offre -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-slate-950/80 border border-slate-800">
+                  <div>
+                    <p class="text-[11px] text-slate-400">{{ i18n.isEn() ? 'Highest Bid (Interest)' : 'Meilleure enchère (Intérêt)' }}</p>
+                    <p class="text-base font-extrabold text-amber-300">
+                      {{ enc.meilleureOffreXaf.toLocaleString('fr-FR') }} XAF
+                    </p>
+                  </div>
+                  <div>
+                    <p class="text-[11px] text-slate-400">{{ i18n.isEn() ? 'Leading Member' : 'Enchérisseur en tête' }}</p>
+                    <p class="text-sm font-bold text-white mt-0.5">
+                      {{ enc.meilleurEncherisseurNom || (i18n.isEn() ? 'No bids yet' : 'Aucune offre') }}
+                    </p>
+                  </div>
+                  <div>
+                    <p class="text-[11px] text-slate-400">{{ i18n.isEn() ? 'Net Payout to Winner' : 'Net versé au gagnant' }}</p>
+                    <p class="text-base font-extrabold text-emerald-400">
+                      {{ (enc.montantNetGagnantXaf ?? enc.montantPotXaf).toLocaleString('fr-FR') }} XAF
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Action Enchérir (tout membre si OUVERTE) + Adjuger (bureau si OUVERTE) -->
+                @if (enc.statut === 'OUVERTE') {
+                  <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
+                    <div class="flex items-center gap-2 flex-1">
+                      <input
+                        type="number"
+                        step="1000"
+                        [min]="enc.meilleureOffreXaf + 100"
+                        [max]="enc.montantPotXaf - 100"
+                        [value]="valeurOffrePour(enc)"
+                        (input)="onOffreInput(enc.id, $event)"
+                        [attr.aria-label]="i18n.isEn() ? 'Your bid amount in XAF' : 'Montant de votre enchère en XAF'"
+                        class="w-40 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-amber-400 focus:outline-none" />
+                      <button
+                        type="button"
+                        (click)="placerEnchere(enc)"
+                        [disabled]="!estOffreValide(enc) || actionEnCours()"
+                        class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 text-sm font-extrabold transition-colors">
+                        ✋ {{ i18n.isEn() ? 'Place Bid' : 'Enchérir' }}
+                      </button>
+                    </div>
+
+                    @if (peutGererBureau() && enc.meilleurEncherisseurId) {
+                      <button
+                        type="button"
+                        (click)="adjuger(enc)"
+                        [disabled]="actionEnCours()"
+                        class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-sm font-bold transition-colors">
+                        ✓ {{ i18n.isEn() ? 'Award & Close Pot' : 'Adjuger & Clôturer' }}
+                      </button>
+                    }
+                  </div>
+                }
+
+                <!-- Historique des offres -->
+                @if (enc.offres.length > 0) {
+                  <div class="pt-3 border-t border-slate-800/80 space-y-1.5">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      {{ i18n.isEn() ? 'Bid History' : 'Historique des enchères' }} ({{ enc.offres.length }})
+                    </p>
+                    <div class="space-y-1">
+                      @for (off of enc.offres; track off.id) {
+                        <div class="flex items-center justify-between text-xs py-1 px-2.5 rounded-lg bg-slate-950/60">
+                          <span class="text-slate-200 font-medium">{{ off.membreNom }}</span>
+                          <span class="font-bold text-amber-300">{{ off.montantOffreXaf.toLocaleString('fr-FR') }} XAF</span>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          }
+        </div>
+      </div>
+    }
+  }
+</div>

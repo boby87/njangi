@@ -73,6 +73,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/cotisations/pot-tour/pot-tour.component').then(m => m.PotTourComponent)
       },
       {
+        path: 'njangi-avance',
+        loadComponent: () => import('./features/njangi-v2/njangi-v2.component').then(m => m.NjangiV2Component)
+      },
+      {
         path: 'paiements',
         loadComponent: () => import('./features/paiements/paiement-form/paiement-form.component').then(m => m.PaiementFormComponent)
       },
