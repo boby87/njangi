@@ -14,6 +14,7 @@ import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription, take, timer } from 'rxjs';
 import { ProblemDetail } from '@shared/models/api-response.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { GoogleSsoService } from '../../../core/services/google-sso.service';
@@ -29,6 +30,7 @@ type EtapeAuth = 'PRINCIPAL' | 'OTP' | 'MOT_DE_PASSE_OUBLIE' | 'LIER_TELEPHONE';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_REGEX = /^(\+[1-9][0-9]{6,14}|[236][0-9]{8})$/;
+const OTP_RESEND_COOLDOWN_SEC = 60;
 
 @Component({
   selector: 'app-login',
@@ -63,6 +65,8 @@ export class LoginComponent implements OnInit {
   readonly messageErreur = signal<string>('');
   readonly messageInfo = signal<string>('');
   readonly chargement = signal<boolean>(false);
+  readonly delaiRenvoiOtpSec = signal<number>(0);
+  private renvoiTimerSub?: Subscription;
 
   // Formulaire Connexion Email & Mot de passe (Signal Forms purs)
   readonly emailConnexion = signal<string>('');
@@ -219,13 +223,35 @@ export class LoginComponent implements OnInit {
     this.confirmationReset.set('');
     this.messageErreur.set('');
     this.messageInfo.set('');
+    this.reinitialiserDelaiRenvoiOtp();
     this.etape.set('MOT_DE_PASSE_OUBLIE');
   }
 
   retourPrincipal(): void {
+    this.reinitialiserDelaiRenvoiOtp();
     this.etape.set('PRINCIPAL');
     this.messageErreur.set('');
     this.messageInfo.set('');
+  }
+
+  private demarrerDelaiRenvoiOtp(): void {
+    this.reinitialiserDelaiRenvoiOtp();
+    if (!isPlatformBrowser(this.platformId)) {
+      return;
+    }
+    this.delaiRenvoiOtpSec.set(OTP_RESEND_COOLDOWN_SEC);
+    this.renvoiTimerSub = timer(1000, 1000)
+      .pipe(take(OTP_RESEND_COOLDOWN_SEC), takeUntilDestroyed(this.destroyRef))
+      .subscribe((tick) => {
+        const restant = Math.max(0, OTP_RESEND_COOLDOWN_SEC - (tick + 1));
+        this.delaiRenvoiOtpSec.set(restant);
+      });
+  }
+
+  private reinitialiserDelaiRenvoiOtp(): void {
+    this.renvoiTimerSub?.unsubscribe();
+    this.renvoiTimerSub = undefined;
+    this.delaiRenvoiOtpSec.set(0);
   }
 
   // Gestionnaires d'entrées typés (zéro any)
@@ -319,6 +345,11 @@ export class LoginComponent implements OnInit {
 
   onTelephoneLiaisonInput(event: Event): void {
     this.telephoneLiaison.set(this.lireValeur(event));
+    if (this.otpLiaisonEnvoye()) {
+      this.otpLiaisonEnvoye.set(false);
+      this.codeOtpLiaison.set('');
+      this.reinitialiserDelaiRenvoiOtp();
+    }
     this.messageErreur.set('');
     this.messageInfo.set('');
   }
@@ -416,11 +447,14 @@ export class LoginComponent implements OnInit {
   }
 
   // 3. Connexion sans mot de passe par code OTP (Email ou Téléphone)
-  demanderOtp(): void {
+  demanderOtp(estRenvoi = false): void {
     if (!this.isIdentifiantOtpValide()) {
       this.messageErreur.set(
         'Veuillez saisir une adresse email valide ou un numéro de téléphone (+237..., +33...).'
       );
+      return;
+    }
+    if (estRenvoi && (this.delaiRenvoiOtpSec() > 0 || this.chargement())) {
       return;
     }
 
@@ -436,6 +470,14 @@ export class LoginComponent implements OnInit {
           this.chargement.set(false);
           this.codeOtp.set('');
           this.etape.set('OTP');
+          this.demarrerDelaiRenvoiOtp();
+          if (estRenvoi) {
+            this.messageInfo.set(
+              this.isIdentifiantOtpEmail()
+                ? `Un nouveau code OTP vient d’être renvoyé par email à ${this.telephoneOuEmail().trim()}.`
+                : `Un nouveau code OTP vient d’être renvoyé sur WhatsApp / SMS au ${this.telephoneOuEmail().trim()}.`
+            );
+          }
         },
         error: (err: unknown) => {
           this.chargement.set(false);
@@ -447,6 +489,10 @@ export class LoginComponent implements OnInit {
           );
         },
       });
+  }
+
+  renvoyerOtp(): void {
+    this.demanderOtp(true);
   }
 
   validerOtp(): void {
@@ -480,9 +526,12 @@ export class LoginComponent implements OnInit {
   }
 
   // 4. Mot de passe oublié (envoi code email + confirmation)
-  demanderCodeReset(): void {
+  demanderCodeReset(estRenvoi = false): void {
     if (!this.isEmailResetValide()) {
       this.messageErreur.set('Veuillez saisir une adresse email valide.');
+      return;
+    }
+    if (estRenvoi && (this.delaiRenvoiOtpSec() > 0 || this.chargement())) {
       return;
     }
 
@@ -497,9 +546,12 @@ export class LoginComponent implements OnInit {
         next: (res) => {
           this.chargement.set(false);
           this.otpResetEnvoye.set(true);
+          this.demarrerDelaiRenvoiOtp();
           this.messageInfo.set(
-            res.message ||
-              'Si un compte existe pour cet email, un code à 6 chiffres vient d’être envoyé dans votre boîte mail.'
+            estRenvoi
+              ? 'Un nouveau code de réinitialisation vient d’être renvoyé dans votre boîte mail.'
+              : res.message ||
+                  'Si un compte existe pour cet email, un code à 6 chiffres vient d’être envoyé dans votre boîte mail.'
           );
         },
         error: (err: unknown) => {
@@ -728,11 +780,14 @@ export class LoginComponent implements OnInit {
       });
   }
 
-  demanderOtpLiaisonTelephone(): void {
+  demanderOtpLiaisonTelephone(estRenvoi = false): void {
     if (!this.isTelephoneLiaisonValide()) {
       this.messageErreur.set(
         'Veuillez renseigner un numéro de téléphone valide (ex: +237699123456 ou +33612345678).'
       );
+      return;
+    }
+    if (estRenvoi && (this.delaiRenvoiOtpSec() > 0 || this.chargement())) {
       return;
     }
 
@@ -748,8 +803,11 @@ export class LoginComponent implements OnInit {
           this.chargement.set(false);
           this.otpLiaisonEnvoye.set(true);
           this.codeOtpLiaison.set('');
+          this.demarrerDelaiRenvoiOtp();
           this.messageInfo.set(
-            `Code OTP envoyé au ${this.telephoneLiaison().trim()}. Saisissez-le pour confirmer la liaison.`
+            estRenvoi
+              ? `Un nouveau code OTP vient d’être renvoyé au ${this.telephoneLiaison().trim()}.`
+              : `Code OTP envoyé au ${this.telephoneLiaison().trim()}. Saisissez-le pour confirmer la liaison.`
           );
         },
         error: (err: unknown) => {

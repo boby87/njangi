@@ -11,6 +11,7 @@ import {
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription, take, timer } from 'rxjs';
 import { AuthService } from '@core/services/auth.service';
 import { I18nService } from '@core/services/i18n.service';
 import { DossierKyc, KycService, TypeDocumentKyc } from '@core/services/kyc.service';
@@ -46,6 +47,8 @@ export class ProfilComponent implements OnInit {
   readonly telephoneInput = signal<string>('');
   readonly otpInput = signal<string>('');
   readonly otpEnvoye = signal<boolean>(false);
+  readonly delaiRenvoiOtpSec = signal<number>(0);
+  private renvoiTimerSub?: Subscription;
   readonly chargement = signal<boolean>(false);
   readonly messageSucces = signal<string>('');
   readonly messageErreur = signal<string>('');
@@ -99,8 +102,11 @@ export class ProfilComponent implements OnInit {
     });
   });
 
-  demanderOtpTelephone(): void {
+  demanderOtpTelephone(estRenvoi = false): void {
     if (!this.isTelephoneValide() || this.chargement()) {
+      return;
+    }
+    if (estRenvoi && this.delaiRenvoiOtpSec() > 0) {
       return;
     }
 
@@ -115,11 +121,14 @@ export class ProfilComponent implements OnInit {
         next: () => {
           this.chargement.set(false);
           this.otpEnvoye.set(true);
+          this.demarrerDelaiRenvoiOtp();
           if (this.isDemoMode) {
             this.otpInput.set('123456');
           }
           this.messageSucces.set(
-            `Code OTP envoyé au ${this.telephoneInput().trim()}. Confirmez-le ci-dessous.`
+            estRenvoi
+              ? `Un nouveau code OTP vient d’être renvoyé au ${this.telephoneInput().trim()}.`
+              : `Code OTP envoyé au ${this.telephoneInput().trim()}. Confirmez-le ci-dessous.`
           );
         },
         error: () => {
@@ -127,6 +136,26 @@ export class ProfilComponent implements OnInit {
           this.messageErreur.set("Impossible d'envoyer le code OTP sur ce numéro.");
         },
       });
+  }
+
+  private demarrerDelaiRenvoiOtp(): void {
+    this.reinitialiserDelaiRenvoiOtp();
+    if (!isPlatformBrowser(this.platformId)) {
+      return;
+    }
+    const delai = 60;
+    this.delaiRenvoiOtpSec.set(delai);
+    this.renvoiTimerSub = timer(1000, 1000)
+      .pipe(take(delai), takeUntilDestroyed(this.destroyRef))
+      .subscribe((tick) => {
+        this.delaiRenvoiOtpSec.set(Math.max(0, delai - (tick + 1)));
+      });
+  }
+
+  private reinitialiserDelaiRenvoiOtp(): void {
+    this.renvoiTimerSub?.unsubscribe();
+    this.renvoiTimerSub = undefined;
+    this.delaiRenvoiOtpSec.set(0);
   }
 
   confirmerLiaisonTelephone(): void {
@@ -166,6 +195,11 @@ export class ProfilComponent implements OnInit {
 
   onTelephoneInput(event: Event): void {
     this.telephoneInput.set((event.target as HTMLInputElement | null)?.value ?? '');
+    if (this.otpEnvoye()) {
+      this.otpEnvoye.set(false);
+      this.otpInput.set('');
+      this.reinitialiserDelaiRenvoiOtp();
+    }
   }
 
   onOtpInput(event: Event): void {
