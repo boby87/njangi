@@ -22,6 +22,7 @@ export class SidebarComponent {
   readonly groupeActif = this.tontineService.groupeActif;
   readonly membresCount = this.tontineService.membresGroupeActif;
   readonly stats = this.tontineService.statsGroupeActif;
+  readonly monBilan = this.tontineService.monBilanPersonnel;
 
   onDeconnecter(): void {
     this.authService.deconnecter();

@@ -27,6 +27,7 @@ export class MembreViewComponent {
   readonly groupe = this.tontineService.groupeActif;
   readonly mesCotisations = this.tontineService.mesCotisations;
   readonly monTourPot = this.tontineService.monTourPot;
+  readonly monBilan = this.tontineService.monBilanPersonnel;
   readonly potEnCours = this.tontineService.potEnCours;
   readonly stats = this.tontineService.statsGroupeActif;
   readonly prochaineReunion = this.tontineService.prochaineReunion;
@@ -34,11 +35,7 @@ export class MembreViewComponent {
   readonly telechargementId = signal<string | null>(null);
 
   readonly derniersMouvements = computed(() => {
-    const gid = this.groupe().id;
-    return this.tontineService
-      .paiements()
-      .filter((p) => p.groupeId === gid)
-      .slice(0, 4);
+    return this.tontineService.mesPaiements().slice(0, 5);
   });
 
   readonly pourcentageCash = computed<number>(() => {

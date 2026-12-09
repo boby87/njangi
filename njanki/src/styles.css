@@ -236,3 +236,21 @@ html.theme-light ::-webkit-scrollbar-thumb {
 html.theme-light ::-webkit-scrollbar-thumb:hover {
   background: #64748b;
 }
+
+/* Impression propre des relevés personnels (/mon-etat) */
+@media print {
+  app-sidebar,
+  app-navbar,
+  aside,
+  header {
+    display: none !important;
+  }
+
+  body,
+  main {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+}

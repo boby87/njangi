@@ -1,0 +1,477 @@
+<div class="space-y-6 animate-fade-in mon-etat-page">
+
+  @if (!hasGroupes()) {
+    <div class="p-8 rounded-2xl bg-slate-900/80 border border-slate-800 text-center space-y-3">
+      <h2 class="text-xl font-bold text-white font-heading">
+        {{ i18n.isEn() ? 'No active tontine yet' : 'Aucune tontine active pour le moment' }}
+      </h2>
+      <p class="text-xs text-slate-300 max-w-md mx-auto">
+        {{ i18n.isEn()
+          ? 'Join a tontine via an invitation link or create your own to view your personal financial statement.'
+          : 'Rejoignez une tontine via un code d’invitation ou créez votre groupe pour suivre votre état personnel.' }}
+      </p>
+      <a
+        routerLink="/groupes/creer"
+        class="inline-flex items-center px-4 py-2.5 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors">
+        {{ i18n.isEn() ? '+ Create a tontine' : '+ Créer une tontine' }}
+      </a>
+    </div>
+  } @else {
+
+    <!-- En-tête de situation globale & actions -->
+    <div class="p-6 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-900 to-slate-900 border border-slate-800 shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div class="space-y-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold text-xs">
+            {{ i18n.isEn() ? 'Personal Statement' : 'Mon État & Relevé Personnel' }}
+          </span>
+          <app-role-badge [role]="roleActif()"></app-role-badge>
+          @if (bilan().estAJour) {
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+              ✅ {{ i18n.isEn() ? 'Up to date' : 'Situation à jour' }}
+            </span>
+          } @else {
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">
+              ⚠️ {{ i18n.isEn() ? 'Balance due:' : 'À régulariser :' }} {{ bilan().resteTotalAPayerXaf.toLocaleString('fr-FR') }} XAF
+            </span>
+          }
+        </div>
+
+        <h1 class="text-xl sm:text-2xl font-bold text-white font-heading">
+          {{ utilisateur().prenom }} {{ utilisateur().nom }} — <span class="text-emerald-400">{{ groupe().nom }}</span>
+        </h1>
+        <p class="text-xs text-slate-300">
+          {{ i18n.isEn() ? 'Session:' : 'Session :' }}
+          <strong class="text-slate-100">{{ sessionActive()?.libelle || (i18n.isEn() ? 'Current cycle' : 'Cycle en cours') }}</strong>
+          • {{ i18n.isEn() ? 'Generated on' : 'Édité le' }} {{ dateEdition }}
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 shrink-0 no-print">
+        @if (bilan().resteTotalAPayerXaf > 0) {
+          <a
+            routerLink="/paiements"
+            class="px-4 py-2.5 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-950/50 transition-colors">
+            {{ i18n.isEn() ? 'Pay Balance Now' : 'Régulariser maintenant' }}
+          </a>
+        }
+        <button
+          type="button"
+          (click)="exporterCsv()"
+          class="px-3.5 py-2.5 rounded-xl text-xs font-semibold text-emerald-200 bg-emerald-500/15 border border-emerald-500/30 hover:bg-emerald-500/25 transition-colors cursor-pointer">
+          {{ i18n.isEn() ? 'Export Excel / CSV' : 'Exporter Excel / CSV' }}
+        </button>
+        <button
+          type="button"
+          (click)="imprimerReleve()"
+          class="px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 transition-colors cursor-pointer">
+          {{ i18n.isEn() ? 'Print / Save PDF' : 'Imprimer / Relevé PDF' }}
+        </button>
+      </div>
+    </div>
+
+    @if (messageAction()) {
+      <div class="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-xs no-print">
+        {{ messageAction() }}
+      </div>
+    }
+
+    <!-- 4 KPIs 100 % personnels -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+
+      <!-- KPI 1 : Total cotisé -->
+      <div class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2.5">
+        <div class="flex items-center justify-between text-xs text-slate-300">
+          <span class="uppercase tracking-wider font-semibold">{{ i18n.isEn() ? 'Total Contributed' : 'Mon Total Cotisé' }}</span>
+          <span class="text-emerald-400 font-bold">{{ tauxCotisationPersonnel() }}%</span>
+        </div>
+        <p class="text-2xl font-bold text-emerald-400 font-heading">
+          {{ bilan().totalCotiseXaf.toLocaleString('fr-FR') }} <span class="text-xs font-medium text-slate-300">XAF</span>
+        </p>
+        <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+          <div class="h-full rounded-full bg-emerald-500 transition-all" [style.width.%]="tauxCotisationPersonnel()"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-1 text-[11px] text-slate-300 pt-1 border-t border-slate-800/80">
+          <span>Pot : <strong class="text-slate-100">{{ bilan().totalPotCotiseXaf.toLocaleString('fr-FR') }}</strong></span>
+          <span>Secours : <strong class="text-slate-100">{{ bilan().totalSecoursCotiseXaf.toLocaleString('fr-FR') }}</strong></span>
+          <span>Réserve : <strong class="text-slate-100">{{ bilan().totalReserveCotiseXaf.toLocaleString('fr-FR') }}</strong></span>
+          <span>Évén. : <strong class="text-slate-100">{{ bilan().totalEvenementielCotiseXaf.toLocaleString('fr-FR') }}</strong></span>
+        </div>
+      </div>
+
+      <!-- KPI 2 : Reste total à payer (cotisations + amendes) -->
+      <div
+        class="p-5 rounded-2xl border space-y-2.5"
+        [class]="bilan().resteTotalAPayerXaf > 0
+          ? 'bg-rose-950/30 border-rose-500/40'
+          : 'bg-emerald-950/25 border-emerald-500/30'">
+        <div class="flex items-center justify-between text-xs text-slate-300">
+          <span class="uppercase tracking-wider font-semibold">{{ i18n.isEn() ? 'Remaining Due' : 'Mon Reste à Payer' }}</span>
+          <span>{{ bilan().resteTotalAPayerXaf > 0 ? '⚠️' : '✅' }}</span>
+        </div>
+        <p
+          class="text-2xl font-bold font-heading"
+          [class]="bilan().resteTotalAPayerXaf > 0 ? 'text-rose-400' : 'text-emerald-400'">
+          {{ bilan().resteTotalAPayerXaf.toLocaleString('fr-FR') }} <span class="text-xs font-medium text-slate-300">XAF</span>
+        </p>
+        <div class="space-y-1 text-[11px] text-slate-300 pt-1 border-t border-slate-800/80">
+          <div class="flex justify-between">
+            <span>{{ i18n.isEn() ? 'Unpaid contributions' : 'Cotisations restantes' }}</span>
+            <strong class="text-slate-100">{{ bilan().resteCotisationsXaf.toLocaleString('fr-FR') }} XAF</strong>
+          </div>
+          <div class="flex justify-between">
+            <span>{{ i18n.isEn() ? 'Unpaid fines' : 'Amendes dues' }} ({{ bilan().nbPenalitesDues }})</span>
+            <strong [class]="bilan().totalPenalitesDuesXaf > 0 ? 'text-rose-300' : 'text-slate-100'">
+              {{ bilan().totalPenalitesDuesXaf.toLocaleString('fr-FR') }} XAF
+            </strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI 3 : Mon Tour de Pot -->
+      <div class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2.5">
+        <div class="flex items-center justify-between text-xs text-slate-300">
+          <span class="uppercase tracking-wider font-semibold">{{ i18n.isEn() ? 'My Pot Turn' : 'Mon Tour de Pot' }}</span>
+          <span>🎯</span>
+        </div>
+        @if (monTourPot(); as tour) {
+          <div class="flex items-baseline gap-2">
+            <span class="text-2xl font-bold text-amber-400 font-heading">Tour #{{ tour.numeroTour }}</span>
+            <app-status-badge [status]="tour.statut"></app-status-badge>
+          </div>
+          <div class="space-y-1 text-[11px] text-slate-300 pt-1 border-t border-slate-800/80">
+            <div class="flex justify-between">
+              <span>{{ i18n.isEn() ? 'Received' : 'Pot déjà reçu' }}</span>
+              <strong class="text-emerald-400">{{ bilan().potRecuXaf.toLocaleString('fr-FR') }} XAF</strong>
+            </div>
+            <div class="flex justify-between">
+              <span>{{ i18n.isEn() ? 'Expected' : 'Pot attendu' }}</span>
+              <strong class="text-amber-300">{{ bilan().potAttenduXaf.toLocaleString('fr-FR') }} XAF</strong>
+            </div>
+          </div>
+        } @else {
+          <p class="text-lg font-bold text-slate-200 font-heading">
+            {{ i18n.isEn() ? 'Not scheduled yet' : 'Non planifié' }}
+          </p>
+          <p class="text-[11px] text-slate-300">
+            {{ i18n.isEn() ? 'Waiting for the session draw order.' : 'En attente du tirage ou calendrier du bureau.' }}
+          </p>
+        }
+      </div>
+
+      <!-- KPI 4 : Mon Assiduité aux réunions -->
+      <div class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2.5">
+        <div class="flex items-center justify-between text-xs text-slate-300">
+          <span class="uppercase tracking-wider font-semibold">{{ i18n.isEn() ? 'My Attendance' : 'Mon Assiduité' }}</span>
+          <span>📅</span>
+        </div>
+        <p class="text-2xl font-bold text-white font-heading">
+          {{ bilan().nbReunionsEmargees > 0 ? bilan().tauxAssiduitePct + '%' : '—' }}
+        </p>
+        <div class="grid grid-cols-2 gap-1 text-[11px] text-slate-300 pt-1 border-t border-slate-800/80">
+          <span>✅ {{ i18n.isEn() ? 'Present:' : 'Présent :' }} <strong class="text-emerald-400">{{ bilan().nbPresences }}</strong></span>
+          <span>⏰ {{ i18n.isEn() ? 'Late:' : 'Retard :' }} <strong class="text-amber-300">{{ bilan().nbRetards }}</strong></span>
+          <span>❌ {{ i18n.isEn() ? 'Absent:' : 'Absent :' }} <strong class="text-rose-400">{{ bilan().nbAbsences }}</strong></span>
+          <span>📝 {{ i18n.isEn() ? 'Excused:' : 'Excusé :' }} <strong class="text-slate-100">{{ bilan().nbExcuses }}</strong></span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Barre d'onglets (masquée à l'impression) -->
+    <div class="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-3 no-print">
+      <button
+        type="button"
+        (click)="choisirOnglet('COTISATIONS')"
+        class="px-4 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer"
+        [class]="ongletActif() === 'COTISATIONS'
+          ? 'bg-emerald-600/20 text-emerald-300 border-emerald-500/50'
+          : 'bg-slate-900/70 text-slate-300 border-slate-800 hover:text-white'">
+        💰 {{ i18n.isEn() ? 'My Contributions' : 'Mes Cotisations' }} ({{ mesCotisations().length }})
+      </button>
+
+      <button
+        type="button"
+        (click)="choisirOnglet('PAIEMENTS')"
+        class="px-4 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer"
+        [class]="ongletActif() === 'PAIEMENTS'
+          ? 'bg-emerald-600/20 text-emerald-300 border-emerald-500/50'
+          : 'bg-slate-900/70 text-slate-300 border-slate-800 hover:text-white'">
+        🧾 {{ i18n.isEn() ? 'My Payments & Receipts' : 'Mes Paiements & Reçus' }} ({{ mesPaiements().length }})
+      </button>
+
+      <button
+        type="button"
+        (click)="choisirOnglet('PENALITES')"
+        class="px-4 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer flex items-center gap-1.5"
+        [class]="ongletActif() === 'PENALITES'
+          ? 'bg-emerald-600/20 text-emerald-300 border-emerald-500/50'
+          : 'bg-slate-900/70 text-slate-300 border-slate-800 hover:text-white'">
+        <span>⚖️ {{ i18n.isEn() ? 'My Penalties' : 'Mes Pénalités' }} ({{ mesPenalites().length }})</span>
+        @if (bilan().nbPenalitesDues > 0) {
+          <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/25 text-rose-300">
+            {{ bilan().nbPenalitesDues }}
+          </span>
+        }
+      </button>
+
+      <button
+        type="button"
+        (click)="choisirOnglet('PRESENCES')"
+        class="px-4 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer"
+        [class]="ongletActif() === 'PRESENCES'
+          ? 'bg-emerald-600/20 text-emerald-300 border-emerald-500/50'
+          : 'bg-slate-900/70 text-slate-300 border-slate-800 hover:text-white'">
+        📋 {{ i18n.isEn() ? 'My Attendance' : 'Mes Présences' }} ({{ mesPresences().length }})
+      </button>
+    </div>
+
+    <!-- ONGLET 1 : MES COTISATIONS -->
+    <section
+      class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4 print-section"
+      [class.hidden-screen]="ongletActif() !== 'COTISATIONS'">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
+        <div>
+          <h2 class="text-base font-bold text-white font-heading">
+            {{ i18n.isEn() ? 'My Contributions Breakdown' : 'Détail de Mes Cotisations' }}
+          </h2>
+          <p class="text-xs text-slate-300 mt-0.5">
+            {{ bilan().nbCotisationsPayees }} {{ i18n.isEn() ? 'paid' : 'payée(s)' }} •
+            {{ bilan().nbCotisationsEnAttente }} {{ i18n.isEn() ? 'pending' : 'en attente' }} •
+            {{ bilan().nbCotisationsEnRetard }} {{ i18n.isEn() ? 'overdue' : 'en retard' }}
+          </p>
+        </div>
+        <div class="flex items-center gap-1.5 no-print">
+          <button
+            type="button"
+            (click)="choisirFiltreCotisation('TOUTES')"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer"
+            [class]="filtreCotisation() === 'TOUTES' ? 'bg-slate-700 text-white' : 'bg-slate-800/60 text-slate-300 hover:text-white'">
+            {{ i18n.isEn() ? 'All' : 'Toutes' }}
+          </button>
+          <button
+            type="button"
+            (click)="choisirFiltreCotisation('A_PAYER')"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer"
+            [class]="filtreCotisation() === 'A_PAYER' ? 'bg-amber-500/25 text-amber-200' : 'bg-slate-800/60 text-slate-300 hover:text-white'">
+            {{ i18n.isEn() ? 'To pay' : 'À payer' }}
+          </button>
+          <button
+            type="button"
+            (click)="choisirFiltreCotisation('PAYEES')"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer"
+            [class]="filtreCotisation() === 'PAYEES' ? 'bg-emerald-500/25 text-emerald-200' : 'bg-slate-800/60 text-slate-300 hover:text-white'">
+            {{ i18n.isEn() ? 'Paid' : 'Payées' }}
+          </button>
+        </div>
+      </div>
+
+      <div class="divide-y divide-slate-800/80">
+        @for (cot of cotisationsFiltrees(); track cot.id) {
+          <div class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-semibold text-white">{{ libelleTypeCotisation(cot.typeCotisation) }}</span>
+                <app-status-badge [status]="cot.statut"></app-status-badge>
+              </div>
+              <p class="text-xs text-slate-300 mt-1">
+                {{ i18n.isEn() ? 'Due:' : 'Échéance :' }} <strong class="text-slate-100">{{ cot.dateEcheance }}</strong>
+                • {{ i18n.isEn() ? 'Paid:' : 'Payé :' }} <strong class="text-emerald-400">{{ cot.montantPayeXaf.toLocaleString('fr-FR') }} XAF</strong>
+                @if (cot.datePaiement) {
+                  • {{ i18n.isEn() ? 'on' : 'le' }} {{ cot.datePaiement }}
+                }
+              </p>
+            </div>
+            <div class="flex items-center gap-3">
+              <app-amount-badge
+                [amount]="cot.montantAttenduXaf"
+                [variant]="cot.statut === 'PAYE' ? 'success' : 'warning'"
+                size="md">
+              </app-amount-badge>
+              @if (cot.statut !== 'PAYE') {
+                <a
+                  routerLink="/paiements"
+                  class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors no-print">
+                  {{ i18n.isEn() ? 'Pay' : 'Payer' }}
+                </a>
+              }
+            </div>
+          </div>
+        } @empty {
+          <p class="py-8 text-center text-xs text-slate-400">
+            {{ i18n.isEn() ? 'No contributions found for this filter.' : 'Aucune cotisation personnelle trouvée pour ce filtre.' }}
+          </p>
+        }
+      </div>
+    </section>
+
+    <!-- ONGLET 2 : MES PAIEMENTS & REÇUS PDF -->
+    <section
+      class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4 print-section"
+      [class.hidden-screen]="ongletActif() !== 'PAIEMENTS'">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h2 class="text-base font-bold text-white font-heading">
+            {{ i18n.isEn() ? 'My Payments & Certified PDF Receipts' : 'Mes Paiements & Reçus PDF Certifiés' }}
+          </h2>
+          <p class="text-xs text-slate-300 mt-0.5">
+            {{ i18n.isEn() ? 'Only payments recorded under your account' : 'Uniquement les versements enregistrés à votre nom' }}
+          </p>
+        </div>
+        <a routerLink="/paiements" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300 no-print">
+          {{ i18n.isEn() ? '+ New payment' : '+ Nouveau versement' }}
+        </a>
+      </div>
+
+      <div class="divide-y divide-slate-800/80">
+        @for (pay of mesPaiements(); track pay.id) {
+          <div class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-sm font-semibold text-white">{{ libelleTypeCotisation(pay.typeCotisation) }}</span>
+                <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-200 text-[11px] font-medium">
+                  {{ libelleModePaiement(pay.modePaiement) }}
+                </span>
+                <app-status-badge [status]="pay.statut"></app-status-badge>
+              </div>
+              <p class="text-xs text-slate-300 mt-1">
+                {{ pay.datePaiement }}
+                @if (pay.referenceTransaction) {
+                  • Réf. <span class="font-mono text-slate-200">{{ pay.referenceTransaction }}</span>
+                }
+              </p>
+            </div>
+            <div class="flex items-center gap-2.5 shrink-0">
+              <app-amount-badge
+                [amount]="pay.montantXaf"
+                [variant]="pay.statut === 'VALIDE' ? 'success' : 'warning'"
+                size="md">
+              </app-amount-badge>
+              @if (pay.statut === 'VALIDE') {
+                <button
+                  type="button"
+                  (click)="telechargerRecuPdf(pay.id, pay.referenceTransaction)"
+                  [disabled]="telechargementRecuId() === pay.id"
+                  class="px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-200 bg-amber-500/15 border border-amber-500/30 hover:bg-amber-500/25 disabled:opacity-50 transition-colors cursor-pointer no-print">
+                  {{ telechargementRecuId() === pay.id ? '...' : 'PDF' }}
+                </button>
+              }
+            </div>
+          </div>
+        } @empty {
+          <p class="py-8 text-center text-xs text-slate-400">
+            {{ i18n.isEn() ? 'No personal payments recorded yet.' : 'Aucun paiement personnel enregistré pour le moment.' }}
+          </p>
+        }
+      </div>
+    </section>
+
+    <!-- ONGLET 3 : MES PÉNALITÉS -->
+    <section
+      class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4 print-section"
+      [class.hidden-screen]="ongletActif() !== 'PENALITES'">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h2 class="text-base font-bold text-white font-heading">
+            {{ i18n.isEn() ? 'My Penalties & Fines' : 'Mes Pénalités & Amendes' }}
+          </h2>
+          <p class="text-xs text-slate-300 mt-0.5">
+            {{ i18n.isEn() ? 'Due:' : 'Dues :' }}
+            <strong class="text-rose-300">{{ bilan().totalPenalitesDuesXaf.toLocaleString('fr-FR') }} XAF</strong> •
+            {{ i18n.isEn() ? 'Paid:' : 'Réglées :' }}
+            <strong class="text-emerald-400">{{ bilan().totalPenalitesPayeesXaf.toLocaleString('fr-FR') }} XAF</strong>
+          </p>
+        </div>
+        <a routerLink="/penalites" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300 no-print">
+          {{ i18n.isEn() ? 'Group rules →' : 'Barème du groupe →' }}
+        </a>
+      </div>
+
+      <div class="divide-y divide-slate-800/80">
+        @for (pen of mesPenalites(); track pen.id) {
+          <div class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-semibold text-white">{{ pen.motif }}</span>
+                <app-status-badge [status]="pen.statut"></app-status-badge>
+              </div>
+              <p class="text-xs text-slate-300 mt-1">
+                {{ pen.dateApplication }} • {{ i18n.isEn() ? 'Applied by' : 'Appliquée par' }} {{ pen.appliqueParNom }}
+                @if (pen.dateReglement) {
+                  • {{ i18n.isEn() ? 'Paid on' : 'Réglée le' }} <strong class="text-emerald-400">{{ pen.dateReglement }}</strong>
+                }
+              </p>
+            </div>
+            <app-amount-badge
+              [amount]="pen.montantXaf"
+              [variant]="pen.statut === 'PAYEE' ? 'success' : 'danger'"
+              size="md">
+            </app-amount-badge>
+          </div>
+        } @empty {
+          <p class="py-8 text-center text-xs text-emerald-300">
+            ✅ {{ i18n.isEn() ? 'No penalties on your record. Keep it up!' : 'Aucune pénalité enregistrée à votre nom. Bravo !' }}
+          </p>
+        }
+      </div>
+    </section>
+
+    <!-- ONGLET 4 : MES PRÉSENCES AUX RÉUNIONS -->
+    <section
+      class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4 print-section"
+      [class.hidden-screen]="ongletActif() !== 'PRESENCES'">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h2 class="text-base font-bold text-white font-heading">
+            {{ i18n.isEn() ? 'My Meeting Attendance History' : 'Mon Historique de Présences aux Séances' }}
+          </h2>
+          <p class="text-xs text-slate-300 mt-0.5">
+            {{ bilan().nbReunionsEmargees }} {{ i18n.isEn() ? 'meetings recorded' : 'séance(s) émargée(s)' }} •
+            {{ i18n.isEn() ? 'Attendance rate:' : 'Taux d’assiduité :' }}
+            <strong class="text-emerald-400">{{ bilan().nbReunionsEmargees > 0 ? bilan().tauxAssiduitePct + '%' : '—' }}</strong>
+          </p>
+        </div>
+        <a routerLink="/reunions" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300 no-print">
+          {{ i18n.isEn() ? 'View meetings & minutes →' : 'Voir les séances & PV →' }}
+        </a>
+      </div>
+
+      <div class="divide-y divide-slate-800/80">
+        @for (pr of mesPresences(); track pr.reunionId) {
+          <div class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p class="text-sm font-semibold text-white">
+                #{{ pr.numeroOrdre }} — {{ pr.titre }}
+              </p>
+              <p class="text-xs text-slate-300 mt-1">
+                📅 {{ pr.dateReunion }} ({{ pr.heureDebut }}) • 📍 {{ pr.lieuAdresse }}
+                @if (pr.heureArrivee) {
+                  • {{ i18n.isEn() ? 'Arrived at' : 'Arrivée :' }} <strong class="text-slate-100">{{ pr.heureArrivee }}</strong>
+                }
+                @if (pr.motifAbsence) {
+                  • {{ pr.motifAbsence }}
+                }
+              </p>
+            </div>
+            <span
+              class="px-3 py-1 rounded-full text-xs font-bold self-start sm:self-auto"
+              [class]="pr.statutPresence === 'PRESENT'
+                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                : pr.statutPresence === 'RETARD'
+                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                  : pr.statutPresence === 'EXCUSE' || pr.statutPresence === 'ABSENT_JUSTIFIE'
+                    ? 'bg-slate-700/60 text-slate-200 border border-slate-600'
+                    : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'">
+              {{ libellePresence(pr.statutPresence) }}
+            </span>
+          </div>
+        } @empty {
+          <p class="py-8 text-center text-xs text-slate-400">
+            {{ i18n.isEn() ? 'No attendance records yet for this group.' : 'Aucun émargement de présence enregistré pour vous dans ce groupe.' }}
+          </p>
+        }
+      </div>
+    </section>
+
+  }
+</div>

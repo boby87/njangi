@@ -256,6 +256,46 @@ interface BackendPotSessionDto {
 const DEFAULT_AVATAR =
   'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?fit=crop&w=256&h=256&q=80';
 
+export interface PresenceReunionMembre {
+  reunionId: string;
+  numeroOrdre: number;
+  titre: string;
+  dateReunion: string;
+  heureDebut: string;
+  lieuAdresse: string;
+  statutReunion: StatutReunion;
+  statutPresence: StatutPresence;
+  heureArrivee?: string;
+  motifAbsence?: string;
+}
+
+export interface BilanPersonnelMembre {
+  totalCotiseXaf: number;
+  totalAttenduCotisationsXaf: number;
+  resteCotisationsXaf: number;
+  totalPotCotiseXaf: number;
+  totalSecoursCotiseXaf: number;
+  totalReserveCotiseXaf: number;
+  totalEvenementielCotiseXaf: number;
+  nbCotisationsPayees: number;
+  nbCotisationsEnAttente: number;
+  nbCotisationsEnRetard: number;
+  totalPenalitesDuesXaf: number;
+  totalPenalitesPayeesXaf: number;
+  nbPenalitesDues: number;
+  resteTotalAPayerXaf: number;
+  estAJour: boolean;
+  potRecuXaf: number;
+  potAttenduXaf: number;
+  soldeNetXaf: number;
+  nbReunionsEmargees: number;
+  nbPresences: number;
+  nbRetards: number;
+  nbAbsences: number;
+  nbExcuses: number;
+  tauxAssiduitePct: number;
+}
+
 const EMPTY_GROUPE: Groupe = {
   id: '',
   nom: 'Aucune tontine',
@@ -933,6 +973,176 @@ export class TontineStateService {
     const uid = this.authService.utilisateur().id;
     const gid = this.groupeActif().id;
     return this.toursPot().find((t) => t.beneficiaireMembreId === uid && t.groupeId === gid);
+  });
+
+  // Tous les tours de pot attribués à l'utilisateur connecté dans le groupe actif
+  readonly mesToursPot = computed<TourPot[]>(() => {
+    const uid = this.authService.utilisateur().id;
+    const gid = this.groupeActif().id;
+    return this.toursPot()
+      .filter((t) => t.beneficiaireMembreId === uid && t.groupeId === gid)
+      .sort((a, b) => a.numeroTour - b.numeroTour);
+  });
+
+  // Paiements personnels de l'utilisateur connecté dans le groupe actif
+  readonly mesPaiements = computed<Paiement[]>(() => {
+    const uid = this.authService.utilisateur().id;
+    const gid = this.groupeActif().id;
+    return this.paiements()
+      .filter((p) => p.membreId === uid && p.groupeId === gid)
+      .sort((a, b) => (b.datePaiement || '').localeCompare(a.datePaiement || ''));
+  });
+
+  // Pénalités personnelles de l'utilisateur connecté dans le groupe actif
+  readonly mesPenalites = computed<Penalite[]>(() => {
+    const uid = this.authService.utilisateur().id;
+    const gid = this.groupeActif().id;
+    return this.penalites()
+      .filter((p) => p.membreId === uid && p.groupeId === gid)
+      .sort((a, b) => (b.dateApplication || '').localeCompare(a.dateApplication || ''));
+  });
+
+  // Historique personnel d'assiduité aux réunions du groupe actif
+  readonly mesPresences = computed<PresenceReunionMembre[]>(() => {
+    const uid = this.authService.utilisateur().id;
+    const gid = this.groupeActif().id;
+    const items: PresenceReunionMembre[] = [];
+    for (const reunion of this.reunions()) {
+      if (reunion.groupeId !== gid) {
+        continue;
+      }
+      const presence = reunion.presences.find((p) => p.membreId === uid);
+      if (presence) {
+        items.push({
+          reunionId: reunion.id,
+          numeroOrdre: reunion.numeroOrdre,
+          titre: reunion.titre,
+          dateReunion: reunion.dateReunion,
+          heureDebut: reunion.heureDebut,
+          lieuAdresse: reunion.lieuAdresse,
+          statutReunion: reunion.statut,
+          statutPresence: presence.statut,
+          heureArrivee: presence.heureArrivee,
+          motifAbsence: presence.motifAbsence,
+        });
+      }
+    }
+    return items.sort((a, b) => (b.dateReunion || '').localeCompare(a.dateReunion || ''));
+  });
+
+  // Bilan financier et disciplinaire 100 % personnel du membre connecté dans le groupe actif
+  readonly monBilanPersonnel = computed<BilanPersonnelMembre>(() => {
+    const cots = this.mesCotisations();
+    const pens = this.mesPenalites();
+    const tours = this.mesToursPot();
+    const presences = this.mesPresences();
+
+    let totalCotiseXaf = 0;
+    let totalAttenduCotisationsXaf = 0;
+    let resteCotisationsXaf = 0;
+    let totalPotCotiseXaf = 0;
+    let totalSecoursCotiseXaf = 0;
+    let totalReserveCotiseXaf = 0;
+    let totalEvenementielCotiseXaf = 0;
+    let nbCotisationsPayees = 0;
+    let nbCotisationsEnAttente = 0;
+    let nbCotisationsEnRetard = 0;
+
+    for (const c of cots) {
+      totalCotiseXaf += c.montantPayeXaf;
+      totalAttenduCotisationsXaf += c.montantAttenduXaf;
+      if (c.statut === 'PAYE') {
+        nbCotisationsPayees++;
+      } else {
+        resteCotisationsXaf += Math.max(0, c.montantAttenduXaf - c.montantPayeXaf);
+        if (c.statut === 'EN_RETARD' || c.statut === 'PENALISE') {
+          nbCotisationsEnRetard++;
+        } else {
+          nbCotisationsEnAttente++;
+        }
+      }
+      switch (c.typeCotisation) {
+        case 'ROTATIVE_POT':
+          totalPotCotiseXaf += c.montantPayeXaf;
+          break;
+        case 'SECOURS_DECES':
+          totalSecoursCotiseXaf += c.montantPayeXaf;
+          break;
+        case 'CAISSE_RESERVE':
+          totalReserveCotiseXaf += c.montantPayeXaf;
+          break;
+        case 'EVENEMENTIELLE':
+          totalEvenementielCotiseXaf += c.montantPayeXaf;
+          break;
+      }
+    }
+
+    const penalitesDues = pens.filter((p) => p.statut === 'EN_ATTENTE');
+    const totalPenalitesDuesXaf = penalitesDues.reduce((acc, p) => acc + p.montantXaf, 0);
+    const totalPenalitesPayeesXaf = pens
+      .filter((p) => p.statut === 'PAYEE')
+      .reduce((acc, p) => acc + p.montantXaf, 0);
+    const nbPenalitesDues = penalitesDues.length;
+
+    const resteTotalAPayerXaf = resteCotisationsXaf + totalPenalitesDuesXaf;
+    const estAJour =
+      resteTotalAPayerXaf === 0 && nbCotisationsEnRetard === 0 && nbPenalitesDues === 0;
+
+    const potRecuXaf = tours
+      .filter((t) => t.statut === 'VERSE')
+      .reduce((acc, t) => acc + (t.montantReelVerseXaf || t.montantTheoriqueXaf), 0);
+    const potAttenduXaf = tours
+      .filter((t) => t.statut !== 'VERSE')
+      .reduce((acc, t) => acc + t.montantTheoriqueXaf, 0);
+    const soldeNetXaf = potRecuXaf - totalCotiseXaf - totalPenalitesPayeesXaf;
+
+    let nbPresences = 0;
+    let nbRetards = 0;
+    let nbAbsences = 0;
+    let nbExcuses = 0;
+    for (const pr of presences) {
+      if (pr.statutPresence === 'PRESENT') {
+        nbPresences++;
+      } else if (pr.statutPresence === 'RETARD') {
+        nbRetards++;
+      } else if (pr.statutPresence === 'EXCUSE' || pr.statutPresence === 'ABSENT_JUSTIFIE') {
+        nbExcuses++;
+      } else {
+        nbAbsences++;
+      }
+    }
+    const nbReunionsEmargees = presences.length;
+    const tauxAssiduitePct =
+      nbReunionsEmargees > 0
+        ? Math.round(((nbPresences + nbRetards) / nbReunionsEmargees) * 100)
+        : 100;
+
+    return {
+      totalCotiseXaf,
+      totalAttenduCotisationsXaf,
+      resteCotisationsXaf,
+      totalPotCotiseXaf,
+      totalSecoursCotiseXaf,
+      totalReserveCotiseXaf,
+      totalEvenementielCotiseXaf,
+      nbCotisationsPayees,
+      nbCotisationsEnAttente,
+      nbCotisationsEnRetard,
+      totalPenalitesDuesXaf,
+      totalPenalitesPayeesXaf,
+      nbPenalitesDues,
+      resteTotalAPayerXaf,
+      estAJour,
+      potRecuXaf,
+      potAttenduXaf,
+      soldeNetXaf,
+      nbReunionsEmargees,
+      nbPresences,
+      nbRetards,
+      nbAbsences,
+      nbExcuses,
+      tauxAssiduitePct,
+    };
   });
 
   constructor() {

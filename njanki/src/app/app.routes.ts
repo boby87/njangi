@@ -37,6 +37,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/dashboard/dashboard.component').then(m => m.DashboardComponent)
       },
       {
+        path: 'mon-etat',
+        loadComponent: () => import('./features/mon-etat/mon-etat.component').then(m => m.MonEtatComponent)
+      },
+      {
         path: 'groupes',
         loadComponent: () => import('./features/groupes/groupe-list/groupe-list.component').then(m => m.GroupeListComponent)
       },

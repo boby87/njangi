@@ -46,8 +46,26 @@
 
   <!-- Historique des pénalités prononcées -->
   <div class="rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden shadow-xl">
-    <div class="px-6 py-4 border-b border-slate-800">
-      <h3 class="text-base font-bold text-white font-heading">Registre des Sanctions Infligées</h3>
+    <div class="px-6 py-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+      <h3 class="text-base font-bold text-white font-heading">
+        {{ filtrePortee() === 'MOI' ? (i18n.isEn() ? 'My Personal Penalties' : 'Mes Pénalités Personnelles') : (i18n.isEn() ? 'Group Penalty Register' : 'Registre des Sanctions Infligées') }}
+      </h3>
+      <div class="flex items-center gap-1.5">
+        <button
+          type="button"
+          (click)="choisirFiltrePortee('GROUPE')"
+          class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+          [class]="filtrePortee() === 'GROUPE' ? 'bg-slate-700 text-white' : 'bg-slate-800/60 text-slate-300 hover:text-white'">
+          {{ i18n.isEn() ? 'All group' : 'Tout le groupe' }} ({{ penalitesGroupe().length }})
+        </button>
+        <button
+          type="button"
+          (click)="choisirFiltrePortee('MOI')"
+          class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+          [class]="filtrePortee() === 'MOI' ? 'bg-rose-500/25 text-rose-200 border border-rose-500/40' : 'bg-slate-800/60 text-slate-300 hover:text-white'">
+          {{ i18n.isEn() ? 'My penalties only' : 'Mes pénalités uniquement' }} ({{ mesPenalites().length }})
+        </button>
+      </div>
     </div>
 
     <div class="overflow-x-auto">

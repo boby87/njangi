@@ -1,4 +1,4 @@
-import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TontineStateService } from '@core/services/tontine-state.service';
 import { I18nService } from '@core/services/i18n.service';
@@ -19,11 +19,23 @@ export class PenaliteListComponent {
   readonly i18n = inject(I18nService);
 
   readonly groupe = this.tontineService.groupeActif;
-  readonly penalites = this.tontineService.penalites;
+  readonly penalitesGroupe = computed(() => {
+    const gid = this.groupe().id;
+    return this.tontineService.penalites().filter((p) => p.groupeId === gid);
+  });
+  readonly mesPenalites = this.tontineService.mesPenalites;
+  readonly filtrePortee = signal<'GROUPE' | 'MOI'>('GROUPE');
+  readonly penalites = computed(() =>
+    this.filtrePortee() === 'MOI' ? this.mesPenalites() : this.penalitesGroupe()
+  );
   readonly tarifications = this.tontineService.tarifications;
   readonly membres = this.tontineService.membresGroupeActif;
 
   readonly showModal = signal<boolean>(false);
+
+  choisirFiltrePortee(portee: 'GROUPE' | 'MOI'): void {
+    this.filtrePortee.set(portee);
+  }
 
   ouvrirModal(): void { this.showModal.set(true); }
   fermerModal(): void { this.showModal.set(false); }

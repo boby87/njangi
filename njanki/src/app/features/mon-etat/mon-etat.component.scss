@@ -1,0 +1,30 @@
+.hidden-screen {
+  display: none;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  .hidden-screen,
+  .print-section {
+    display: block !important;
+    break-inside: avoid;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: none !important;
+  }
+
+  .mon-etat-page {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .mon-etat-page * {
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+    background-image: none !important;
+  }
+}
