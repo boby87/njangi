@@ -7,6 +7,15 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      services:
+        description: "Services ciblés séparés par virgule (ex: njanki-web ou ms-engagement,ms-finances, ou all). Laisser vide pour détection automatique."
+        type: string
+        required: false
+        default: ""
+      force_all:
+        description: "Forcer le rebuild et redéploiement des 7 services"
+        type: boolean
+        default: false
       rollback_tag:
         description: "Tag GHCR existant pour rollback immédiat sans rebuild (ex: sha-b5ee66c). Laisser vide pour déployer main."
         type: string
@@ -20,6 +29,7 @@ on:
 permissions:
   contents: read
   packages: write
+  actions: read
 
 concurrency:
   group: deploy-luxvps-prod
@@ -27,24 +37,34 @@ concurrency:
 
 jobs:
   # ---------------------------------------------------------------------------
-  # 1. Compilation & Publication des 7 images Docker immuables sur GHCR
-  #    (Zéro compilation Maven / Angular sur le serveur LuxVps)
+  # 0. Détection sélective des services à builder / déployer
   # ---------------------------------------------------------------------------
-  build-and-push-images:
-    name: Build & Push Images GHCR (7 services)
+  detect-deploy-targets:
+    name: Détection des services à déployer
     runs-on: ubuntu-latest
     if: >-
       (github.event_name == 'workflow_run' &&
        github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push') ||
-      (github.event_name == 'workflow_dispatch' && inputs.rollback_tag == '')
+      github.event_name == 'workflow_dispatch'
     outputs:
-      image_tag: ${{ steps.meta.outputs.image_tag }}
-      target_sha: ${{ steps.meta.outputs.target_sha }}
-      registry: ${{ steps.meta.outputs.registry }}
+      target_sha: ${{ steps.detect.outputs.target_sha }}
+      image_tag: ${{ steps.detect.outputs.image_tag }}
+      registry: ${{ steps.detect.outputs.registry }}
+      need_build: ${{ steps.detect.outputs.need_build }}
+      need_deploy: ${{ steps.detect.outputs.need_deploy }}
+      target_services: ${{ steps.detect.outputs.target_services }}
+      java_modules: ${{ steps.detect.outputs.java_modules }}
+      eureka_server: ${{ steps.detect.outputs.eureka_server }}
+      api_gateway: ${{ steps.detect.outputs.api_gateway }}
+      ms_identite: ${{ steps.detect.outputs.ms_identite }}
+      ms_gouvernance: ${{ steps.detect.outputs.ms_gouvernance }}
+      ms_finances: ${{ steps.detect.outputs.ms_finances }}
+      ms_engagement: ${{ steps.detect.outputs.ms_engagement }}
+      njanki_web: ${{ steps.detect.outputs.njanki_web }}
     steps:
-      - name: Résoudre le commit cible et le tag immuable
-        id: meta
+      - name: Résoudre le commit cible
+        id: sha
         run: |
           if [ "${{ github.event_name }}" = "workflow_run" ]; then
             TARGET_SHA="${{ github.event.workflow_run.head_sha }}"
@@ -56,22 +76,195 @@ jobs:
           echo "target_sha=${TARGET_SHA}" >> "$GITHUB_OUTPUT"
           echo "image_tag=sha-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
           echo "registry=${REGISTRY}" >> "$GITHUB_OUTPUT"
-          echo "Déploiement ciblé : ${REGISTRY}/njangi-*:sha-${SHORT_SHA}"
 
+      - name: Checkout repository (historique pour diff sélectif)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.sha.outputs.target_sha }}
+          fetch-depth: 0
+
+      - name: Identifier les microservices impactés
+        id: detect
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_SHA: ${{ steps.sha.outputs.target_sha }}
+          IMAGE_TAG: ${{ steps.sha.outputs.image_tag }}
+          REGISTRY: ${{ steps.sha.outputs.registry }}
+          INPUT_ROLLBACK_TAG: ${{ inputs.rollback_tag || '' }}
+          INPUT_SERVICES: ${{ inputs.services || '' }}
+          INPUT_FORCE_ALL: ${{ inputs.force_all == true && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+
+          EUREKA="false"
+          GATEWAY="false"
+          IDENTITE="false"
+          GOUVERNANCE="false"
+          FINANCES="false"
+          ENGAGEMENT="false"
+          WEB="false"
+          INFRA_CHANGED="false"
+          NEED_BUILD="false"
+          NEED_DEPLOY="false"
+          TARGET_SERVICES="none"
+
+          enable_all() {
+            EUREKA="true"
+            GATEWAY="true"
+            IDENTITE="true"
+            GOUVERNANCE="true"
+            FINANCES="true"
+            ENGAGEMENT="true"
+            WEB="true"
+          }
+
+          if [ -n "${INPUT_ROLLBACK_TAG}" ]; then
+            echo "==> Mode ROLLBACK vers ${INPUT_ROLLBACK_TAG}"
+            NEED_BUILD="false"
+            NEED_DEPLOY="true"
+            TARGET_SERVICES="all"
+            IMAGE_TAG="${INPUT_ROLLBACK_TAG}"
+          elif [ "${INPUT_FORCE_ALL}" = "true" ] || [ "${INPUT_SERVICES}" = "all" ]; then
+            echo "==> Déploiement complet forcé (7 services)"
+            enable_all
+            NEED_BUILD="true"
+            NEED_DEPLOY="true"
+            TARGET_SERVICES="all"
+          elif [ -n "${INPUT_SERVICES}" ]; then
+            echo "==> Déploiement manuel ciblé : ${INPUT_SERVICES}"
+            IFS=',' read -ra REQ <<< "${INPUT_SERVICES}"
+            for raw in "${REQ[@]}"; do
+              svc="$(echo "${raw}" | tr -d '[:space:]')"
+              case "${svc}" in
+                eureka-server) EUREKA="true" ;;
+                api-gateway) GATEWAY="true" ;;
+                ms-identite) IDENTITE="true" ;;
+                ms-gouvernance) GOUVERNANCE="true" ;;
+                ms-finances) FINANCES="true" ;;
+                ms-engagement) ENGAGEMENT="true" ;;
+                njanki-web) WEB="true" ;;
+                *) echo "ERREUR: service inconnu '${svc}'" >&2; exit 1 ;;
+              esac
+            done
+          else
+            # Comparer depuis le dernier déploiement réussi (couvre aussi les pushs multi-commits)
+            BASE_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/deploy-luxvps.yml/runs?branch=main&status=success&per_page=10" \
+              --jq "[.workflow_runs[] | select(.head_sha != \"${TARGET_SHA}\")][0].head_sha // \"\"" 2>/dev/null || true)"
+
+            if [ -n "${BASE_SHA}" ] && git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+              echo "==> Diff depuis le dernier déploiement réussi (${BASE_SHA:0:7}..${TARGET_SHA:0:7})"
+              CHANGED_FILES="$(git diff --name-only "${BASE_SHA}" "${TARGET_SHA}")"
+            elif git rev-parse --verify "${TARGET_SHA}~1" >/dev/null 2>&1; then
+              echo "==> Diff sur le dernier commit (${TARGET_SHA:0:7}~1..${TARGET_SHA:0:7})"
+              CHANGED_FILES="$(git diff --name-only "${TARGET_SHA}~1" "${TARGET_SHA}")"
+            else
+              echo "==> Premier déploiement détecté : activation des 7 services"
+              enable_all
+              CHANGED_FILES=""
+            fi
+
+            echo "Fichiers modifiés :"
+            echo "${CHANGED_FILES}"
+
+            while IFS= read -r file; do
+              [ -z "${file}" ] && continue
+              case "${file}" in
+                pom.xml)
+                  EUREKA="true"; GATEWAY="true"; IDENTITE="true"
+                  GOUVERNANCE="true"; FINANCES="true"; ENGAGEMENT="true"
+                  ;;
+                eureka-server/*) EUREKA="true" ;;
+                api-gateway/*) GATEWAY="true" ;;
+                ms-identite/*) IDENTITE="true" ;;
+                ms-gouvernance/*) GOUVERNANCE="true" ;;
+                ms-finances/*) FINANCES="true" ;;
+                ms-engagement/*) ENGAGEMENT="true" ;;
+                njanki/*) WEB="true" ;;
+                docker-compose.prod.yml|deploy/*|scripts/deploy-release.sh)
+                  INFRA_CHANGED="true"
+                  ;;
+              esac
+            done <<< "${CHANGED_FILES}"
+          fi
+
+          if [ -z "${INPUT_ROLLBACK_TAG}" ]; then
+            SVCS=()
+            JAVA_MODS=()
+            [ "${EUREKA}" = "true" ] && SVCS+=("eureka-server") && JAVA_MODS+=("eureka-server")
+            [ "${GATEWAY}" = "true" ] && SVCS+=("api-gateway") && JAVA_MODS+=("api-gateway")
+            [ "${IDENTITE}" = "true" ] && SVCS+=("ms-identite") && JAVA_MODS+=("ms-identite")
+            [ "${GOUVERNANCE}" = "true" ] && SVCS+=("ms-gouvernance") && JAVA_MODS+=("ms-gouvernance")
+            [ "${FINANCES}" = "true" ] && SVCS+=("ms-finances") && JAVA_MODS+=("ms-finances")
+            [ "${ENGAGEMENT}" = "true" ] && SVCS+=("ms-engagement") && JAVA_MODS+=("ms-engagement")
+            [ "${WEB}" = "true" ] && SVCS+=("njanki-web")
+
+            if [ "${#SVCS[@]}" -gt 0 ]; then
+              NEED_BUILD="true"
+              NEED_DEPLOY="true"
+              if [ "${#SVCS[@]}" -eq 7 ]; then
+                TARGET_SERVICES="all"
+              else
+                TARGET_SERVICES="$(IFS=,; echo "${SVCS[*]}")"
+              fi
+            elif [ "${INFRA_CHANGED}" = "true" ]; then
+              NEED_BUILD="false"
+              NEED_DEPLOY="true"
+              TARGET_SERVICES="none"
+            fi
+            JAVA_MODULES="$(IFS=,; echo "${JAVA_MODS[*]:-}")"
+          else
+            JAVA_MODULES=""
+          fi
+
+          {
+            echo "target_sha=${TARGET_SHA}"
+            echo "image_tag=${IMAGE_TAG}"
+            echo "registry=${REGISTRY}"
+            echo "need_build=${NEED_BUILD}"
+            echo "need_deploy=${NEED_DEPLOY}"
+            echo "target_services=${TARGET_SERVICES}"
+            echo "java_modules=${JAVA_MODULES}"
+            echo "eureka_server=${EUREKA}"
+            echo "api_gateway=${GATEWAY}"
+            echo "ms_identite=${IDENTITE}"
+            echo "ms_gouvernance=${GOUVERNANCE}"
+            echo "ms_finances=${FINANCES}"
+            echo "ms_engagement=${ENGAGEMENT}"
+            echo "njanki_web=${WEB}"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Résumé déploiement : need_build=${NEED_BUILD}, need_deploy=${NEED_DEPLOY}, services=${TARGET_SERVICES}, java_modules=${JAVA_MODULES:-aucun}"
+
+  # ---------------------------------------------------------------------------
+  # 1. Compilation & Publication sélective des images Docker impactées sur GHCR
+  #    (Zéro compilation Maven / Angular sur le serveur LuxVps)
+  # ---------------------------------------------------------------------------
+  build-and-push-images:
+    name: Build & Push Images GHCR (sélectif)
+    runs-on: ubuntu-latest
+    needs: [detect-deploy-targets]
+    if: needs.detect-deploy-targets.outputs.need_build == 'true'
+    steps:
       - name: Checkout exact commit validé par la CI
         uses: actions/checkout@v4
         with:
-          ref: ${{ steps.meta.outputs.target_sha }}
+          ref: ${{ needs.detect-deploy-targets.outputs.target_sha }}
 
       - name: Set up JDK 25 (Temurin)
+        if: needs.detect-deploy-targets.outputs.java_modules != ''
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "25"
           cache: maven
 
-      - name: Packaging des 6 JARs Spring Boot 4 / Java 25
-        run: mvn -B package -DskipTests
+      - name: Packaging Maven ciblé des microservices Java modifiés
+        if: needs.detect-deploy-targets.outputs.java_modules != ''
+        env:
+          JAVA_MODULES: ${{ needs.detect-deploy-targets.outputs.java_modules }}
+        run: |
+          echo "==> Compilation Maven ciblée : ${JAVA_MODULES}"
+          mvn -B package -DskipTests -pl "${JAVA_MODULES}" -am
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -84,143 +277,136 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build & Push eureka-server
+        if: needs.detect-deploy-targets.outputs.eureka_server == 'true'
         uses: docker/build-push-action@v6
         with:
           context: ./eureka-server
           push: true
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.revision=${{ steps.meta.outputs.target_sha }}
+            org.opencontainers.image.revision=${{ needs.detect-deploy-targets.outputs.target_sha }}
           tags: |
-            ${{ steps.meta.outputs.registry }}/njangi-eureka-server:${{ steps.meta.outputs.image_tag }}
-            ${{ steps.meta.outputs.registry }}/njangi-eureka-server:latest
+            ${{ needs.detect-deploy-targets.outputs.registry }}/njangi-eureka-server:${{ needs.detect-deploy-targets.outputs.image_tag }}
+            ${{ needs.detect-deploy-targets.outputs.registry }}/njangi-eureka-server:latest
           cache-from: type=gha,scope=eureka-server
           cache-to: type=gha,mode=max,scope=eureka-server
 
       - name: Build & Push api-gateway
+        if: needs.detect-deploy-targets.outputs.api_gateway == 'true'
         uses: docker/build-push-action@v6
         with:
           context: ./api-gateway
           push: true
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.revision=${{ steps.meta.outputs.target_sha }}
+            org.opencontainers.image.revision=${{ needs.detect-deploy-targets.outputs.target_sha }}
           tags: |
-            ${{ steps.meta.outputs.registry }}/njangi-api-gateway:${{ steps.meta.outputs.image_tag }}
-            ${{ steps.meta.outputs.registry }}/njangi-api-gateway:latest
+            ${{ needs.detect-deploy-targets.outputs.registry }}/njangi-api-gateway:${{ needs.detect-deploy-targets.outputs.image_tag }}
+            ${{ needs.detect-deploy-targets.outputs.registry }}/njangi-api-gateway:latest
           cache-from: type=gha,scope=api-gateway
           cache-to: type=gha,mode=max,scope=api-gateway
 
       - name: Build & Push ms-identite
+        if: needs.detect-deploy-targets.outputs.ms_identite == 'true'
         uses: docker/build-push-action@v6
         with:
           context: ./ms-identite
           push: true
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.revision=${{ steps.meta.outputs.target_sha }}
+            org.opencontainers.image.revision=${{ needs.detect-deploy-targets.outputs.target_sha }}
           tags: |
-            ${{ steps.meta.outputs.registry }}/njangi-ms-identite:${{ steps.meta.outputs.image_tag }}
-            ${{ steps.meta.outputs.registry }}/njangi-ms-identite:latest
+            ${{ needs.detect-deploy-targets.outputs.registry }}/njangi-ms-identite:${{ needs.detect-deploy-targets.outputs.image_tag }}
+            ${{ needs.detect-deploy-targets.outputs.registry }}/njangi-ms-identite:latest
           cache-from: type=gha,scope=ms-identite
           cache-to: type=gha,mode=max,scope=ms-identite
 
       - name: Build & Push ms-gouvernance
+        if: needs.detect-deploy-targets.outputs.ms_gouvernance == 'true'
         uses: docker/build-push-action@v6
         with:
           context: ./ms-gouvernance
           push: true
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.revision=${{ steps.meta.outputs.target_sha }}
+            org.opencontainers.image.revision=${{ needs.detect-deploy-targets.outputs.target_sha }}
           tags: |
-            ${{ steps.meta.outputs.registry }}/njangi-ms-gouvernance:${{ steps.meta.outputs.image_tag }}
-            ${{ steps.meta.outputs.registry }}/njangi-ms-gouvernance:latest
+            ${{ needs.detect-deploy-targets.outputs.registry }}/njangi-ms-gouvernance:${{ needs.detect-deploy-targets.outputs.image_tag }}
+            ${{ needs.detect-deploy-targets.outputs.registry }}/njangi-ms-gouvernance:latest
           cache-from: type=gha,scope=ms-gouvernance
           cache-to: type=gha,mode=max,scope=ms-gouvernance
 
       - name: Build & Push ms-finances
+        if: needs.detect-deploy-targets.outputs.ms_finances == 'true'
         uses: docker/build-push-action@v6
         with:
           context: ./ms-finances
           push: true
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.revision=${{ steps.meta.outputs.target_sha }}
+            org.opencontainers.image.revision=${{ needs.detect-deploy-targets.outputs.target_sha }}
           tags: |
-            ${{ steps.meta.outputs.registry }}/njangi-ms-finances:${{ steps.meta.outputs.image_tag }}
-            ${{ steps.meta.outputs.registry }}/njangi-ms-finances:latest
+            ${{ needs.detect-deploy-targets.outputs.registry }}/njangi-ms-finances:${{ needs.detect-deploy-targets.outputs.image_tag }}
+            ${{ needs.detect-deploy-targets.outputs.registry }}/njangi-ms-finances:latest
           cache-from: type=gha,scope=ms-finances
           cache-to: type=gha,mode=max,scope=ms-finances
 
       - name: Build & Push ms-engagement
+        if: needs.detect-deploy-targets.outputs.ms_engagement == 'true'
         uses: docker/build-push-action@v6
         with:
           context: ./ms-engagement
           push: true
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.revision=${{ steps.meta.outputs.target_sha }}
+            org.opencontainers.image.revision=${{ needs.detect-deploy-targets.outputs.target_sha }}
           tags: |
-            ${{ steps.meta.outputs.registry }}/njangi-ms-engagement:${{ steps.meta.outputs.image_tag }}
-            ${{ steps.meta.outputs.registry }}/njangi-ms-engagement:latest
+            ${{ needs.detect-deploy-targets.outputs.registry }}/njangi-ms-engagement:${{ needs.detect-deploy-targets.outputs.image_tag }}
+            ${{ needs.detect-deploy-targets.outputs.registry }}/njangi-ms-engagement:latest
           cache-from: type=gha,scope=ms-engagement
           cache-to: type=gha,mode=max,scope=ms-engagement
 
       - name: Build & Push njanki-web (Angular 22 SSR)
+        if: needs.detect-deploy-targets.outputs.njanki_web == 'true'
         uses: docker/build-push-action@v6
         with:
           context: ./njanki
           push: true
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.revision=${{ steps.meta.outputs.target_sha }}
+            org.opencontainers.image.revision=${{ needs.detect-deploy-targets.outputs.target_sha }}
           tags: |
-            ${{ steps.meta.outputs.registry }}/njangi-njanki-web:${{ steps.meta.outputs.image_tag }}
-            ${{ steps.meta.outputs.registry }}/njangi-njanki-web:latest
+            ${{ needs.detect-deploy-targets.outputs.registry }}/njangi-njanki-web:${{ needs.detect-deploy-targets.outputs.image_tag }}
+            ${{ needs.detect-deploy-targets.outputs.registry }}/njangi-njanki-web:latest
           cache-from: type=gha,scope=njanki-web
           cache-to: type=gha,mode=max,scope=njanki-web
 
   # ---------------------------------------------------------------------------
-  # 2. Déploiement sécurisé sur LuxVps (Pull GHCR + Smoke-checks + Auto-Rollback)
+  # 2. Déploiement sélectif sécurisé sur LuxVps (Pull GHCR + Smoke-checks + Auto-Rollback)
   # ---------------------------------------------------------------------------
   deploy-luxvps:
-    name: Déploiement LuxVps (Pull GHCR & Smoke-checks)
+    name: Déploiement LuxVps (sélectif & Smoke-checks)
     runs-on: ubuntu-latest
-    needs: [build-and-push-images]
+    needs: [detect-deploy-targets, build-and-push-images]
     if: >-
-      always() && (
-        needs.build-and-push-images.result == 'success' ||
-        (github.event_name == 'workflow_dispatch' && inputs.rollback_tag != '')
-      )
+      always() &&
+      needs.detect-deploy-targets.result == 'success' &&
+      needs.detect-deploy-targets.outputs.need_deploy == 'true' &&
+      (needs.build-and-push-images.result == 'success' || needs.build-and-push-images.result == 'skipped')
     environment:
       name: production
       url: https://njangi.kopsdev.com
     steps:
-      - name: Résoudre les paramètres de release
-        id: release
-        run: |
-          REGISTRY="ghcr.io/$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
-          if [ -n "${{ inputs.rollback_tag }}" ]; then
-            TARGET_TAG="${{ inputs.rollback_tag }}"
-            TARGET_SHA="main"
-          else
-            TARGET_TAG="${{ needs.build-and-push-images.outputs.image_tag }}"
-            TARGET_SHA="${{ needs.build-and-push-images.outputs.target_sha }}"
-          fi
-          echo "target_tag=${TARGET_TAG}" >> "$GITHUB_OUTPUT"
-          echo "target_sha=${TARGET_SHA}" >> "$GITHUB_OUTPUT"
-          echo "registry=${REGISTRY}" >> "$GITHUB_OUTPUT"
-
-      - name: Déploiement SSH sécurisé sur LuxVps (zéro build sur serveur)
+      - name: Déploiement SSH sécurisé sur LuxVps (uniquement services modifiés)
         uses: appleboy/ssh-action@v1.2.0
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_ACTOR: ${{ github.actor }}
           GH_REPO: ${{ github.repository }}
-          REGISTRY: ${{ steps.release.outputs.registry }}
-          TARGET_TAG: ${{ steps.release.outputs.target_tag }}
-          TARGET_SHA: ${{ steps.release.outputs.target_sha }}
+          REGISTRY: ${{ needs.detect-deploy-targets.outputs.registry }}
+          TARGET_TAG: ${{ needs.detect-deploy-targets.outputs.image_tag }}
+          TARGET_SHA: ${{ needs.detect-deploy-targets.outputs.target_sha }}
+          TARGET_SERVICES: ${{ needs.detect-deploy-targets.outputs.target_services }}
           SKIP_BACKUP: ${{ inputs.skip_backup == true && 'true' || 'false' }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
@@ -259,14 +445,14 @@ jobs:
           key: ${{ secrets.LUXVPS_SSH_KEY }}
           port: ${{ secrets.LUXVPS_PORT || 22 }}
           command_timeout: 10m
-          envs: GH_TOKEN,GH_ACTOR,GH_REPO,REGISTRY,TARGET_TAG,TARGET_SHA,SKIP_BACKUP,GOOGLE_CLIENT_ID,GOOGLE_WEB_CLIENT_ID,GOOGLE_ANDROID_CLIENT_ID,APPLE_CLIENT_ID,APPLE_SERVICE_ID,FACEBOOK_APP_ID,FACEBOOK_APP_SECRET,STRIPE_SECRET_KEY,STRIPE_WEBHOOK_SECRET,SMTP_HOST,SMTP_PORT,SMTP_USERNAME,SMTP_PASSWORD,SMTP_AUTH,SMTP_STARTTLS,SMTP_SSL,SMTP_FROM,SMTP_FROM_NAME,FIREBASE_PROJECT_ID,FIREBASE_CREDENTIALS_B64,WHATSAPP_API_VERSION,WHATSAPP_PHONE_NUMBER_ID,WHATSAPP_ACCESS_TOKEN,WHATSAPP_OTP_TEMPLATE,WHATSAPP_REMINDER_TEMPLATE,WHATSAPP_LANGUAGE,WHATSAPP_WEBHOOK_VERIFY_TOKEN,WHATSAPP_APP_SECRET,MTN_MOMO_WEBHOOK_SECRET,ORANGE_MONEY_WEBHOOK_SECRET,NJANGI_WEBHOOK_VERIFY_SIGNATURE
+          envs: GH_TOKEN,GH_ACTOR,GH_REPO,REGISTRY,TARGET_TAG,TARGET_SHA,TARGET_SERVICES,SKIP_BACKUP,GOOGLE_CLIENT_ID,GOOGLE_WEB_CLIENT_ID,GOOGLE_ANDROID_CLIENT_ID,APPLE_CLIENT_ID,APPLE_SERVICE_ID,FACEBOOK_APP_ID,FACEBOOK_APP_SECRET,STRIPE_SECRET_KEY,STRIPE_WEBHOOK_SECRET,SMTP_HOST,SMTP_PORT,SMTP_USERNAME,SMTP_PASSWORD,SMTP_AUTH,SMTP_STARTTLS,SMTP_SSL,SMTP_FROM,SMTP_FROM_NAME,FIREBASE_PROJECT_ID,FIREBASE_CREDENTIALS_B64,WHATSAPP_API_VERSION,WHATSAPP_PHONE_NUMBER_ID,WHATSAPP_ACCESS_TOKEN,WHATSAPP_OTP_TEMPLATE,WHATSAPP_REMINDER_TEMPLATE,WHATSAPP_LANGUAGE,WHATSAPP_WEBHOOK_VERIFY_TOKEN,WHATSAPP_APP_SECRET,MTN_MOMO_WEBHOOK_SECRET,ORANGE_MONEY_WEBHOOK_SECRET,NJANGI_WEBHOOK_VERIFY_SIGNATURE
           script: |
             set -euo pipefail
             APP_DIR="${{ secrets.LUXVPS_APP_DIR || '/opt/njangi' }}"
             mkdir -p "$APP_DIR"
             cd "$APP_DIR"
 
-            echo "==> 1. Mise à jour des fichiers de configuration (${TARGET_SHA})"
+            echo "==> 1. Mise à jour des fichiers de configuration (${TARGET_SHA} | services=${TARGET_SERVICES})"
             if [ ! -d ".git" ]; then
               git init -b main
             fi
@@ -343,10 +529,10 @@ jobs:
             upsert_env "ORANGE_MONEY_WEBHOOK_SECRET" "${ORANGE_MONEY_WEBHOOK_SECRET:-}"
             upsert_env "NJANGI_WEBHOOK_VERIFY_SIGNATURE" "${NJANGI_WEBHOOK_VERIFY_SIGNATURE:-}"
 
-            echo "==> 3. Connexion à GHCR et exécution du déploiement atomique (${TARGET_TAG})"
+            echo "==> 3. Connexion à GHCR et exécution du déploiement sélectif (${TARGET_TAG} | ${TARGET_SERVICES})"
             printf '%s' "${GH_TOKEN}" | docker login ghcr.io -u "${GH_ACTOR}" --password-stdin >/dev/null
             trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
 
             export REGISTRY="${REGISTRY}"
             chmod +x scripts/deploy-release.sh scripts/backup-postgres.sh
-            bash scripts/deploy-release.sh "${TARGET_TAG}" "${SKIP_BACKUP}" "${RELOAD_CADDY}"
+            bash scripts/deploy-release.sh "${TARGET_TAG}" "${SKIP_BACKUP}" "${RELOAD_CADDY}" "${TARGET_SERVICES}"

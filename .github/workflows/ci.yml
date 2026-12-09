@@ -16,11 +16,120 @@ concurrency:
 
 jobs:
   # ---------------------------------------------------------------------------
-  # 1. Backend Java 25 / Spring Boot 4 + Couverture JaCoCo + SpotBugs
+  # 0. Détection sélective des composants modifiés (monorepo)
+  # ---------------------------------------------------------------------------
+  detect-changes:
+    name: Détection des services modifiés
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      backend_modules: ${{ steps.filter.outputs.backend_modules }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      docker_prod: ${{ steps.filter.outputs.docker_prod }}
+    steps:
+      - name: Checkout repository (historique pour diff)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Analyser les fichiers modifiés
+        id: filter
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE_SHA="${{ github.event.pull_request.base.sha }}"
+          else
+            BASE_SHA="${{ github.event.before }}"
+          fi
+
+          if [ -z "${BASE_SHA}" ] || [ "${BASE_SHA}" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            if git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+              CHANGED_FILES="$(git diff --name-only HEAD~1 HEAD)"
+            else
+              CHANGED_FILES="pom.xml njanki/package.json docker-compose.prod.yml"
+            fi
+          else
+            CHANGED_FILES="$(git diff --name-only "${BASE_SHA}" HEAD)"
+          fi
+
+          echo "Fichiers modifiés :"
+          echo "${CHANGED_FILES}"
+
+          BACKEND="false"
+          BACKEND_ALL="false"
+          FRONTEND="false"
+          DOCKER_PROD="false"
+          MODULES=()
+
+          add_module() {
+            local mod="$1"
+            for existing in "${MODULES[@]:-}"; do
+              if [ "${existing}" = "${mod}" ]; then
+                return
+              fi
+            done
+            MODULES+=("${mod}")
+          }
+
+          while IFS= read -r file; do
+            [ -z "${file}" ] && continue
+            case "${file}" in
+              pom.xml|.github/workflows/ci.yml)
+                BACKEND="true"
+                BACKEND_ALL="true"
+                ;;
+              eureka-server/*)
+                BACKEND="true"; add_module "eureka-server"
+                ;;
+              api-gateway/*)
+                BACKEND="true"; add_module "api-gateway"
+                ;;
+              ms-identite/*)
+                BACKEND="true"; add_module "ms-identite"
+                ;;
+              ms-gouvernance/*)
+                BACKEND="true"; add_module "ms-gouvernance"
+                ;;
+              ms-finances/*)
+                BACKEND="true"; add_module "ms-finances"
+                ;;
+              ms-engagement/*)
+                BACKEND="true"; add_module "ms-engagement"
+                ;;
+              njanki/*)
+                FRONTEND="true"
+                ;;
+              docker-compose.prod.yml|.env.prod.example|deploy/*|scripts/*|.github/workflows/deploy-luxvps.yml)
+                DOCKER_PROD="true"
+                ;;
+            esac
+            if [ "${file}" = ".github/workflows/ci.yml" ]; then
+              FRONTEND="true"
+              DOCKER_PROD="true"
+            fi
+          done <<< "${CHANGED_FILES}"
+
+          if [ "${BACKEND_ALL}" = "true" ]; then
+            BACKEND_MODULES="all"
+          else
+            BACKEND_MODULES="$(IFS=,; echo "${MODULES[*]:-}")"
+          fi
+
+          echo "backend=${BACKEND}" >> "$GITHUB_OUTPUT"
+          echo "backend_modules=${BACKEND_MODULES}" >> "$GITHUB_OUTPUT"
+          echo "frontend=${FRONTEND}" >> "$GITHUB_OUTPUT"
+          echo "docker_prod=${DOCKER_PROD}" >> "$GITHUB_OUTPUT"
+          echo "Résultat : backend=${BACKEND} (modules=${BACKEND_MODULES:-aucun}), frontend=${FRONTEND}, docker_prod=${DOCKER_PROD}"
+
+  # ---------------------------------------------------------------------------
+  # 1. Backend Java 25 / Spring Boot 4 + Couverture JaCoCo + SpotBugs (sélectif)
   # ---------------------------------------------------------------------------
   backend-java25:
     name: Backend Java 25 (Maven + JaCoCo + SpotBugs)
     runs-on: ubuntu-latest
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.backend == 'true'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -33,7 +142,16 @@ jobs:
           cache: maven
 
       - name: Compile, Test & Analyse Qualité (JaCoCo + SpotBugs)
-        run: mvn -B verify -Pquality
+        env:
+          BACKEND_MODULES: ${{ needs.detect-changes.outputs.backend_modules }}
+        run: |
+          if [ "${BACKEND_MODULES}" = "all" ] || [ -z "${BACKEND_MODULES}" ]; then
+            echo "==> Vérification Maven complète (tous les microservices)"
+            mvn -B verify -Pquality
+          else
+            echo "==> Vérification Maven ciblée sur : ${BACKEND_MODULES}"
+            mvn -B verify -Pquality -pl "${BACKEND_MODULES}" -am
+          fi
 
       - name: Upload rapports JaCoCo & SpotBugs
         if: always()
@@ -47,11 +165,13 @@ jobs:
           retention-days: 14
 
   # ---------------------------------------------------------------------------
-  # 2. Frontend Web Angular 22 SSR (Build + Tests Vitest)
+  # 2. Frontend Web Angular 22 SSR (Build + Tests Vitest) (sélectif)
   # ---------------------------------------------------------------------------
   frontend-angular22:
     name: Frontend Angular 22 SSR (Build & Tests)
     runs-on: ubuntu-latest
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.frontend == 'true'
     defaults:
       run:
         working-directory: njanki
@@ -117,11 +237,13 @@ jobs:
           sarif_file: trivy-results.sarif
 
   # ---------------------------------------------------------------------------
-  # 4. Validation syntaxique Docker Compose Production
+  # 4. Validation syntaxique Docker Compose Production (sélectif)
   # ---------------------------------------------------------------------------
   validate-docker-prod:
     name: Validation Docker Compose Production
     runs-on: ubuntu-latest
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.docker_prod == 'true'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
