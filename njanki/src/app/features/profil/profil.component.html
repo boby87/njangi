@@ -15,7 +15,7 @@
           </h1>
           @if (utilisateur().estVerifieKyc) {
             <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-              ✓ Compte vérifié
+              ✓ {{ i18n.isEn() ? 'Verified Account' : 'Compte vérifié' }}
             </span>
           }
           @if (estModeDemo()) {
@@ -56,9 +56,11 @@
     <!-- Liaison numéro de téléphone Mobile Money (E.164 / +237) -->
     <div class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4">
       <div class="border-b border-slate-800 pb-3">
-        <h2 class="text-base font-bold text-white font-heading">Téléphone &amp; Mobile Money (MTN / Orange)</h2>
+        <h2 class="text-base font-bold text-white font-heading">
+          {{ i18n.isEn() ? 'Phone & Mobile Money (MTN / Orange)' : 'Téléphone & Mobile Money (MTN / Orange)' }}
+        </h2>
         <p class="text-xs text-slate-300 mt-0.5">
-          Requis pour les cotisations Mobile Money, les alertes SMS et la réception du pot
+          {{ i18n.isEn() ? 'Required for Mobile Money contributions, WhatsApp OTP and pot payouts' : 'Requis pour les cotisations Mobile Money, les codes OTP WhatsApp et la réception du pot' }}
         </p>
       </div>
 
@@ -76,11 +78,11 @@
       @if (utilisateur().telephone) {
         <div class="p-4 rounded-xl bg-emerald-950/40 border border-emerald-800/40 flex items-center justify-between gap-3">
           <div>
-            <p class="text-xs text-slate-300">Numéro associé et vérifié</p>
+            <p class="text-xs text-slate-300">{{ i18n.isEn() ? 'Linked and verified number' : 'Numéro associé et vérifié' }}</p>
             <p class="text-base font-bold font-mono text-emerald-300 mt-0.5">{{ utilisateur().telephone }}</p>
           </div>
           <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300">
-            Actif
+            {{ i18n.isEn() ? 'Active' : 'Actif' }}
           </span>
         </div>
       } @else if (!estModeDemo()) {
@@ -121,7 +123,9 @@
             (click)="confirmerLiaisonTelephone()"
             [disabled]="!isTelephoneValide() || (otpEnvoye() && !isOtpValide()) || chargement()"
             class="w-full py-2.5 px-4 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 transition-colors">
-            {{ otpEnvoye() ? 'Confirmer le code OTP' : 'Recevoir le code OTP de confirmation' }}
+            {{ otpEnvoye()
+              ? (i18n.isEn() ? 'Confirm OTP Code' : 'Confirmer le code OTP')
+              : (i18n.isEn() ? 'Receive Confirmation OTP' : 'Recevoir le code OTP de confirmation') }}
           </button>
 
           @if (otpEnvoye()) {
@@ -131,9 +135,9 @@
               [disabled]="delaiRenvoiOtpSec() > 0 || chargement() || !isTelephoneValide()"
               class="w-full py-1.5 text-xs font-semibold text-emerald-400 hover:text-emerald-300 disabled:text-slate-400 disabled:cursor-not-allowed transition-colors cursor-pointer">
               @if (delaiRenvoiOtpSec() > 0) {
-                Renvoyer le code OTP ({{ delaiRenvoiOtpSec() }}s)
+                {{ i18n.isEn() ? 'Resend OTP code' : 'Renvoyer le code OTP' }} ({{ delaiRenvoiOtpSec() }}s)
               } @else {
-                ↻ Renvoyer le code OTP
+                ↻ {{ i18n.isEn() ? 'Resend OTP code' : 'Renvoyer le code OTP' }}
               }
             </button>
           }
@@ -145,13 +149,17 @@
     <div class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
         <div>
-          <h2 class="text-base font-bold text-white font-heading">Mes Tontines &amp; Rôles</h2>
-          <p class="text-xs text-slate-300 mt-0.5">Un rôle dynamique par groupe rejoint</p>
+          <h2 class="text-base font-bold text-white font-heading">
+            {{ i18n.isEn() ? 'My Tontines & Roles' : 'Mes Tontines & Rôles' }}
+          </h2>
+          <p class="text-xs text-slate-300 mt-0.5">
+            {{ i18n.isEn() ? 'One dynamic role per group joined' : 'Un rôle dynamique par groupe rejoint' }}
+          </p>
         </div>
         <a
           routerLink="/groupes/creer"
           class="text-xs font-semibold text-emerald-400 hover:text-emerald-300">
-          + Nouvelle tontine
+          {{ i18n.isEn() ? '+ New tontine' : '+ Nouvelle tontine' }}
         </a>
       </div>
 
@@ -175,7 +183,7 @@
           </div>
         } @empty {
           <div class="py-6 text-center text-xs text-slate-300">
-            Vous n'appartenez encore à aucune tontine.
+            {{ i18n.isEn() ? 'You have not joined any tontine yet.' : "Vous n'appartenez encore à aucune tontine." }}
           </div>
         }
       </div>

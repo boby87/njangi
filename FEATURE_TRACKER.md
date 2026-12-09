@@ -1,7 +1,7 @@
 # Feature Tracker & Roadmap Produit — Plateforme Njangi
 
 > **Source de vérité du suivi fonctionnel & technique** (alignée sur [cahier_des_charges_tontine.md](./cahier_des_charges_tontine.md) v2.0 et l'architecture consolidée 4 microservices + Portail Web `njanki/`).  
-> **Dernière mise à jour :** 3 décembre 2026
+> **Dernière mise à jour :** 9 décembre 2026
 
 ## Légende des statuts
 - `✅ Fait` — Implémenté, câblé de bout en bout et testé
@@ -16,12 +16,12 @@
 | Domaine | Statut global | Points clés restants |
 |---|---|---|
 | **Architecture & Socle Technique** | `✅ Fait` | Java 25, Spring Boot 4.0.10, 4 MS + Eureka + Gateway JWT, Docker Compose, 155+ tests |
-| **Authentification & SSO (`F-01`–`F-02`)** | `🟡 Partiel` | Google Sign-In OIDC RS256 ✅, Auth Email + SMTP réel ✅, Refresh Token rotatif + auto-logout inactivité (`F-02d`) ✅ ; reste : SMS OTP réel, KYC upload |
+| **Authentification & SSO (`F-01`–`F-02`)** | `✅ Fait` | Google Sign-In OIDC RS256 Prod + Branding publié ✅, Apple/Facebook SSO ✅, Email SMTP + WhatsApp Cloud API OTP + bouton renvoi 60s ✅, Rate-limiting anti-abus Gateway/ms-identite & invalidation après 5 essais ✅, KYC upload ✅ |
 | **Groupes, Sessions & Mandats (`F-03`–`F-06`)** | `✅ Fait` | CRUD groupes/sessions/mandats/démotion créateur ✅, invitations `/rejoindre/:code` ✅, tirage au sort cryptographique `SecureRandom` & échange de tour (`F-06`) ✅ |
 | **Cotisations, Paiements & Pot (`F-07`–`F-11`)** | `🟡 Partiel` | ACID Cash + preuve upload ✅, reçu PDF SHA-256 ✅, génération auto sur `REUNION_DEMARREE` (`F-08`) ✅, frais de gestion + accusé réception pot (`F-10`) ✅ ; reste : connecteurs live MTN MoMo / Orange Money |
 | **Social Njangi (`F-12`–`F-14`)** | `✅ Fait` | Multi-cotisations + collectes événementielles à montant libre (`F-12`) ✅, PV PDF officiel (`F-13`) ✅, Chat de groupe temps réel, annonces épinglées & partage de documents (`F-14`) ✅ |
 | **Notifications (`F-15`–`F-17`)** | `✅ Fait` | Kafka consumer + In-App DB + Push Web/FCM (`F-15`) ✅ + **Meta WhatsApp Cloud API** OTP & rappels (`F-16`) ✅ + SMTP réel & rappels programmés J-3/J+2 (`F-17`) ✅ |
-| **Dashboards & Statistiques (`F-18`–`F-22`)** | `✅ Fait` | 6 vues par rôle (dont **Auditeur** lecture seule certifiée `F-21b` ✅) + upsert atomique stats + export Excel/CSV & PDF certifié SHA-256 (`F-22`) ✅ |
+| **Dashboards & Statistiques (`F-18`–`F-22`)** | `✅ Fait` | 6 vues par rôle (dont **Auditeur** `F-21b`) + **Page dédiée `/mon-etat` (Mon État & Relevé Personnel** multi-caisses, reste dû, pénalités, assiduité, export CSV & impression A4 PDF) ✅ + exports groupe CSV/PDF SHA-256 (`F-22`) ✅ |
 | **Sécurité, RGPD & Prod LuxVps (`F-23`–`F-25`)** | `✅ Fait` | TLS 1.3 Caddy LuxVps (`njangi.kopsdev.com`) ✅, CI/CD GitHub Actions ✅, RBAC serveur (`F-23d`) ✅, 2FA OTP (`F-23b`) ✅, Audit log SHA-256 (`F-23c`) ✅, RGPD (`F-24`) ✅, Mode Clair WCAG AA & i18n FR/EN (`F-25`) ✅ |
 | **Mobile Android / iOS** | `⏸️ En pause` | Retiré temporairement du workspace (`njanki-mobile/` conservé au commit `8f1ffc4`) |
 
@@ -74,7 +74,7 @@
 |---|---|---|---|---|---|
 | **F-12** | Cotisations événementielles (mariage, deuil, maladie, montant libre) | P1 | `✅ Fait` | `✅ Fait` | Collectes `EVENEMENTIELLE` à montant libre & participation optionnelle (`est_montant_libre`, `evenement_motif`, `montant_minimum`, `POST /evenementielle/contribuer`) + formulaires Signal Forms Web ✅ |
 | **F-13** | Réunion live, émargement, quorum & Compte-rendu PDF | P1 | `✅ Fait` | `✅ Fait` | Émargement, ordre du jour, quorum, rédaction PV + export PDF officiel (`GET /api/v1/reunions/{id}/pv-pdf`) & bouton Web ✅ |
-| **F-14** | Chat de groupe (messages, annonces épinglées, partage documents) | P2 | `✅ Fait` | `✅ Fait` | Migration `V2__chat_groupe.sql` (`ms-gouvernance`), API `/api/v1/groupes/{id}/chat/**` (RBAC annonces & épinglage bureau, soft-delete, validation URLs) + salon `/chat` temps réel (sync 4s) ✅ |
+| **F-14** | Chat de groupe (messages, annonces épinglées, partage documents) | P2 | `✅ Fait` | `✅ Fait` | Migration `V2__chat_groupe.sql` (`ms-gouvernance`), API `/api/v1/groupes/{id}/chat/**` (RBAC annonces & épinglage bureau, soft-delete, validation URLs) + salon `/chat` incrémental économique 3G/batterie (pause automatique onglet caché / hors-ligne) ✅ |
 
 ### 3.6 Notifications Multi-Canaux (`ms-engagement`)
 
@@ -88,7 +88,7 @@
 
 | ID | Fonctionnalité | Priorité | Backend | Web (`njanki/`) | Détails & Reste à faire |
 |---|---|---|---|---|---|
-| **F-18** | Tableau de bord Membre | P0 | `✅ Fait` | `✅ Fait` | KPIs tour de pot, prochaine réunion, caisse, empty state, avancement collecte & derniers mouvements certifiés ✅ |
+| **F-18** | Tableau de bord Membre & Relevé Personnel (`/mon-etat`) | P0 | `✅ Fait` | `✅ Fait` | KPIs personnels (total cotisé par caisse, reste dû cotisations+amendes, tour de pot, assiduité), 4 onglets personnels, export CSV & impression PDF A4, accessible à tous les rôles ✅ |
 | **F-19** | Tableau de bord Trésorier | P0 | `✅ Fait` | `✅ Fait` | Suivi encaissements, retards, validations paiements ✅ |
 | **F-20** | Tableau de bord Président | P0 | `✅ Fait` | `✅ Fait` | Vue globale, réunions, sanctions, ordre du jour ✅ |
 | **F-21** | Tableau de bord Créateur | P0 | `✅ Fait` | `✅ Fait` | Paramétrage initial & lancement de l'élection du bureau ✅ |
@@ -114,8 +114,8 @@
 |---|---|---|---|
 | **Durcissement concurrence `ms-engagement`** | P0 | `✅ Fait` | Upsert atomique (`ON CONFLICT DO NOTHING`) + verrou `FOR UPDATE` sur `engagement.statistique_groupe` (`uq_stat_groupe_session`) ✅ |
 | **Upload fichiers (reçus cash, avatars, KYC)** | P0 | `✅ Fait` | Endpoint sécurisé `/api/v1/paiements/preuves/upload` (volume persistant `finances_uploads`, MIME/magic-bytes, max 5 Mo) ✅ |
-| **CI/CD GitHub Actions** | P1 | `✅ Fait` | `.github/workflows/ci.yml` (`mvn verify -Pquality` JaCoCo + SpotBugs, `ng build` + Vitest, Gitleaks, Trivy CVE) + `.github/workflows/deploy-luxvps.yml` ✅ |
-| **Déploiement Docker Compose Production (LuxVps)** | P0 | `✅ Fait` | `docker-compose.prod.yml` (Caddy HTTPS, limites RAM/CPU, rotation logs, backups PostgreSQL auto, Uptime Kuma + Dozzle) + [DEPLOYMENT_LUXVPS.md](./DEPLOYMENT_LUXVPS.md) ✅ |
+| **CI/CD GitHub Actions** | P1 | `✅ Fait` | CI & Déploiement LuxVps **sélectifs par microservice** (`.github/workflows/ci.yml` + `deploy-luxvps.yml`, tags indépendants `.release_tags.env`, rollback ciblé) + JaCoCo, SpotBugs, Vitest, Gitleaks, Trivy ✅ |
+| **Déploiement Docker Compose Production (LuxVps)** | P0 | `✅ Fait` | `docker-compose.prod.yml` (Caddy HTTPS, limites RAM/CPU, rotation logs, backups PostgreSQL auto + réplication hors-site chiffrée `rclone` R2/S3, Uptime Kuma + Dozzle) + [DEPLOYMENT_LUXVPS.md](./DEPLOYMENT_LUXVPS.md) ✅ |
 | **Tests E2E automatisés complets** | P1 | `✅ Fait` | Script 9 phases (`scripts/test-e2e-scenario.ps1`) validé en direct (9/9) ✅ |
 | **Reprise Mobile (`njanki-mobile/`)** | P2 | `⏸️ En pause` | Restaurable ultérieurement via `git checkout 8f1ffc4 -- njanki-mobile` |
 

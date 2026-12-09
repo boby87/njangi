@@ -11,7 +11,7 @@ import {
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, interval, of, switchMap } from 'rxjs';
+import { EMPTY, catchError, distinctUntilChanged, fromEvent, map, merge, of, startWith, switchMap, timer } from 'rxjs';
 import { AuthService } from '@core/services/auth.service';
 import { ChatService, MessageGroupeItem, TypeMessageGroupe } from '@core/services/chat.service';
 import { I18nService } from '@core/services/i18n.service';
@@ -103,10 +103,19 @@ export class ChatComponent {
       }
     });
 
-    // Polling incrémental temps réel (toutes les 4s, navigateur uniquement, RxJS pur)
+    // Synchronisation incrémentale économique en data 3G & batterie :
+    // se met en pause automatiquement si l'onglet est caché ou hors-ligne, et rattrape immédiatement au retour.
     if (isPlatformBrowser(this.platformId)) {
-      interval(4000)
+      merge(
+        fromEvent(document, 'visibilitychange'),
+        fromEvent(window, 'online'),
+        fromEvent(window, 'offline')
+      )
         .pipe(
+          startWith(null),
+          map(() => !document.hidden && navigator.onLine),
+          distinctUntilChanged(),
+          switchMap((actif, idx) => (actif ? timer(idx === 0 ? 5000 : 0, 5000) : EMPTY)),
           switchMap(() => {
             const grpId = this.groupeActif()?.id;
             if (!grpId) {
