@@ -24,7 +24,7 @@ export class CompteRenduComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly groupe = this.tontineService.groupeActif;
-  readonly reunions = this.tontineService.reunions;
+  readonly reunions = this.tontineService.reunionsDuGroupe;
 
   readonly telechargementId = signal<string | null>(null);
   readonly feedback = signal<string>('');

@@ -1,4 +1,4 @@
-<div class="space-y-6 animate-fade-in">
+<div class="space-y-6 pb-20 animate-fade-in">
 
   @if (!hasGroupes()) {
     <div class="p-8 rounded-2xl bg-slate-900/80 border border-slate-800 text-center space-y-3">
@@ -23,190 +23,656 @@
         </a>
       </div>
     </div>
-  } @else if (!reunion()) {
-    <div class="p-8 rounded-2xl bg-slate-900/80 border border-slate-800 text-center space-y-3">
-      <h2 class="text-xl font-bold text-white font-heading">
-        {{ i18n.isEn() ? 'No live or scheduled meeting yet' : 'Aucune séance en cours ou planifiée' }}
-      </h2>
-      <p class="text-sm text-slate-300 max-w-lg mx-auto">
-        {{ i18n.isEn()
-          ? 'Start a session and schedule your first meeting for ' + groupe().nom + ' to unlock live roll call and official minutes.'
-          : 'Démarrez une session et planifiez votre prochaine séance pour « ' + groupe().nom + ' » afin de lancer l’émargement et les PV officiels.' }}
-      </p>
-      <div class="pt-2 flex flex-wrap items-center justify-center gap-3">
-        <a
-          [routerLink]="['/groupes', groupe().id]"
-          class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors">
-          {{ i18n.isEn() ? 'Manage group & sessions →' : 'Gérer la réunion & sessions →' }}
-        </a>
-        <a
-          routerLink="/reunions/compte-rendu"
-          class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition-colors">
-          {{ i18n.isEn() ? 'View archived minutes' : 'Consulter les comptes-rendus archivés' }}
-        </a>
-      </div>
-    </div>
   } @else {
 
-  <!-- En-tête Séance en direct -->
-  <div class="p-6 rounded-2xl bg-gradient-to-r from-emerald-950/70 via-slate-900 to-slate-900 border border-emerald-700/50 shadow-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
-    <div>
-      <div class="flex items-center gap-2 mb-1.5">
-        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-          <span class="h-2 w-2 rounded-full bg-emerald-400 animate-ping"></span>
-          {{ i18n.isEn() ? 'Live Meeting' : 'Séance En Direct' }}
-        </span>
-        <span class="text-xs text-slate-400">{{ i18n.isEn() ? 'Meeting #' : 'Réunion #' }}{{ reunion()?.numeroOrdre || 1 }}</span>
-      </div>
-      <h2 class="text-2xl font-bold text-white font-heading">
-        {{ reunion()?.titre || i18n.t('meetings.title') }}
-      </h2>
-      <p class="text-xs text-slate-300 mt-1">
-        {{ i18n.isEn() ? 'Venue:' : 'Siège :' }} <strong class="text-emerald-400">{{ reunion()?.hoteNom }}</strong> — {{ reunion()?.lieuAdresse }}
-      </p>
-    </div>
-
-    <!-- Actions de séance -->
-    <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-      <button 
-        type="button" 
-        (click)="ouvrirSanction()"
-        class="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 active:bg-rose-700 shadow-lg shadow-rose-950/50 transition-all flex items-center gap-2">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
-        </svg>
-        <span>{{ i18n.isEn() ? 'Issue Live Penalty' : 'Sanctionner en direct' }}</span>
-      </button>
-
-      <button 
-        type="button" 
-        (click)="cloturerSeance()"
-        class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 shadow-lg shadow-emerald-950/50 transition-all flex items-center gap-2">
-        <span>{{ i18n.isEn() ? 'Close Meeting & Archive Minutes' : 'Clôturer la séance & archiver le PV' }}</span>
-      </button>
-    </div>
-  </div>
-
-  <!-- Relevé des présences & Ordre du jour -->
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-    
-    <!-- Liste d'appel nominal des présences -->
-    <div class="lg:col-span-2 p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4">
-      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-        <div>
-          <h3 class="text-base font-bold text-white font-heading">
-            {{ i18n.isEn() ? 'Attendance Roll Call' : 'Émargement & Contrôle des Présences' }}
-          </h3>
-          <p class="text-xs text-slate-400 mt-0.5">
-            {{ i18n.isEn() ? 'Mark each member status during roll call' : 'Pointer le statut de chaque membre lors de l’appel' }}
-          </p>
-        </div>
-        <span class="text-xs text-emerald-400 font-semibold">{{ i18n.isEn() ? 'Roll call' : 'Appel nominal' }}</span>
+    <!-- Barre supérieure : Sélecteur de séance + Planifier -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 rounded-2xl bg-slate-900/80 border border-slate-800">
+      <div>
+        <h1 class="text-lg font-bold text-white font-heading">
+          {{ i18n.isEn() ? 'Meetings & Live Conduction' : 'Séances & Conduite de Réunion' }} — {{ groupe().nom }}
+        </h1>
+        <p class="text-xs text-slate-400 mt-0.5">
+          {{ i18n.isEn()
+            ? 'Plan meetings, open live sessions, manage the agenda, take roll call and draft the official Secretary minutes.'
+            : 'Planifiez vos séances, ouvrez la réunion en direct, pilotez l’ordre du jour, émergez les présences et rédigez le rapport du Secrétaire.' }}
+        </p>
       </div>
 
-      <div class="divide-y divide-slate-850">
-        @for (pres of reunion()?.presences; track pres.membreId) {
-          <div class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="text-sm font-semibold text-white">{{ pres.membreNom }}</span>
-                <app-status-badge [status]="pres.statut"></app-status-badge>
-              </div>
-              <div class="text-xs text-slate-400 mt-1 flex items-center gap-2">
-                @if (pres.heureArrivee) {
-                  <span>Pointé à : <strong>{{ pres.heureArrivee }}</strong></span>
-                }
-                @if (pres.motifAbsence) {
-                  <span class="text-amber-400/90 italic">Motif : {{ pres.motifAbsence }}</span>
-                }
-              </div>
-            </div>
-
-            <!-- Boutons de pointage rapide -->
-            <div class="flex items-center gap-1.5 self-start sm:self-auto">
-              <button 
-                type="button" 
-                (click)="marquerPresence(pres.membreId, 'PRESENT')"
-                [class.bg-emerald-600]="pres.statut === 'PRESENT'"
-                [class.text-white]="pres.statut === 'PRESENT'"
-                [class.bg-slate-800]="pres.statut !== 'PRESENT'"
-                [class.text-slate-300]="pres.statut !== 'PRESENT'"
-                class="px-2.5 py-1 text-xs font-semibold rounded-lg hover:bg-emerald-500 hover:text-white transition-colors">
-                Présent
-              </button>
-
-              <button 
-                type="button" 
-                (click)="marquerPresence(pres.membreId, 'RETARD')"
-                [class.bg-orange-600]="pres.statut === 'RETARD'"
-                [class.text-white]="pres.statut === 'RETARD'"
-                [class.bg-slate-800]="pres.statut !== 'RETARD'"
-                [class.text-slate-300]="pres.statut !== 'RETARD'"
-                class="px-2.5 py-1 text-xs font-semibold rounded-lg hover:bg-orange-500 hover:text-white transition-colors">
-                Retard
-              </button>
-
-              <button 
-                type="button" 
-                (click)="marquerPresence(pres.membreId, 'ABSENT_JUSTIFIE')"
-                [class.bg-amber-600]="pres.statut === 'ABSENT_JUSTIFIE'"
-                [class.text-white]="pres.statut === 'ABSENT_JUSTIFIE'"
-                [class.bg-slate-800]="pres.statut !== 'ABSENT_JUSTIFIE'"
-                [class.text-slate-300]="pres.statut !== 'ABSENT_JUSTIFIE'"
-                class="px-2.5 py-1 text-xs font-semibold rounded-lg hover:bg-amber-500 hover:text-white transition-colors">
-                Excusé
-              </button>
-
-              <button 
-                type="button" 
-                (click)="marquerPresence(pres.membreId, 'ABSENT_NON_JUSTIFIE')"
-                [class.bg-rose-600]="pres.statut === 'ABSENT_NON_JUSTIFIE'"
-                [class.text-white]="pres.statut === 'ABSENT_NON_JUSTIFIE'"
-                [class.bg-slate-800]="pres.statut !== 'ABSENT_NON_JUSTIFIE'"
-                [class.text-slate-300]="pres.statut !== 'ABSENT_NON_JUSTIFIE'"
-                class="px-2.5 py-1 text-xs font-semibold rounded-lg hover:bg-rose-500 hover:text-white transition-colors">
-                Absent
-              </button>
-            </div>
-          </div>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        @if (peutConduireSeance()) {
+          <button
+            type="button"
+            (click)="afficherFormPlanifier() ? fermerFormPlanifier() : ouvrirFormPlanifier()"
+            class="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors shadow-lg shadow-emerald-950/40">
+            {{ afficherFormPlanifier()
+              ? (i18n.isEn() ? 'Close form' : 'Fermer le formulaire')
+              : (i18n.isEn() ? '+ Schedule a meeting' : '+ Planifier une séance') }}
+          </button>
         }
-      </div>
-    </div>
-
-    <!-- Ordre du jour de séance -->
-    <div class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4">
-      <div class="border-b border-slate-800 pb-3">
-        <h3 class="text-base font-bold text-white font-heading">Ordre du Jour</h3>
-        <p class="text-xs text-slate-400 mt-0.5">Points de délibération</p>
-      </div>
-
-      <div class="space-y-2.5">
-        @for (pt of reunion()?.ordreDuJour; track pt) {
-          <label class="p-3 rounded-xl bg-slate-950/60 border border-slate-850 flex items-start gap-3 cursor-pointer hover:border-slate-750 transition-colors">
-            <input type="checkbox" class="mt-0.5 rounded text-emerald-500 focus:ring-emerald-500" />
-            <span class="text-xs text-slate-200 leading-snug">{{ pt }}</span>
-          </label>
-        }
-      </div>
-
-      <div class="pt-2">
-        <a routerLink="/reunions/compte-rendu" class="text-xs text-emerald-400 hover:text-emerald-300 font-semibold block text-center">
-          Consulter les comptes-rendus archivés →
+        <a
+          routerLink="/reunions/compte-rendu"
+          class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors">
+          {{ i18n.isEn() ? 'Archived minutes' : 'Archives des PV' }}
         </a>
       </div>
     </div>
 
-  </div>
+    <!-- Bannière feedback succès / erreur -->
+    @if (messageSucces()) {
+      <div
+        role="status"
+        class="p-3.5 rounded-xl bg-emerald-950/70 border border-emerald-500/40 text-emerald-200 text-xs font-medium flex items-center justify-between gap-3">
+        <span>{{ messageSucces() }}</span>
+        <button
+          type="button"
+          (click)="messageSucces.set('')"
+          class="text-emerald-300 hover:text-white font-bold px-2">
+          ×
+        </button>
+      </div>
+    }
+    @if (messageErreur()) {
+      <div
+        role="alert"
+        class="p-3.5 rounded-xl bg-rose-950/70 border border-rose-500/40 text-rose-200 text-xs font-medium flex items-center justify-between gap-3">
+        <span>{{ messageErreur() }}</span>
+        <button
+          type="button"
+          (click)="messageErreur.set('')"
+          class="text-rose-300 hover:text-white font-bold px-2">
+          ×
+        </button>
+      </div>
+    }
 
-  <!-- Modale d'attribution d'amende -->
-  @if (showPenaltyModal()) {
-    <app-penalty-modal 
-      [membres]="membres()" 
-      (closeModal)="fermerSanction()" 
-      (submitSanction)="appliquerSanction($event)">
-    </app-penalty-modal>
-  }
+    <!-- Formulaire Signal Form : Planifier une nouvelle séance -->
+    @if (afficherFormPlanifier() && peutConduireSeance()) {
+      <section class="p-6 rounded-2xl bg-slate-900/90 border border-emerald-500/40 space-y-4 shadow-xl">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div>
+            <h2 class="text-base font-bold text-white font-heading">
+              {{ i18n.isEn() ? 'Schedule a New Meeting' : 'Planifier une nouvelle séance' }}
+            </h2>
+            <p class="text-xs text-slate-400 mt-0.5">
+              {{ i18n.isEn()
+                ? 'Set the date, venue and agenda items. You can then open the session live on meeting day.'
+                : 'Définissez la date, le lieu et l’ordre du jour initial. Vous pourrez ensuite ouvrir la séance en direct le jour J.' }}
+            </p>
+          </div>
+          <button
+            type="button"
+            (click)="fermerFormPlanifier()"
+            class="text-xs text-slate-400 hover:text-white font-semibold">
+            {{ i18n.isEn() ? 'Cancel' : 'Annuler' }}
+          </button>
+        </div>
 
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="md:col-span-2">
+            <label for="plan-titre" class="block text-xs font-semibold text-slate-300 mb-1">
+              {{ i18n.isEn() ? 'Meeting title *' : 'Titre de la séance *' }}
+            </label>
+            <input
+              id="plan-titre"
+              type="text"
+              [value]="planTitre()"
+              (input)="onPlanTitreInput($event)"
+              placeholder="Ex. Séance mensuelle #1 — Caisse Principale"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+          </div>
+
+          <div>
+            <label for="plan-date" class="block text-xs font-semibold text-slate-300 mb-1">
+              {{ i18n.isEn() ? 'Date *' : 'Date *' }}
+            </label>
+            <input
+              id="plan-date"
+              type="date"
+              [value]="planDate()"
+              (input)="onPlanDateInput($event)"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-500" />
+          </div>
+
+          <div>
+            <label for="plan-heure" class="block text-xs font-semibold text-slate-300 mb-1">
+              {{ i18n.isEn() ? 'Start time' : 'Heure de début' }}
+            </label>
+            <input
+              id="plan-heure"
+              type="time"
+              [value]="planHeure()"
+              (input)="onPlanHeureInput($event)"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-500" />
+          </div>
+
+          @if (groupe().typeSiege === 'ROTATIF' && membres().length > 0) {
+            <div class="md:col-span-2">
+              <label for="plan-hote" class="block text-xs font-semibold text-slate-300 mb-1">
+                {{ i18n.isEn() ? 'Host member (Rotating venue)' : 'Membre hôte (Siège rotatif)' }}
+              </label>
+              <select
+                id="plan-hote"
+                [value]="planHoteId()"
+                (change)="onPlanHoteChange($event)"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-500">
+                <option value="">{{ i18n.isEn() ? '— Choose host member (optional) —' : '— Choisir un membre hôte (optionnel) —' }}</option>
+                @for (m of membres(); track m.id) {
+                  <option [value]="m.id">{{ m.prenom }} {{ m.nom }}</option>
+                }
+              </select>
+            </div>
+          }
+
+          <div [class.md:col-span-2]="groupe().typeSiege === 'ROTATIF' && membres().length > 0"
+               [class.md:col-span-4]="groupe().typeSiege !== 'ROTATIF' || membres().length === 0">
+            <label for="plan-lieu" class="block text-xs font-semibold text-slate-300 mb-1">
+              {{ i18n.isEn() ? 'Venue / Address' : 'Lieu / Adresse de la séance' }}
+            </label>
+            <input
+              id="plan-lieu"
+              type="text"
+              [value]="planLieu()"
+              (input)="onPlanLieuInput($event)"
+              placeholder="Ex. Salle communautaire Bonapriso / Chez Jean"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+
+        <div>
+          <label for="plan-odj" class="block text-xs font-semibold text-slate-300 mb-1">
+            {{ i18n.isEn() ? 'Agenda items (one per line)' : 'Ordre du jour initial (un point par ligne)' }}
+          </label>
+          <textarea
+            id="plan-odj"
+            rows="4"
+            [value]="planOrdreJourTexte()"
+            (input)="onPlanOrdreJourInput($event)"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-100 leading-relaxed focus:outline-none focus:border-emerald-500"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-1">
+          <button
+            type="button"
+            (click)="fermerFormPlanifier()"
+            class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors">
+            {{ i18n.isEn() ? 'Cancel' : 'Annuler' }}
+          </button>
+          <button
+            type="button"
+            [disabled]="!planFormValide() || planEnCours()"
+            (click)="soumettrePlanification()"
+            class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+            {{ planEnCours()
+              ? (i18n.isEn() ? 'Scheduling...' : 'Planification...')
+              : (i18n.isEn() ? 'Confirm & Schedule Meeting' : 'Valider et planifier la séance') }}
+          </button>
+        </div>
+      </section>
+    }
+
+    <!-- Sélecteur des séances du groupe s'il y en a plusieurs -->
+    @if (reunionsDuGroupe().length > 1) {
+      <div class="flex items-center gap-2 overflow-x-auto pb-1">
+        @for (item of reunionsDuGroupe(); track item.id) {
+          <button
+            type="button"
+            (click)="selectionnerReunion(item.id)"
+            [class.bg-emerald-600/20]="reunion()?.id === item.id"
+            [class.border-emerald-500]="reunion()?.id === item.id"
+            [class.text-white]="reunion()?.id === item.id"
+            [class.bg-slate-900/70]="reunion()?.id !== item.id"
+            [class.border-slate-800]="reunion()?.id !== item.id"
+            [class.text-slate-300]="reunion()?.id !== item.id"
+            class="px-3.5 py-2 rounded-xl border text-xs font-semibold shrink-0 flex items-center gap-2 hover:border-emerald-500/60 transition-colors">
+            <span>{{ item.titre }}</span>
+            <span class="text-[11px] text-slate-400">{{ item.dateReunion }}</span>
+            <app-status-badge [status]="item.statut"></app-status-badge>
+          </button>
+        }
+      </div>
+    }
+
+    @if (!reunion()) {
+      <div class="p-8 rounded-2xl bg-slate-900/80 border border-slate-800 text-center space-y-3">
+        <h2 class="text-xl font-bold text-white font-heading">
+          {{ i18n.isEn() ? 'No live or scheduled meeting yet' : 'Aucune séance planifiée pour le moment' }}
+        </h2>
+        <p class="text-sm text-slate-300 max-w-lg mx-auto">
+          {{ i18n.isEn()
+            ? 'Schedule your first meeting for ' + groupe().nom + ' to set the agenda, open the live session, take roll call and draft the official Secretary minutes.'
+            : 'Planifiez votre première séance pour « ' + groupe().nom + ' » afin de définir l’ordre du jour, ouvrir la réunion en direct, émarger les présences et rédiger le PV du Secrétaire.' }}
+        </p>
+        <div class="pt-2 flex flex-wrap items-center justify-center gap-3">
+          @if (peutConduireSeance()) {
+            <button
+              type="button"
+              (click)="ouvrirFormPlanifier()"
+              class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors">
+              {{ i18n.isEn() ? '+ Schedule first meeting' : '+ Planifier la première séance' }}
+            </button>
+          }
+          <a
+            [routerLink]="['/groupes', groupe().id]"
+            class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition-colors">
+            {{ i18n.isEn() ? 'Manage group & sessions →' : 'Gérer la tontine & sessions →' }}
+          </a>
+        </div>
+      </div>
+    } @else {
+
+      <!-- En-tête de la séance sélectionnée -->
+      <div class="p-6 rounded-2xl bg-gradient-to-r from-emerald-950/70 via-slate-900 to-slate-900 border border-emerald-700/50 shadow-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center gap-2">
+            @if (reunion()?.statut === 'EN_COURS') {
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                <span class="h-2 w-2 rounded-full bg-emerald-400 animate-ping"></span>
+                {{ i18n.isEn() ? 'Live Session' : 'Séance En Direct' }}
+              </span>
+            } @else {
+              <app-status-badge [status]="reunion()?.statut || 'PLANIFIEE'"></app-status-badge>
+            }
+            <span class="text-xs text-slate-400">
+              {{ i18n.isEn() ? 'Meeting #' : 'Réunion #' }}{{ reunion()?.numeroOrdre || 1 }}
+            </span>
+            @if (reunion()?.dateReunion) {
+              <span class="text-xs text-slate-300 font-medium">
+                • {{ reunion()?.dateReunion }} {{ reunion()?.heureDebut ? 'à ' + reunion()?.heureDebut : '' }}
+              </span>
+            }
+          </div>
+
+          <h2 class="text-2xl font-bold text-white font-heading">
+            {{ reunion()?.titre || i18n.t('meetings.title') }}
+          </h2>
+
+          <p class="text-xs text-slate-300">
+            {{ i18n.isEn() ? 'Venue:' : 'Siège :' }}
+            @if (reunion()?.hoteNom && reunion()?.hoteNom !== 'Membre') {
+              <strong class="text-emerald-400">{{ reunion()?.hoteNom }}</strong> —
+            }
+            <span>{{ reunion()?.lieuAdresse }}</span>
+          </p>
+        </div>
+
+        <!-- Boutons d'action de conduite de séance -->
+        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+          @if (reunion()?.statut === 'PLANIFIEE' && peutConduireSeance()) {
+            <button
+              type="button"
+              [disabled]="demarrageEnCours()"
+              (click)="ouvrirSeanceEnDirect()"
+              class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 shadow-lg shadow-emerald-950/50 transition-all flex items-center gap-2">
+              <span>▶</span>
+              <span>{{ demarrageEnCours()
+                ? (i18n.isEn() ? 'Opening session...' : 'Ouverture...')
+                : (i18n.isEn() ? 'Open Live Meeting' : 'Ouvrir la séance en direct') }}</span>
+            </button>
+          }
+
+          @if (reunion()?.statut === 'EN_COURS' && peutSanctionner()) {
+            <button
+              type="button"
+              (click)="ouvrirSanction()"
+              class="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 shadow-lg shadow-rose-950/50 transition-all flex items-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+              </svg>
+              <span>{{ i18n.isEn() ? 'Issue Live Penalty' : 'Sanctionner en direct' }}</span>
+            </button>
+          }
+
+          <button
+            type="button"
+            [disabled]="pdfEnCours()"
+            (click)="telechargerPvPdf()"
+            class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-100 bg-slate-800 hover:bg-slate-700 border border-slate-700 disabled:opacity-50 transition-colors">
+            {{ pdfEnCours()
+              ? (i18n.isEn() ? 'Generating PDF...' : 'Génération PDF...')
+              : (i18n.isEn() ? 'Download Minutes PDF' : 'Télécharger le PV PDF') }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Info ouverture de séance si encore PLANIFIEE -->
+      @if (reunion()?.statut === 'PLANIFIEE' && peutConduireSeance()) {
+        <div class="p-4 rounded-xl bg-amber-950/40 border border-amber-500/30 text-xs text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <span>
+            {{ i18n.isEn()
+              ? 'This meeting is currently scheduled. Click "Open Live Meeting" to start the session and automatically generate member contributions for this meeting.'
+              : 'Cette séance est encore au statut Planifiée. Cliquez sur « Ouvrir la séance en direct » le jour de la réunion pour lancer la séance et générer automatiquement les cotisations des membres.' }}
+          </span>
+        </div>
+      }
+
+      <!-- Grille principale : Émargement + Quorum (2/3) & Ordre du jour (1/3) -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        <!-- Liste d'appel nominal & Barre de Quorum -->
+        <div class="lg:col-span-2 p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
+            <div>
+              <h3 class="text-base font-bold text-white font-heading">
+                {{ i18n.isEn() ? 'Attendance Roll Call & Quorum' : 'Émargement des Présences & Quorum' }}
+              </h3>
+              <p class="text-xs text-slate-400 mt-0.5">
+                {{ peutConduireSeance() && !estCloturee()
+                  ? (i18n.isEn() ? 'Mark each member status during roll call' : 'Pointez le statut de chaque membre lors de l’appel nominal')
+                  : (i18n.isEn() ? 'Official attendance register' : 'Registre officiel des présences de la séance') }}
+              </p>
+            </div>
+            <span
+              [class.bg-emerald-500/15]="quorumStats().quorumAtteint"
+              [class.text-emerald-300]="quorumStats().quorumAtteint"
+              [class.border-emerald-500/40]="quorumStats().quorumAtteint"
+              [class.bg-amber-500/15]="!quorumStats().quorumAtteint"
+              [class.text-amber-300]="!quorumStats().quorumAtteint"
+              [class.border-amber-500/40]="!quorumStats().quorumAtteint"
+              class="px-3 py-1 rounded-full border text-xs font-bold self-start sm:self-auto">
+              Quorum : {{ quorumStats().pourcentage }} %
+              ({{ quorumStats().effectifPresent }}/{{ quorumStats().totalMembres }})
+              — {{ quorumStats().quorumAtteint
+                ? (i18n.isEn() ? 'Reached' : 'Atteint')
+                : (i18n.isEn() ? 'Pending' : 'Non atteint') }}
+            </span>
+          </div>
+
+          <!-- Barre de progression du Quorum -->
+          <div class="space-y-2">
+            <div class="h-2.5 w-full rounded-full bg-slate-800 overflow-hidden">
+              <div
+                class="h-full rounded-full transition-all duration-300"
+                [class.bg-emerald-500]="quorumStats().quorumAtteint"
+                [class.bg-amber-500]="!quorumStats().quorumAtteint"
+                [style.width.%]="quorumStats().pourcentage">
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+              <span><strong class="text-emerald-400">{{ quorumStats().presents }}</strong> {{ i18n.isEn() ? 'Present' : 'Présent(s)' }}</span>
+              <span><strong class="text-orange-400">{{ quorumStats().retards }}</strong> {{ i18n.isEn() ? 'Late' : 'Retard(s)' }}</span>
+              <span><strong class="text-amber-400">{{ quorumStats().excuses }}</strong> {{ i18n.isEn() ? 'Excused' : 'Excusé(s)' }}</span>
+              <span><strong class="text-rose-400">{{ quorumStats().absents }}</strong> {{ i18n.isEn() ? 'Absent' : 'Absent(s)' }}</span>
+              @if (quorumStats().nonPointes > 0) {
+                <span><strong class="text-slate-300">{{ quorumStats().nonPointes }}</strong> {{ i18n.isEn() ? 'Unmarked' : 'Non pointé(s)' }}</span>
+              }
+            </div>
+          </div>
+
+          @if (lignesPresence().length === 0) {
+            <p class="text-xs text-slate-400 py-4 text-center">
+              {{ i18n.isEn() ? 'No group members loaded yet.' : 'Aucun membre chargé pour ce groupe.' }}
+            </p>
+          } @else {
+            <div class="divide-y divide-slate-800">
+              @for (pres of lignesPresence(); track pres.membreId) {
+                <div class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="text-sm font-semibold text-white">{{ pres.membreNom }}</span>
+                      @if (pres.statut !== 'NON_POINTE') {
+                        <app-status-badge [status]="pres.statut"></app-status-badge>
+                      } @else {
+                        <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-800 text-slate-400 border border-slate-700">
+                          {{ i18n.isEn() ? 'Not marked' : 'À pointer' }}
+                        </span>
+                      }
+                    </div>
+                    <div class="text-xs text-slate-400 mt-1 flex items-center gap-2">
+                      @if (pres.heureArrivee) {
+                        <span>{{ i18n.isEn() ? 'Checked in at:' : 'Pointé à :' }} <strong>{{ pres.heureArrivee }}</strong></span>
+                      }
+                      @if (pres.motifAbsence) {
+                        <span class="text-amber-400/90 italic">{{ pres.motifAbsence }}</span>
+                      }
+                    </div>
+                  </div>
+
+                  @if (peutConduireSeance() && !estCloturee()) {
+                    <div class="flex flex-wrap items-center gap-1.5 self-start sm:self-auto">
+                      <button
+                        type="button"
+                        (click)="marquerPresence(pres.membreId, 'PRESENT')"
+                        [class.bg-emerald-600]="pres.statut === 'PRESENT'"
+                        [class.text-white]="pres.statut === 'PRESENT'"
+                        [class.bg-slate-800]="pres.statut !== 'PRESENT'"
+                        [class.text-slate-300]="pres.statut !== 'PRESENT'"
+                        class="px-2.5 py-1.5 text-xs font-semibold rounded-lg hover:bg-emerald-500 hover:text-white transition-colors">
+                        {{ i18n.isEn() ? 'Present' : 'Présent' }}
+                      </button>
+
+                      <button
+                        type="button"
+                        (click)="marquerPresence(pres.membreId, 'RETARD')"
+                        [class.bg-orange-600]="pres.statut === 'RETARD'"
+                        [class.text-white]="pres.statut === 'RETARD'"
+                        [class.bg-slate-800]="pres.statut !== 'RETARD'"
+                        [class.text-slate-300]="pres.statut !== 'RETARD'"
+                        class="px-2.5 py-1.5 text-xs font-semibold rounded-lg hover:bg-orange-500 hover:text-white transition-colors">
+                        {{ i18n.isEn() ? 'Late' : 'Retard' }}
+                      </button>
+
+                      <button
+                        type="button"
+                        (click)="marquerPresence(pres.membreId, 'EXCUSE')"
+                        [class.bg-amber-600]="pres.statut === 'EXCUSE'"
+                        [class.text-white]="pres.statut === 'EXCUSE'"
+                        [class.bg-slate-800]="pres.statut !== 'EXCUSE'"
+                        [class.text-slate-300]="pres.statut !== 'EXCUSE'"
+                        class="px-2.5 py-1.5 text-xs font-semibold rounded-lg hover:bg-amber-500 hover:text-white transition-colors">
+                        {{ i18n.isEn() ? 'Excused' : 'Excusé' }}
+                      </button>
+
+                      <button
+                        type="button"
+                        (click)="marquerPresence(pres.membreId, 'ABSENT')"
+                        [class.bg-rose-600]="pres.statut === 'ABSENT'"
+                        [class.text-white]="pres.statut === 'ABSENT'"
+                        [class.bg-slate-800]="pres.statut !== 'ABSENT'"
+                        [class.text-slate-300]="pres.statut !== 'ABSENT'"
+                        class="px-2.5 py-1.5 text-xs font-semibold rounded-lg hover:bg-rose-500 hover:text-white transition-colors">
+                        {{ i18n.isEn() ? 'Absent' : 'Absent' }}
+                      </button>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <!-- Ordre du jour interactif et éditable -->
+        <div class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div>
+              <h3 class="text-base font-bold text-white font-heading">
+                {{ i18n.isEn() ? 'Meeting Agenda' : 'Ordre du Jour' }}
+              </h3>
+              <p class="text-xs text-slate-400 mt-0.5">
+                {{ nbPointsTraites() }}/{{ pointsOrdreEdition().length }}
+                {{ i18n.isEn() ? 'items covered' : 'points traités' }}
+              </p>
+            </div>
+          </div>
+
+          <div class="space-y-2.5">
+            @if (pointsOrdreEdition().length === 0) {
+              <p class="text-xs text-slate-400 italic py-2">
+                {{ i18n.isEn() ? 'No agenda item defined yet.' : 'Aucun point d’ordre du jour défini.' }}
+              </p>
+            } @else {
+              @for (pt of pointsOrdreEdition(); track $index) {
+                <div class="p-3 rounded-xl bg-slate-950/60 border border-slate-800 flex items-start justify-between gap-2">
+                  <label class="flex items-start gap-2.5 cursor-pointer flex-1">
+                    <input
+                      type="checkbox"
+                      [checked]="estPointCoche($index)"
+                      (change)="basculerPointCoche($index)"
+                      class="mt-0.5 rounded text-emerald-500 focus:ring-emerald-500" />
+                    <span
+                      [class.line-through]="estPointCoche($index)"
+                      [class.text-slate-500]="estPointCoche($index)"
+                      [class.text-slate-200]="!estPointCoche($index)"
+                      class="text-xs leading-snug">
+                      {{ pt }}
+                    </span>
+                  </label>
+                  @if (peutConduireSeance() && !estCloturee()) {
+                    <button
+                      type="button"
+                      (click)="supprimerPointOrdre($index)"
+                      [attr.aria-label]="i18n.isEn() ? 'Remove agenda item' : 'Retirer ce point'"
+                      class="text-slate-500 hover:text-rose-400 text-xs font-bold px-1">
+                      ×
+                    </button>
+                  }
+                </div>
+              }
+            }
+          </div>
+
+          <!-- Ajout et sauvegarde de points d'ordre du jour (Bureau) -->
+          @if (peutConduireSeance() && !estCloturee()) {
+            <div class="pt-2 border-t border-slate-800 space-y-2.5">
+              <div class="flex items-center gap-2">
+                <input
+                  type="text"
+                  [value]="nouveauPointOrdre()"
+                  (input)="onNouveauPointInput($event)"
+                  (keydown.enter)="ajouterPointOrdre()"
+                  [placeholder]="i18n.isEn() ? 'Add an agenda item...' : 'Ajouter un point à l’ordre du jour...'"
+                  class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+                <button
+                  type="button"
+                  (click)="ajouterPointOrdre()"
+                  [disabled]="!nouveauPointOrdre().trim()"
+                  class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-bold disabled:opacity-40 transition-colors">
+                  +
+                </button>
+              </div>
+
+              @if (ordreJourModifie()) {
+                <button
+                  type="button"
+                  [disabled]="ordreJourEnCours() || pointsOrdreEdition().length === 0"
+                  (click)="sauvegarderOrdreDuJour()"
+                  class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold disabled:opacity-50 transition-colors">
+                  {{ ordreJourEnCours()
+                    ? (i18n.isEn() ? 'Saving agenda...' : 'Enregistrement...')
+                    : (i18n.isEn() ? 'Save Agenda Changes' : 'Enregistrer l’ordre du jour') }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- Rapport & Procès-Verbal du Secrétaire -->
+      <section class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
+          <div>
+            <h3 class="text-base font-bold text-white font-heading">
+              {{ i18n.isEn() ? 'Secretary Report & Official Minutes (PV)' : 'Rapport du Secrétaire & Procès-Verbal (PV)' }}
+            </h3>
+            <p class="text-xs text-slate-400 mt-0.5">
+              {{ peutConduireSeance() && !estCloturee()
+                ? (i18n.isEn()
+                    ? 'Draft the minutes during the meeting, save drafts anytime, then close the session to lock the official PV.'
+                    : 'Rédigez le rapport en direct, sauvegardez vos brouillons à tout moment, puis clôturez la séance pour archiver le PV officiel.')
+                : (i18n.isEn()
+                    ? 'Official report recorded by the meeting Secretary.'
+                    : 'Procès-verbal officiel rédigé par le Secrétaire de séance.') }}
+            </p>
+          </div>
+
+          @if (peutConduireSeance() && !estCloturee()) {
+            <button
+              type="button"
+              (click)="preremplirModelePv()"
+              class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 transition-colors self-start sm:self-auto">
+              {{ i18n.isEn() ? 'Prefill PV template' : 'Pré-remplir le modèle de PV' }}
+            </button>
+          }
+        </div>
+
+        @if (peutConduireSeance() && !estCloturee()) {
+          <textarea
+            rows="10"
+            [value]="compteRenduTexte()"
+            (input)="onCompteRenduInput($event)"
+            [placeholder]="i18n.isEn()
+              ? 'Write deliberations, resolutions, pot beneficiary and closing notes here...'
+              : 'Rédigez ici le compte-rendu de séance : délibérations, décisions votées, bénéficiaire du pot, annonces et date de la prochaine séance...'"
+            class="w-full p-4 rounded-xl bg-slate-950 border border-slate-700 text-sm text-slate-100 leading-relaxed placeholder-slate-500 focus:outline-none focus:border-emerald-500 font-sans"></textarea>
+
+          <!-- Barre de sauvegarde brouillon / clôture avec confirmation inline -->
+          @if (confirmerCloture()) {
+            <div class="p-4 rounded-xl bg-amber-950/50 border border-amber-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <p class="text-xs text-amber-100 font-medium">
+                {{ i18n.isEn()
+                  ? 'Confirm closing this meeting? Attendance and minutes will be locked and archived as the official PV.'
+                  : 'Confirmer la clôture définitive de la séance ? Les présences et le rapport seront verrouillés comme Procès-Verbal officiel.' }}
+              </p>
+              <div class="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  (click)="annulerConfirmationCloture()"
+                  class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors">
+                  {{ i18n.isEn() ? 'Cancel' : 'Annuler' }}
+                </button>
+                <button
+                  type="button"
+                  [disabled]="rapportEnCours()"
+                  (click)="enregistrerRapport(true)"
+                  class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 transition-colors">
+                  {{ rapportEnCours()
+                    ? (i18n.isEn() ? 'Closing...' : 'Clôture...')
+                    : (i18n.isEn() ? 'Confirm & Close Meeting' : 'Confirmer la clôture & archiver le PV') }}
+                </button>
+              </div>
+            </div>
+          } @else {
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <span class="text-xs text-slate-400">
+                {{ compteRenduTexte().length }} {{ i18n.isEn() ? 'characters' : 'caractères' }}
+              </span>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  [disabled]="rapportEnCours()"
+                  (click)="enregistrerRapport(false)"
+                  class="px-4 py-2.5 rounded-xl text-xs font-bold text-emerald-300 bg-emerald-950/70 hover:bg-emerald-900/70 border border-emerald-500/40 disabled:opacity-50 transition-colors">
+                  {{ rapportEnCours()
+                    ? (i18n.isEn() ? 'Saving...' : 'Enregistrement...')
+                    : (i18n.isEn() ? 'Save Report Draft (Secretary)' : 'Enregistrer le brouillon du rapport (Secrétaire)') }}
+                </button>
+                <button
+                  type="button"
+                  [disabled]="rapportEnCours()"
+                  (click)="demanderConfirmationCloture()"
+                  class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 shadow-lg shadow-emerald-950/50 transition-colors">
+                  {{ i18n.isEn() ? 'Close Meeting & Archive PV' : 'Clôturer la séance & archiver le PV' }}
+                </button>
+              </div>
+            </div>
+          }
+        } @else {
+          <div class="p-4 rounded-xl bg-slate-950/80 border border-slate-800 text-sm text-slate-200 whitespace-pre-line leading-relaxed">
+            {{ reunion()?.compteRenduRedige || (i18n.isEn()
+              ? 'No report has been published yet by the Secretary.'
+              : 'Aucun rapport n’a encore été publié par le Secrétaire de séance.') }}
+          </div>
+        }
+      </section>
+
+      <!-- Modale d'attribution d'amende -->
+      @if (showPenaltyModal()) {
+        <app-penalty-modal
+          [membres]="membres()"
+          (closeModal)="fermerSanction()"
+          (submitSanction)="appliquerSanction($event)">
+        </app-penalty-modal>
+      }
+    }
   }
 
 </div>

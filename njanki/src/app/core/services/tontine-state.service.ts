@@ -36,7 +36,7 @@ import {
   ModePaiement,
   StatutPaiement,
 } from '@shared/models/paiement.model';
-import { Reunion, StatutPresence, StatutReunion } from '@shared/models/reunion.model';
+import { PresenceMembre, Reunion, StatutPresence, StatutReunion } from '@shared/models/reunion.model';
 import {
   Penalite,
   StatutPenalite,
@@ -151,6 +151,25 @@ interface BackendReunionDto {
   ordreJour?: string;
   compteRendu?: string;
   statut?: StatutReunion;
+}
+
+interface BackendPresenceDto {
+  id: string;
+  reunionId: string;
+  membreId: string;
+  statut: StatutPresence;
+  heureArrivee?: string;
+  justification?: string;
+}
+
+export interface PlanifierReunionPayload {
+  titre: string;
+  dateReunion: string; // YYYY-MM-DD
+  heureDebut: string; // HH:mm
+  lieuAdresse: string;
+  typeSiege?: TypeSiege;
+  hoteMembreId?: string;
+  ordreDuJour: string[];
 }
 
 interface BackendCotisationDto {
@@ -956,11 +975,33 @@ export class TontineStateService {
     return this.cotisations().filter((c) => c.membreId === uid && c.groupeId === gid);
   });
 
-  // Prochaine réunion du groupe actif
+  // Toutes les réunions du groupe actif (en cours d'abord, puis planifiées, puis archivées récentes)
+  readonly reunionsDuGroupe = computed<Reunion[]>(() => {
+    const gid = this.groupeActif().id;
+    const priorite = (statut: StatutReunion): number => {
+      if (statut === 'EN_COURS') return 0;
+      if (statut === 'PLANIFIEE') return 1;
+      if (statut === 'TERMINEE' || statut === 'CLOTUREE') return 2;
+      return 3;
+    };
+    return this.reunions()
+      .filter((r) => r.groupeId === gid)
+      .sort((a, b) => {
+        const diffPrio = priorite(a.statut) - priorite(b.statut);
+        if (diffPrio !== 0) {
+          return diffPrio;
+        }
+        return (b.dateReunion || '').localeCompare(a.dateReunion || '');
+      });
+  });
+
+  // Prochaine réunion du groupe actif (EN_COURS prioritaire sur PLANIFIEE)
   readonly prochaineReunion = computed<Reunion | undefined>(() => {
     const gid = this.groupeActif().id;
-    return this.reunions().find(
-      (r) => r.groupeId === gid && (r.statut === 'EN_COURS' || r.statut === 'PLANIFIEE')
+    const duGroupe = this.reunions().filter((r) => r.groupeId === gid);
+    return (
+      duGroupe.find((r) => r.statut === 'EN_COURS') ||
+      duGroupe.find((r) => r.statut === 'PLANIFIEE')
     );
   });
 
@@ -2195,40 +2236,280 @@ export class TontineStateService {
       });
   }
 
-  // Marquer une présence pendant la réunion en direct
+  private formaterLocalDateTimeSansZ(date: Date): string {
+    const pad = (n: number): string => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  }
+
+  private normaliserStatutPresenceBackend(statut: StatutPresence): 'PRESENT' | 'RETARD' | 'EXCUSE' | 'ABSENT' {
+    if (statut === 'ABSENT_JUSTIFIE') return 'EXCUSE';
+    if (statut === 'ABSENT_NON_JUSTIFIE') return 'ABSENT';
+    return statut;
+  }
+
+  // Charger le registre des présences d'une réunion depuis ms-gouvernance
+  chargerPresencesReunion(reunionId: string): Observable<PresenceMembre[]> {
+    const locale = this.reunions().find((r) => r.id === reunionId);
+    if (!reunionId || this.authService.estModeDemo() || reunionId.startsWith('reu-')) {
+      return of(locale?.presences || []);
+    }
+
+    return this.apiService.get<BackendPresenceDto[]>(`/reunions/${reunionId}/presences`).pipe(
+      map((res) => {
+        const list = this.extraireListe<BackendPresenceDto>(res);
+        const mapped: PresenceMembre[] = list.map((p) => ({
+          id: p.id,
+          reunionId: p.reunionId,
+          membreId: p.membreId,
+          membreNom: this.nomCompletMembre(p.membreId),
+          statut: p.statut,
+          heureArrivee: p.heureArrivee ? p.heureArrivee.substring(11, 16) : undefined,
+          motifAbsence: p.justification,
+        }));
+        this.reunions.update((items) =>
+          items.map((r) => (r.id === reunionId ? { ...r, presences: mapped } : r))
+        );
+        return mapped;
+      }),
+      catchError(() => of(locale?.presences || []))
+    );
+  }
+
+  // Planifier une nouvelle séance de réunion (Président / Secrétaire / Créateur)
+  planifierReunion(
+    groupeId: string,
+    payload: PlanifierReunionPayload
+  ): Observable<{ succes: boolean; reunion?: Reunion; message: string }> {
+    const groupe = this.groupes().find((g) => g.id === groupeId) || this.groupeActif();
+    const session = groupe.sessionActive;
+    const titre = payload.titre.trim();
+    const dateStr = payload.dateReunion.trim();
+    const heureStr = (payload.heureDebut || '17:30').trim().substring(0, 5);
+    const lieuAdresse = payload.lieuAdresse.trim() || groupe.adresseSiegeFixe || 'Siège de la tontine';
+    const typeSiege = payload.typeSiege || groupe.typeSiege || 'FIXE';
+    const pointsPropres = payload.ordreDuJour.map((p) => p.trim()).filter((p) => p.length > 0);
+    const numeroOrdre = this.reunions().filter((r) => r.groupeId === groupeId).length + 1;
+
+    if (!titre || !dateStr) {
+      return of({ succes: false, message: 'Veuillez renseigner le titre et la date de la séance.' });
+    }
+
+    if (this.authService.estModeDemo()) {
+      const nouvelleReunion: Reunion = {
+        id: `reu-${Date.now()}`,
+        groupeId,
+        sessionId: session?.id || '',
+        numeroOrdre,
+        titre,
+        dateReunion: dateStr,
+        heureDebut: heureStr,
+        typeSiege,
+        hoteMembreId: payload.hoteMembreId || undefined,
+        hoteNom: payload.hoteMembreId ? this.nomCompletMembre(payload.hoteMembreId) : groupe.nom,
+        lieuAdresse,
+        ordreDuJour: pointsPropres,
+        presences: [],
+        totalCollecteSeanceXaf: 0,
+        totalAmendesSeanceXaf: 0,
+        statut: 'PLANIFIEE',
+      };
+      this.reunions.update((list) => [nouvelleReunion, ...list]);
+      return of({
+        succes: true,
+        reunion: nouvelleReunion,
+        message: `Séance « ${titre} » planifiée avec succès (mode démo).`,
+      });
+    }
+
+    const body = {
+      groupeId,
+      sessionTontineId: session?.id || null,
+      titre,
+      dateReunion: `${dateStr}T${heureStr}:00`,
+      lieuReunion: lieuAdresse,
+      typeSiege,
+      hoteId: payload.hoteMembreId || null,
+      ordreJour: pointsPropres.length > 0 ? pointsPropres.join('\n') : null,
+    };
+
+    return this.apiService.post<BackendReunionDto>('/reunions', body).pipe(
+      map((res) => {
+        const dto = res?.data;
+        const creee: Reunion = {
+          id: dto?.id || `reu-${Date.now()}`,
+          groupeId: dto?.groupeId || groupeId,
+          sessionId: dto?.sessionTontineId || session?.id || '',
+          numeroOrdre,
+          titre: dto?.titre || titre,
+          dateReunion: dto?.dateReunion ? dto.dateReunion.substring(0, 10) : dateStr,
+          heureDebut: dto?.dateReunion ? dto.dateReunion.substring(11, 16) : heureStr,
+          typeSiege: dto?.typeSiege || typeSiege,
+          hoteMembreId: dto?.hoteId || payload.hoteMembreId,
+          hoteNom: (dto?.hoteId || payload.hoteMembreId)
+            ? this.nomCompletMembre(dto?.hoteId || payload.hoteMembreId)
+            : groupe.nom,
+          lieuAdresse: dto?.lieuReunion || lieuAdresse,
+          ordreDuJour: dto?.ordreJour
+            ? dto.ordreJour.split('\n').filter((l) => l.trim().length > 0)
+            : pointsPropres,
+          presences: [],
+          totalCollecteSeanceXaf: 0,
+          totalAmendesSeanceXaf: 0,
+          compteRenduRedige: dto?.compteRendu,
+          statut: dto?.statut || 'PLANIFIEE',
+        };
+        this.reunions.update((list) => [creee, ...list.filter((r) => r.id !== creee.id)]);
+        this.syncError.set(null);
+        this.lastSyncedAt.set(new Date().toISOString());
+        return {
+          succes: true,
+          reunion: creee,
+          message: res?.message || `Séance « ${creee.titre} » planifiée avec succès.`,
+        };
+      }),
+      catchError((err: Error) =>
+        of({
+          succes: false,
+          message: err.message || 'Impossible de planifier la séance.',
+        })
+      )
+    );
+  }
+
+  // Ouvrir / Démarrer une séance en direct (déclenche aussi la génération automatique des cotisations)
+  demarrerReunion(reunionId: string): Observable<{ succes: boolean; message: string }> {
+    const cible = this.reunions().find((r) => r.id === reunionId);
+    if (!cible) {
+      return of({ succes: false, message: 'Séance introuvable.' });
+    }
+
+    if (this.authService.estModeDemo()) {
+      this.reunions.update((list) =>
+        list.map((r) => (r.id === reunionId ? { ...r, statut: 'EN_COURS' } : r))
+      );
+      return of({ succes: true, message: 'Séance ouverte en direct (mode démo).' });
+    }
+
+    return this.apiService.put<BackendReunionDto>(`/reunions/${reunionId}/demarrer`, {}).pipe(
+      tap(() => {
+        this.reunions.update((list) =>
+          list.map((r) => (r.id === reunionId ? { ...r, statut: 'EN_COURS' } : r))
+        );
+        this.syncError.set(null);
+        this.lastSyncedAt.set(new Date().toISOString());
+        if (cible.groupeId) {
+          this.chargerDonneesGroupe(cible.groupeId);
+        }
+      }),
+      map((res) => ({
+        succes: true,
+        message:
+          res?.message ||
+          'Séance ouverte en direct ! Les cotisations de la réunion sont générées automatiquement.',
+      })),
+      catchError((err: Error) =>
+        of({
+          succes: false,
+          message: err.message || 'Impossible de démarrer la séance.',
+        })
+      )
+    );
+  }
+
+  // Mettre à jour l'ordre du jour d'une séance
+  mettreAJourOrdreDuJour(
+    reunionId: string,
+    points: string[]
+  ): Observable<{ succes: boolean; message: string }> {
+    const pointsPropres = points.map((p) => p.trim()).filter((p) => p.length > 0);
+    if (pointsPropres.length === 0) {
+      return of({ succes: false, message: 'Ajoutez au moins un point à l’ordre du jour.' });
+    }
+
+    this.reunions.update((list) =>
+      list.map((r) => (r.id === reunionId ? { ...r, ordreDuJour: pointsPropres } : r))
+    );
+
+    if (this.authService.estModeDemo()) {
+      return of({ succes: true, message: 'Ordre du jour enregistré (mode démo).' });
+    }
+
+    return this.apiService
+      .put<BackendReunionDto>(`/reunions/${reunionId}/ordre-du-jour`, {
+        ordreJour: pointsPropres.join('\n'),
+      })
+      .pipe(
+        map((res) => {
+          this.syncError.set(null);
+          this.lastSyncedAt.set(new Date().toISOString());
+          return {
+            succes: true,
+            message: res?.message || 'Ordre du jour enregistré avec succès.',
+          };
+        }),
+        catchError((err: Error) =>
+          of({
+            succes: false,
+            message: err.message || 'Impossible de mettre à jour l’ordre du jour.',
+          })
+        )
+      );
+  }
+
+  // Marquer une présence pendant la réunion en direct (upsert si membre pas encore dans presences)
   mettreAJourPresence(
     reunionId: string,
     membreId: string,
     nouveauStatut: StatutPresence
   ): void {
-    const estArrive = nouveauStatut === 'PRESENT' || nouveauStatut === 'RETARD';
+    const statutNormalise = this.normaliserStatutPresenceBackend(nouveauStatut);
+    const estArrive = statutNormalise === 'PRESENT' || statutNormalise === 'RETARD';
+    const maintenant = new Date();
+    const heureAffichage = estArrive ? maintenant.toTimeString().substring(0, 5) : undefined;
+    const membreNom = this.nomCompletMembre(membreId);
 
     this.reunions.update((list) =>
       list.map((r) => {
-        if (r.id === reunionId) {
-          return {
-            ...r,
-            presences: r.presences.map((p) => {
-              if (p.membreId === membreId) {
-                return {
-                  ...p,
-                  statut: nouveauStatut,
-                  heureArrivee: estArrive ? new Date().toTimeString().substring(0, 5) : undefined,
-                };
-              }
-              return p;
-            }),
-          };
+        if (r.id !== reunionId) {
+          return r;
         }
-        return r;
+        const existe = r.presences.some((p) => p.membreId === membreId);
+        const presencesMaj: PresenceMembre[] = existe
+          ? r.presences.map((p) =>
+              p.membreId === membreId
+                ? {
+                    ...p,
+                    statut: statutNormalise,
+                    heureArrivee: heureAffichage,
+                  }
+                : p
+            )
+          : [
+              ...r.presences,
+              {
+                reunionId,
+                membreId,
+                membreNom,
+                statut: statutNormalise,
+                heureArrivee: heureAffichage,
+              },
+            ];
+        return {
+          ...r,
+          presences: presencesMaj,
+        };
       })
     );
 
+    if (this.authService.estModeDemo()) {
+      return;
+    }
+
     this.apiService
-      .post<unknown>(`/reunions/${reunionId}/presences`, {
+      .post<BackendPresenceDto>(`/reunions/${reunionId}/presences`, {
         membreId,
-        statut: nouveauStatut,
-        heureArrivee: estArrive ? new Date().toISOString() : null,
+        statut: statutNormalise,
+        heureArrivee: estArrive ? this.formaterLocalDateTimeSansZ(maintenant) : null,
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -2242,38 +2523,87 @@ export class TontineStateService {
       });
   }
 
-  // Sauvegarder le compte-rendu de réunion
-  sauvegarderCompteRendu(reunionId: string, texte: string, cloturer: boolean): void {
+  // Enregistrer le rapport / procès-verbal du Secrétaire (brouillon ou clôture définitive)
+  enregistrerRapportReunion(
+    reunionId: string,
+    texte: string,
+    cloturer: boolean
+  ): Observable<{ succes: boolean; message: string }> {
+    const contenu = texte.trim();
+    const nouveauStatut: StatutReunion | undefined = cloturer ? 'TERMINEE' : undefined;
+
     this.reunions.update((list) =>
       list.map((r) => {
-        if (r.id === reunionId) {
-          return {
-            ...r,
-            compteRenduRedige: texte,
-            statut: cloturer ? 'CLOTUREE' : r.statut,
-            heureFin: cloturer ? new Date().toTimeString().substring(0, 5) : r.heureFin,
-          };
+        if (r.id !== reunionId) {
+          return r;
         }
-        return r;
+        return {
+          ...r,
+          compteRenduRedige: contenu,
+          statut: nouveauStatut || r.statut,
+          heureFin: cloturer ? new Date().toTimeString().substring(0, 5) : r.heureFin,
+        };
       })
     );
+
+    if (this.authService.estModeDemo()) {
+      return of({
+        succes: true,
+        message: cloturer
+          ? 'Séance clôturée et procès-verbal archivé (mode démo).'
+          : 'Brouillon du rapport enregistré (mode démo).',
+      });
+    }
 
     const endpoint = cloturer
       ? `/reunions/${reunionId}/cloturer`
       : `/reunions/${reunionId}/compte-rendu`;
 
-    this.apiService
-      .put<BackendReunionDto>(endpoint, { compteRendu: texte })
+    return this.apiService.put<BackendReunionDto>(endpoint, { compteRendu: contenu }).pipe(
+      map((res) => {
+        const dto = res?.data;
+        if (dto?.id) {
+          this.reunions.update((list) =>
+            list.map((r) =>
+              r.id === reunionId
+                ? {
+                    ...r,
+                    compteRenduRedige: dto.compteRendu ?? contenu,
+                    statut: dto.statut || (cloturer ? 'TERMINEE' : r.statut),
+                  }
+                : r
+            )
+          );
+        }
+        this.syncError.set(null);
+        this.lastSyncedAt.set(new Date().toISOString());
+        return {
+          succes: true,
+          message:
+            res?.message ||
+            (cloturer
+              ? 'Séance clôturée et procès-verbal officiel archivé.'
+              : 'Rapport du secrétaire sauvegardé.'),
+        };
+      }),
+      catchError((err: Error) =>
+        of({
+          succes: false,
+          message:
+            err.message ||
+            (cloturer
+              ? 'Impossible de clôturer la séance.'
+              : 'Impossible d’enregistrer le rapport du secrétaire.'),
+        })
+      )
+    );
+  }
+
+  // Sauvegarder le compte-rendu de réunion (compatibilité)
+  sauvegarderCompteRendu(reunionId: string, texte: string, cloturer: boolean): void {
+    this.enregistrerRapportReunion(reunionId, texte, cloturer)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.syncError.set(null);
-          this.lastSyncedAt.set(new Date().toISOString());
-        },
-        error: (err: Error) => {
-          this.syncError.set(err.message);
-        },
-      });
+      .subscribe();
   }
 
   readonly collectesEvenementielles = signal<CollecteEvenementielle[]>([]);
