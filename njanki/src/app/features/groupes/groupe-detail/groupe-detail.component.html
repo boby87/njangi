@@ -70,6 +70,14 @@
             {{ lienCopie() ? (i18n.isEn() ? '✓ Invite link copied!' : '✓ Lien WhatsApp copié !') : (i18n.isEn() ? '🔗 Invite link' : '🔗 Lien d\'invitation') }}
           </button>
         }
+        @if (peutGererGroupe()) {
+          <button
+            type="button"
+            (click)="ouvrirEditionGroupe()"
+            class="px-3.5 py-2 text-xs font-semibold text-slate-100 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl transition-colors">
+            ✏️ {{ i18n.isEn() ? 'Edit group' : 'Modifier' }}
+          </button>
+        }
         <a routerLink="/dashboard" class="px-4 py-2 text-xs font-semibold text-slate-200 bg-slate-800 hover:bg-slate-700 rounded-xl transition-colors">
           {{ i18n.isEn() ? 'Dashboard →' : 'Tableau de bord →' }}
         </a>
@@ -110,6 +118,161 @@
         </div>
       }
     </div>
+
+    <!-- Formulaire d'édition des paramètres de la réunion (Président / Créateur) -->
+    @if (showEditGroupeForm() && peutGererGroupe()) {
+      <div class="mt-4 pt-4 border-t border-slate-800 space-y-4 animate-fade-in">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-emerald-400 uppercase tracking-wider">
+            ✏️ {{ i18n.isEn() ? 'Edit Group Settings' : 'Modifier les paramètres de la réunion' }}
+          </h3>
+          <button
+            type="button"
+            (click)="annulerEditionGroupe()"
+            class="text-xs text-slate-400 hover:text-white">
+            ✕
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="edit-grp-nom" class="block text-[11px] font-semibold text-slate-300 mb-1">
+              {{ i18n.isEn() ? 'Group Name *' : 'Nom de la réunion *' }}
+            </label>
+            <input
+              id="edit-grp-nom"
+              type="text"
+              [value]="editNom()"
+              (input)="onEditNomInput($event)"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-500 outline-none" />
+          </div>
+
+          <div>
+            <label for="edit-grp-freq" class="block text-[11px] font-semibold text-slate-300 mb-1">
+              {{ i18n.isEn() ? 'Meeting Frequency' : 'Périodicité' }}
+            </label>
+            <select
+              id="edit-grp-freq"
+              [value]="editFrequence()"
+              (change)="onEditFrequenceChange($event)"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-500 outline-none">
+              <option value="HEBDOMADAIRE">Hebdomadaire</option>
+              <option value="BIMENSUELLE">Bimensuelle</option>
+              <option value="MENSUELLE">Mensuelle</option>
+              <option value="PERSONNALISEE">Personnalisée</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="edit-grp-desc" class="block text-[11px] font-semibold text-slate-300 mb-1">
+            {{ i18n.isEn() ? 'Description *' : 'Description *' }}
+          </label>
+          <textarea
+            id="edit-grp-desc"
+            rows="2"
+            [value]="editDescription()"
+            (input)="onEditDescriptionInput($event)"
+            class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-500 outline-none resize-none">
+          </textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <span class="block text-[11px] font-semibold text-slate-300 mb-1">
+              {{ i18n.isEn() ? 'Venue Type' : 'Type de siège' }}
+            </span>
+            <div class="flex gap-2">
+              <button
+                type="button"
+                (click)="onEditTypeSiegeChange('ROTATIF')"
+                class="flex-1 py-2 rounded-xl text-xs font-semibold border transition-colors"
+                [class]="editTypeSiege() === 'ROTATIF'
+                  ? 'bg-emerald-600/20 border-emerald-500 text-emerald-300'
+                  : 'bg-slate-950 border-slate-700 text-slate-300'">
+                🔄 Rotatif
+              </button>
+              <button
+                type="button"
+                (click)="onEditTypeSiegeChange('FIXE')"
+                class="flex-1 py-2 rounded-xl text-xs font-semibold border transition-colors"
+                [class]="editTypeSiege() === 'FIXE'
+                  ? 'bg-amber-500/20 border-amber-500 text-amber-300'
+                  : 'bg-slate-950 border-slate-700 text-slate-300'">
+                📍 Fixe
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label for="edit-grp-cotis" class="block text-[11px] font-semibold text-slate-300 mb-1">
+              {{ i18n.isEn() ? 'Base Contribution (XAF)' : 'Cotisation de base (XAF)' }}
+            </label>
+            <input
+              id="edit-grp-cotis"
+              type="number"
+              min="1000"
+              step="1000"
+              [value]="editMontantBase()"
+              (input)="onEditMontantBaseInput($event)"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-500 outline-none" />
+          </div>
+
+          <div>
+            <label for="edit-grp-max" class="block text-[11px] font-semibold text-slate-300 mb-1">
+              {{ i18n.isEn() ? 'Max Members' : 'Membres max' }}
+            </label>
+            <input
+              id="edit-grp-max"
+              type="number"
+              min="3"
+              max="100"
+              [value]="editMembresMax()"
+              (input)="onEditMembresMaxInput($event)"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-500 outline-none" />
+          </div>
+        </div>
+
+        @if (editTypeSiege() === 'FIXE') {
+          <div>
+            <label for="edit-grp-addr" class="block text-[11px] font-semibold text-slate-300 mb-1">
+              {{ i18n.isEn() ? 'Fixed Venue Address *' : 'Adresse du siège fixe *' }}
+            </label>
+            <input
+              id="edit-grp-addr"
+              type="text"
+              [value]="editAdresseSiege()"
+              (input)="onEditAdresseInput($event)"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-500 outline-none" />
+          </div>
+        }
+
+        <label class="flex items-center gap-2.5 text-xs text-slate-200 cursor-pointer">
+          <input
+            type="checkbox"
+            [checked]="editApprobationManuelle()"
+            (change)="onEditApprobationChange($event)"
+            class="w-4 h-4 rounded border-slate-600 text-emerald-500" />
+          <span>🔒 {{ i18n.t('groups.manualApproval') }}</span>
+        </label>
+
+        <div class="flex items-center justify-end gap-2">
+          <button
+            type="button"
+            (click)="annulerEditionGroupe()"
+            class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 bg-slate-800 hover:bg-slate-700">
+            {{ i18n.t('common.cancel') }}
+          </button>
+          <button
+            type="button"
+            (click)="enregistrerEditionGroupe()"
+            [disabled]="!isEditGroupeValid() || editGroupeSaving()"
+            class="px-5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50">
+            {{ editGroupeSaving() ? (i18n.isEn() ? 'Saving...' : 'Enregistrement...') : i18n.t('common.save') }}
+          </button>
+        </div>
+      </div>
+    }
   </div>
 
   <!-- Demandes d'adhésion en attente d'approbation manuelle (Président / Créateur / Secrétaire) -->
@@ -197,6 +360,20 @@
         <span class="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-emerald-500/20 text-emerald-300">PDF</span>
       }
     </button>
+
+    <button 
+      type="button" 
+      (click)="setOnglet('SONDAGES')"
+      [class.text-emerald-400]="ongletActif() === 'SONDAGES'"
+      [class.border-emerald-500]="ongletActif() === 'SONDAGES'"
+      class="pb-3 border-b-2 border-transparent transition-colors flex items-center gap-1.5">
+      <span>🗳️ {{ i18n.isEn() ? 'Votes & Polls' : 'Votes & Sondages' }}</span>
+      @if (sondagesOuvertsCount() > 0) {
+        <span class="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
+          {{ sondagesOuvertsCount() }}
+        </span>
+      }
+    </button>
   </div>
 
   <!-- Onglet 1 : Mandat de Bureau -->
@@ -238,6 +415,17 @@
             <span class="text-xs text-slate-300">PV, présences &amp; convocations</span>
           </div>
         </div>
+
+        @if (peutGererGroupe() && !showRenouvelerBureauForm()) {
+          <div class="pt-2 flex justify-end">
+            <button
+              type="button"
+              (click)="ouvrirRenouvellementBureau()"
+              class="px-4 py-2 rounded-xl text-xs font-semibold text-purple-200 bg-purple-600/20 hover:bg-purple-600/30 border border-purple-500/40 transition-colors">
+              🔄 {{ i18n.isEn() ? 'Renew Board Mandate' : 'Renouveler le mandat du bureau' }}
+            </button>
+          </div>
+        }
       } @else {
         <div class="flex items-center justify-between border-b border-slate-800 pb-3">
           <div>
@@ -257,13 +445,105 @@
 
         <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
           <p class="text-xs text-slate-300">
-            Invitez d'abord vos membres via le code d'invitation, puis lancez l'élection du 1er bureau depuis votre tableau de bord Créateur.
+            Invitez d'abord vos membres via le code d'invitation, puis lancez l'élection du 1er bureau directement ici ou depuis votre tableau de bord Créateur.
           </p>
-          <a
-            routerLink="/dashboard"
-            class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors shrink-0">
-            Gérer l'élection du bureau →
-          </a>
+          @if (peutGererGroupe() && membresPourBureau().length >= 3 && !showRenouvelerBureauForm()) {
+            <button
+              type="button"
+              (click)="ouvrirRenouvellementBureau()"
+              class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors shrink-0">
+              🗳️ Élire le 1er bureau
+            </button>
+          } @else {
+            <a
+              routerLink="/dashboard"
+              class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors shrink-0">
+              Gérer l'élection du bureau →
+            </a>
+          }
+        </div>
+      }
+
+      <!-- Formulaire Signal Form : Élection / Renouvellement du bureau -->
+      @if (showRenouvelerBureauForm() && peutGererGroupe()) {
+        <div class="mt-4 pt-4 border-t border-slate-800 space-y-4 animate-fade-in">
+          <div>
+            <h4 class="text-sm font-bold text-purple-300">
+              🔄 {{ mandat() ? (i18n.isEn() ? 'Elect New Executive Board' : 'Renouveler le bureau exécutif') : (i18n.isEn() ? 'Elect First Executive Board' : 'Élire le premier bureau') }}
+            </h4>
+            <p class="text-xs text-slate-400 mt-0.5">
+              {{ i18n.isEn()
+                ? 'Choose 3 distinct members for President, Treasurer and Secretary. Previous officers not re-elected return to regular members.'
+                : 'Sélectionnez 3 membres distincts (Président, Trésorier, Secrétaire). Les anciens dirigeants non réélus redeviennent automatiquement membres simples.' }}
+            </p>
+          </div>
+
+          @if (membresPourBureau().length < 3) {
+            <p class="text-xs text-amber-300">
+              {{ i18n.isEn() ? 'At least 3 members are required to elect a board.' : 'Il faut au moins 3 membres dans la réunion pour élire un bureau.' }}
+            </p>
+          } @else {
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label for="bur-pres" class="block text-[11px] font-semibold text-purple-300 mb-1">Président *</label>
+                <select
+                  id="bur-pres"
+                  [value]="bureauPresidentId()"
+                  (change)="onBureauPresidentChange($event)"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white">
+                  @for (mb of membresPourBureau(); track mb.id) {
+                    <option [value]="mb.id">{{ mb.prenom }} {{ mb.nom }}</option>
+                  }
+                </select>
+              </div>
+              <div>
+                <label for="bur-tres" class="block text-[11px] font-semibold text-amber-300 mb-1">Trésorier *</label>
+                <select
+                  id="bur-tres"
+                  [value]="bureauTresorierId()"
+                  (change)="onBureauTresorierChange($event)"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white">
+                  @for (mb of membresPourBureau(); track mb.id) {
+                    <option [value]="mb.id">{{ mb.prenom }} {{ mb.nom }}</option>
+                  }
+                </select>
+              </div>
+              <div>
+                <label for="bur-sec" class="block text-[11px] font-semibold text-blue-300 mb-1">Secrétaire *</label>
+                <select
+                  id="bur-sec"
+                  [value]="bureauSecretaireId()"
+                  (change)="onBureauSecretaireChange($event)"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white">
+                  @for (mb of membresPourBureau(); track mb.id) {
+                    <option [value]="mb.id">{{ mb.prenom }} {{ mb.nom }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+
+            @if (!isRenouvelerBureauValid()) {
+              <p class="text-xs text-rose-300">
+                {{ i18n.isEn() ? 'President, Treasurer and Secretary must be 3 different members.' : 'Le Président, le Trésorier et le Secrétaire doivent être 3 membres distincts.' }}
+              </p>
+            }
+
+            <div class="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                (click)="annulerRenouvellementBureau()"
+                class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 bg-slate-800 hover:bg-slate-700">
+                {{ i18n.t('common.cancel') }}
+              </button>
+              <button
+                type="button"
+                (click)="confirmerRenouvellementBureau()"
+                [disabled]="!isRenouvelerBureauValid()"
+                class="px-5 py-2 rounded-xl text-xs font-bold text-white bg-purple-600 hover:bg-purple-500 disabled:opacity-50">
+                ✓ {{ i18n.isEn() ? 'Confirm New Board' : 'Valider l’élection du bureau' }}
+              </button>
+            </div>
+          }
         </div>
       }
     </div>
@@ -307,6 +587,45 @@
             </p>
           </div>
         </div>
+
+        @if (peutGererSession()) {
+          <div class="pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            @if (confirmClotureSession()) {
+              <div class="w-full p-4 rounded-xl bg-rose-950/30 border border-rose-500/40 flex flex-wrap items-center justify-between gap-3">
+                <p class="text-xs text-rose-200 font-medium">
+                  ⚠️ {{ i18n.isEn()
+                    ? 'Confirm closing this session? Once closed, you will be able to open the next session.'
+                    : 'Confirmer la clôture définitive de « ' + s.libelle + ' » ? Vous pourrez aussitôt démarrer la session suivante.' }}
+                </p>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    (click)="annulerClotureSession()"
+                    class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 bg-slate-800 hover:bg-slate-700">
+                    {{ i18n.t('common.cancel') }}
+                  </button>
+                  <button
+                    type="button"
+                    (click)="confirmerClotureSession()"
+                    [disabled]="clotureSessionEnCours()"
+                    class="px-4 py-1.5 rounded-lg text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 disabled:opacity-50">
+                    {{ clotureSessionEnCours() ? '...' : (i18n.isEn() ? 'Yes, close session' : 'Oui, clôturer la session') }}
+                  </button>
+                </div>
+              </div>
+            } @else {
+              <p class="text-xs text-slate-400">
+                {{ i18n.isEn() ? 'End of cycle (after Cassation)? Close this session to launch the next one.' : 'Fin de cycle (après la Cassation) ? Clôturez cette session pour ouvrir la suivante.' }}
+              </p>
+              <button
+                type="button"
+                (click)="demanderClotureSession()"
+                class="px-4 py-2 rounded-xl text-xs font-semibold text-rose-200 bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 transition-colors">
+                🔒 {{ i18n.isEn() ? 'Close Session' : 'Clôturer cette session' }}
+              </button>
+            }
+          </div>
+        }
       } @else {
         <div class="flex items-center justify-between border-b border-slate-800 pb-3">
           <div>
@@ -676,6 +995,214 @@
                 </p>
               }
             </div>
+          </div>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- Onglet 5 : Votes & Sondages communautaires (F-29) -->
+  @if (ongletActif() === 'SONDAGES') {
+    <div class="space-y-5 animate-fade-in">
+      <div class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+          <div>
+            <h3 class="text-base font-bold text-white font-heading">
+              🗳️ {{ i18n.isEn() ? 'Community Votes & Decisions' : 'Votes & Décisions Collectives de la Réunion' }}
+            </h3>
+            <p class="text-xs text-slate-300 mt-0.5">
+              {{ i18n.isEn()
+                ? '1 unique vote per member. Ideal for approving exceptional aid, rule updates or venue changes.'
+                : '1 vote unique et immuable par membre. Idéal pour décider d’une aide exceptionnelle, d’un barème ou d’une règle.' }}
+            </p>
+          </div>
+
+          @if (peutApprouverMembres() && !showNewSondageForm()) {
+            <button
+              type="button"
+              (click)="showNewSondageForm.set(true)"
+              class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors">
+              + {{ i18n.isEn() ? 'Open a Vote' : 'Ouvrir un vote' }}
+            </button>
+          }
+        </div>
+
+        <!-- Formulaire création d'un sondage (Bureau) -->
+        @if (showNewSondageForm() && peutApprouverMembres()) {
+          <div class="p-4 rounded-xl bg-slate-950/70 border border-emerald-500/30 space-y-3 animate-fade-in">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-300">
+              {{ i18n.isEn() ? 'New Community Vote' : 'Nouveau vote communautaire' }}
+            </h4>
+
+            <div>
+              <label for="snd-titre" class="block text-[11px] font-semibold text-slate-300 mb-1">
+                {{ i18n.isEn() ? 'Question *' : 'Question soumise au vote *' }}
+              </label>
+              <input
+                id="snd-titre"
+                type="text"
+                [value]="sondageTitre()"
+                (input)="onSondageTitreInput($event)"
+                placeholder="Ex. Valider une aide de 50 000 XAF pour le mariage de Paul ?"
+                class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white placeholder:text-slate-500 focus:border-emerald-500 outline-none" />
+            </div>
+
+            <div>
+              <label for="snd-desc" class="block text-[11px] font-semibold text-slate-300 mb-1">
+                {{ i18n.isEn() ? 'Details (optional)' : 'Précisions / contexte (optionnel)' }}
+              </label>
+              <textarea
+                id="snd-desc"
+                rows="2"
+                [value]="sondageDescription()"
+                (input)="onSondageDescriptionInput($event)"
+                placeholder="Ex. Prélèvement proposé sur la caisse de secours..."
+                class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500 outline-none resize-none">
+              </textarea>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input
+                type="text"
+                [value]="sondageOption1()"
+                (input)="onSondageOptionInput(1, $event)"
+                placeholder="Choix 1 *"
+                class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:border-emerald-500 outline-none" />
+              <input
+                type="text"
+                [value]="sondageOption2()"
+                (input)="onSondageOptionInput(2, $event)"
+                placeholder="Choix 2 *"
+                class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:border-emerald-500 outline-none" />
+              <input
+                type="text"
+                [value]="sondageOption3()"
+                (input)="onSondageOptionInput(3, $event)"
+                placeholder="Choix 3 (optionnel)"
+                class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500 outline-none" />
+              <input
+                type="text"
+                [value]="sondageOption4()"
+                (input)="onSondageOptionInput(4, $event)"
+                placeholder="Choix 4 (optionnel)"
+                class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500 outline-none" />
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div class="flex items-center gap-2">
+                <label for="snd-date" class="text-[11px] text-slate-400">
+                  {{ i18n.isEn() ? 'Deadline (optional):' : 'Échéance (optionnel) :' }}
+                </label>
+                <input
+                  id="snd-date"
+                  type="date"
+                  [value]="sondageEcheance()"
+                  (input)="onSondageEcheanceInput($event)"
+                  class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" />
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  (click)="showNewSondageForm.set(false)"
+                  class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-300 bg-slate-800 hover:bg-slate-700">
+                  {{ i18n.t('common.cancel') }}
+                </button>
+                <button
+                  type="button"
+                  (click)="creerNouveauSondage()"
+                  [disabled]="!isNewSondageValid() || sondageCreating()"
+                  class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50">
+                  {{ sondageCreating() ? '...' : (i18n.isEn() ? 'Publish Vote' : 'Publier le vote') }}
+                </button>
+              </div>
+            </div>
+          </div>
+        }
+
+        <!-- Liste des sondages -->
+        @if (sondages().length === 0) {
+          <p class="py-8 text-center text-xs text-slate-400">
+            {{ i18n.isEn() ? 'No polls or votes created yet in this group.' : 'Aucun vote ou sondage ouvert pour le moment dans cette réunion.' }}
+          </p>
+        } @else {
+          <div class="space-y-4">
+            @for (snd of sondages(); track snd.id) {
+              <div
+                class="p-5 rounded-xl border space-y-3"
+                [class]="snd.statut === 'OUVERT'
+                  ? 'bg-slate-950/70 border-emerald-500/30'
+                  : 'bg-slate-950/50 border-slate-800'">
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <h4 class="text-sm font-bold text-white">{{ snd.titre }}</h4>
+                      <span
+                        class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase"
+                        [class]="snd.statut === 'OUVERT'
+                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                          : 'bg-slate-800 text-slate-300 border border-slate-700'">
+                        {{ snd.statut === 'OUVERT' ? (i18n.isEn() ? 'Open' : 'Vote ouvert') : (i18n.isEn() ? 'Closed' : 'Clôturé') }}
+                      </span>
+                    </div>
+                    @if (snd.description) {
+                      <p class="text-xs text-slate-300 mt-1">{{ snd.description }}</p>
+                    }
+                    <p class="text-[11px] text-slate-400 mt-1">
+                      {{ snd.totalVotes }} {{ i18n.isEn() ? 'vote(s)' : 'votant(s)' }}
+                      @if (snd.creeParNom) {
+                        • {{ i18n.isEn() ? 'By' : 'Par' }} {{ snd.creeParNom }}
+                      }
+                      @if (snd.dateEcheance) {
+                        • {{ i18n.isEn() ? 'Until' : 'Jusqu’au' }} {{ snd.dateEcheance }}
+                      }
+                    </p>
+                  </div>
+
+                  @if (peutApprouverMembres() && snd.statut === 'OUVERT') {
+                    <button
+                      type="button"
+                      (click)="cloturerSondage(snd)"
+                      [disabled]="sondageActionId() === snd.id"
+                      class="px-3 py-1.5 rounded-lg text-[11px] font-semibold text-amber-200 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30">
+                      🔒 {{ i18n.isEn() ? 'Close poll' : 'Clôturer' }}
+                    </button>
+                  }
+                </div>
+
+                <!-- Options de vote avec barres de résultats -->
+                <div class="space-y-2">
+                  @for (opt of snd.options; track opt.index) {
+                    <button
+                      type="button"
+                      (click)="voterSondage(snd, opt.index)"
+                      [disabled]="snd.statut !== 'OUVERT' || (snd.monChoixIndex !== null && snd.monChoixIndex !== undefined) || sondageActionId() === snd.id"
+                      class="w-full text-left p-3 rounded-xl border transition-all relative overflow-hidden disabled:cursor-default"
+                      [class]="snd.monChoixIndex === opt.index
+                        ? 'bg-emerald-950/40 border-emerald-500/60'
+                        : snd.statut === 'OUVERT' && (snd.monChoixIndex === null || snd.monChoixIndex === undefined)
+                          ? 'bg-slate-900/80 border-slate-700 hover:border-emerald-400 cursor-pointer'
+                          : 'bg-slate-900/60 border-slate-800'">
+                      <div
+                        class="absolute inset-y-0 left-0 bg-emerald-500/15 transition-all"
+                        [style.width.%]="opt.pourcentage">
+                      </div>
+                      <div class="relative flex items-center justify-between gap-2 text-xs">
+                        <span class="font-semibold text-white flex items-center gap-2">
+                          @if (snd.monChoixIndex === opt.index) {
+                            <span class="text-emerald-400 font-bold">✓</span>
+                          }
+                          <span>{{ opt.libelle }}</span>
+                        </span>
+                        <span class="font-bold text-slate-200 shrink-0">
+                          {{ opt.nombreVotes }} ({{ opt.pourcentage }}%)
+                        </span>
+                      </div>
+                    </button>
+                  }
+                </div>
+              </div>
+            }
           </div>
         }
       </div>

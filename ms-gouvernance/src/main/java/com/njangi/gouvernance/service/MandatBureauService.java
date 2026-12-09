@@ -60,12 +60,16 @@ public class MandatBureauService {
         Groupe groupe = groupeRepository.findById(groupeId)
                 .orElseThrow(() -> new NotFoundException("Groupe", groupeId));
 
-        // Clôture du mandat précédent actif s'il existe
+        // Clôture du mandat précédent actif s'il existe et réinitialisation des anciens membres du bureau non réélus
         mandatRepository.findByGroupeIdAndActifTrue(groupeId).ifPresent(ancien -> {
             ancien.setActif(false);
             ancien.setStatut(StatutMandat.EXPIRE);
             ancien.setDateFin(req.dateDebut() != null ? req.dateDebut() : LocalDate.now());
             mandatRepository.save(ancien);
+            retrograderSiNonReelu(groupeId, ancien.getPresidentMembreId(), req);
+            retrograderSiNonReelu(groupeId, ancien.getTresorierMembreId(), req);
+            retrograderSiNonReelu(groupeId, ancien.getSecretaireMembreId(), req);
+            retrograderSiNonReelu(groupeId, ancien.getAuditeurMembreId(), req);
             log.info("Ancien mandat bureau {} expiré pour le groupe {}", ancien.getId(), groupeId);
         });
 
@@ -127,6 +131,22 @@ public class MandatBureauService {
         );
 
         return toDto(saved);
+    }
+
+    private void retrograderSiNonReelu(UUID groupeId, UUID ancienMembreId, ElireBureauRequest req) {
+        if (ancienMembreId == null) {
+            return;
+        }
+        boolean resteAuBureau = ancienMembreId.equals(req.presidentMembreId())
+                || ancienMembreId.equals(req.tresorierMembreId())
+                || ancienMembreId.equals(req.secretaireMembreId())
+                || ancienMembreId.equals(req.auditeurMembreId());
+        if (!resteAuBureau) {
+            groupeMembreRepository.findByGroupeIdAndMembreId(groupeId, ancienMembreId).ifPresent(gm -> {
+                gm.setRole(RoleMembre.MEMBRE);
+                groupeMembreRepository.save(gm);
+            });
+        }
     }
 
     private void attribuerRole(UUID groupeId, UUID membreId, RoleMembre role) {

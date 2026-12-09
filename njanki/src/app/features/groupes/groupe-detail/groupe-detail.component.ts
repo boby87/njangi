@@ -6,17 +6,21 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   ChangeDetectionStrategy,
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { AuthService } from '@core/services/auth.service';
 import {
   DemandeAdhesionItem,
   TontineStateService,
 } from '@core/services/tontine-state.service';
 import { DocumentPdfService } from '@core/services/document-pdf.service';
 import { I18nService } from '@core/services/i18n.service';
+import { SondageItem, SondageService } from '@core/services/sondage.service';
+import { FrequenceReunion, TypeSiege } from '@shared/models/groupe.model';
 import { RoleBadgeComponent } from '@shared/ui/role-badge/role-badge.component';
 
 @Component({
@@ -29,7 +33,9 @@ import { RoleBadgeComponent } from '@shared/ui/role-badge/role-badge.component';
 })
 export class GroupeDetailComponent {
   readonly tontineService = inject(TontineStateService);
+  readonly authService = inject(AuthService);
   readonly i18n = inject(I18nService);
+  private readonly sondageService = inject(SondageService);
   private readonly documentPdfService = inject(DocumentPdfService);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);
@@ -50,9 +56,80 @@ export class GroupeDetailComponent {
     return r === 'PRESIDENT' || r === 'CREATEUR' || r === 'SECRETAIRE';
   });
 
-  readonly ongletActif = signal<'MANDAT' | 'SESSION' | 'MEMBRES' | 'DOCUMENTS'>('MANDAT');
+  readonly peutGererSession = computed<boolean>(() => {
+    const r = this.roleActif();
+    return r === 'PRESIDENT' || r === 'TRESORIER' || r === 'CREATEUR';
+  });
+
+  readonly ongletActif = signal<'MANDAT' | 'SESSION' | 'MEMBRES' | 'DOCUMENTS' | 'SONDAGES'>('MANDAT');
   readonly codeCopie = signal<boolean>(false);
   readonly lienCopie = signal<boolean>(false);
+
+  // Édition des paramètres de la réunion (PUT /api/v1/groupes/{id})
+  readonly showEditGroupeForm = signal<boolean>(false);
+  readonly editNom = signal<string>('');
+  readonly editDescription = signal<string>('');
+  readonly editTypeSiege = signal<TypeSiege>('ROTATIF');
+  readonly editAdresseSiege = signal<string>('');
+  readonly editFrequence = signal<FrequenceReunion>('MENSUELLE');
+  readonly editMontantBase = signal<number>(50000);
+  readonly editMembresMax = signal<number>(15);
+  readonly editApprobationManuelle = signal<boolean>(false);
+  readonly editGroupeSaving = signal<boolean>(false);
+
+  readonly isEditGroupeValid = computed<boolean>(() => {
+    const nomOk = this.editNom().trim().length >= 3;
+    const descOk = this.editDescription().trim().length >= 5;
+    const montantOk = this.editMontantBase() >= 1000;
+    const maxOk = this.editMembresMax() >= 3 && this.editMembresMax() <= 100;
+    const siegeOk =
+      this.editTypeSiege() === 'ROTATIF' || this.editAdresseSiege().trim().length >= 3;
+    return nomOk && descOk && montantOk && maxOk && siegeOk;
+  });
+
+  // Renouvellement du mandat de bureau
+  readonly showRenouvelerBureauForm = signal<boolean>(false);
+  readonly bureauPresidentId = signal<string>('');
+  readonly bureauTresorierId = signal<string>('');
+  readonly bureauSecretaireId = signal<string>('');
+
+  readonly membresPourBureau = computed(() => {
+    const duGroupe = this.membres();
+    return duGroupe.length > 0 ? duGroupe : this.tontineService.membres();
+  });
+
+  readonly isRenouvelerBureauValid = computed<boolean>(() => {
+    const p = this.bureauPresidentId();
+    const t = this.bureauTresorierId();
+    const s = this.bureauSecretaireId();
+    return Boolean(p && t && s && p !== t && p !== s && t !== s);
+  });
+
+  // Clôture de la session active
+  readonly confirmClotureSession = signal<boolean>(false);
+  readonly clotureSessionEnCours = signal<boolean>(false);
+
+  // Votes & Sondages communautaires (F-29)
+  readonly sondages = signal<SondageItem[]>([]);
+  readonly sondageActionId = signal<string | null>(null);
+  readonly showNewSondageForm = signal<boolean>(false);
+  readonly sondageTitre = signal<string>('');
+  readonly sondageDescription = signal<string>('');
+  readonly sondageOption1 = signal<string>('Pour');
+  readonly sondageOption2 = signal<string>('Contre');
+  readonly sondageOption3 = signal<string>('');
+  readonly sondageOption4 = signal<string>('');
+  readonly sondageEcheance = signal<string>('');
+  readonly sondageCreating = signal<boolean>(false);
+
+  readonly sondagesOuvertsCount = computed<number>(
+    () => this.sondages().filter((s) => s.statut === 'OUVERT').length
+  );
+
+  readonly isNewSondageValid = computed<boolean>(() => {
+    const options = this.collecterOptionsSondage();
+    return this.sondageTitre().trim().length >= 5 && options.length >= 2;
+  });
 
   // Documents officiels (Statuts & Règlement intérieur — PDF + Texte)
   readonly docUploadType = signal<'statuts' | 'reglement' | null>(null);
@@ -96,12 +173,29 @@ export class GroupeDetailComponent {
     effect(() => {
       const grpId = this.groupe().id;
       const peutApprouver = this.peutApprouverMembres();
-      if (!isPlatformBrowser(this.platformId) || !grpId || grpId.startsWith('grp-') || !peutApprouver) {
-        this.demandesEnAttente.set([]);
-        return;
-      }
-      this.chargerDemandesEnAttente(grpId);
+      untracked(() => {
+        if (grpId) {
+          this.chargerSondages(grpId);
+        } else {
+          this.sondages.set([]);
+        }
+        if (!isPlatformBrowser(this.platformId) || !grpId || grpId.startsWith('grp-') || !peutApprouver) {
+          this.demandesEnAttente.set([]);
+          return;
+        }
+        this.chargerDemandesEnAttente(grpId);
+      });
     });
+  }
+
+  private chargerSondages(groupeId: string): void {
+    this.sondageService
+      .listerSondages(groupeId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (items) => this.sondages.set(items),
+        error: () => this.sondages.set([]),
+      });
   }
 
   private chargerDemandesEnAttente(groupeId: string): void {
@@ -186,8 +280,308 @@ export class GroupeDetailComponent {
       });
   }
 
-  setOnglet(onglet: 'MANDAT' | 'SESSION' | 'MEMBRES' | 'DOCUMENTS'): void {
+  setOnglet(onglet: 'MANDAT' | 'SESSION' | 'MEMBRES' | 'DOCUMENTS' | 'SONDAGES'): void {
     this.ongletActif.set(onglet);
+  }
+
+  // ---- Édition des paramètres de la réunion ----
+
+  ouvrirEditionGroupe(): void {
+    const g = this.groupe();
+    this.editNom.set(g.nom);
+    this.editDescription.set(g.description);
+    this.editTypeSiege.set(g.typeSiege);
+    this.editAdresseSiege.set(g.adresseSiegeFixe ?? '');
+    this.editFrequence.set(g.frequenceReunion);
+    this.editMontantBase.set(g.montantCotisationBaseXaf ?? 50000);
+    this.editMembresMax.set(g.nombreMembresMax || 15);
+    this.editApprobationManuelle.set(Boolean(g.approbationManuelle));
+    this.showEditGroupeForm.set(true);
+    this.erreurGroupe.set('');
+    this.messageGroupe.set('');
+  }
+
+  annulerEditionGroupe(): void {
+    this.showEditGroupeForm.set(false);
+  }
+
+  onEditNomInput(event: Event): void {
+    this.editNom.set((event.target as HTMLInputElement | null)?.value ?? '');
+  }
+
+  onEditDescriptionInput(event: Event): void {
+    this.editDescription.set((event.target as HTMLTextAreaElement | null)?.value ?? '');
+  }
+
+  onEditTypeSiegeChange(type: TypeSiege): void {
+    this.editTypeSiege.set(type);
+  }
+
+  onEditAdresseInput(event: Event): void {
+    this.editAdresseSiege.set((event.target as HTMLInputElement | null)?.value ?? '');
+  }
+
+  onEditFrequenceChange(event: Event): void {
+    this.editFrequence.set(((event.target as HTMLSelectElement | null)?.value || 'MENSUELLE') as FrequenceReunion);
+  }
+
+  onEditMontantBaseInput(event: Event): void {
+    this.editMontantBase.set(Number((event.target as HTMLInputElement | null)?.value ?? '0') || 0);
+  }
+
+  onEditMembresMaxInput(event: Event): void {
+    this.editMembresMax.set(parseInt((event.target as HTMLInputElement | null)?.value ?? '0', 10) || 0);
+  }
+
+  onEditApprobationChange(event: Event): void {
+    this.editApprobationManuelle.set((event.target as HTMLInputElement | null)?.checked ?? false);
+  }
+
+  enregistrerEditionGroupe(): void {
+    if (!this.isEditGroupeValid() || this.editGroupeSaving() || !this.peutGererGroupe()) {
+      return;
+    }
+    this.editGroupeSaving.set(true);
+    this.erreurGroupe.set('');
+    this.messageGroupe.set('');
+
+    this.tontineService
+      .modifierGroupe(this.groupe().id, {
+        nom: this.editNom(),
+        description: this.editDescription(),
+        typeSiege: this.editTypeSiege(),
+        adresseSiegeFixe: this.editTypeSiege() === 'FIXE' ? this.editAdresseSiege() : undefined,
+        frequenceReunion: this.editFrequence(),
+        montantCotisationBaseXaf: this.editMontantBase(),
+        nombreMembresMax: this.editMembresMax(),
+        approbationManuelle: this.editApprobationManuelle(),
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((res) => {
+        this.editGroupeSaving.set(false);
+        if (res.succes) {
+          this.showEditGroupeForm.set(false);
+          this.messageGroupe.set(res.message);
+        } else {
+          this.erreurGroupe.set(res.message);
+        }
+      });
+  }
+
+  // ---- Renouvellement du mandat de bureau ----
+
+  ouvrirRenouvellementBureau(): void {
+    const liste = this.membresPourBureau();
+    const actuel = this.mandat();
+    this.bureauPresidentId.set(actuel?.presidentMembreId || liste[0]?.id || '');
+    this.bureauTresorierId.set(actuel?.tresorierMembreId || liste[1]?.id || '');
+    this.bureauSecretaireId.set(actuel?.secretaireMembreId || liste[2]?.id || '');
+    this.showRenouvelerBureauForm.set(true);
+    this.erreurGroupe.set('');
+    this.messageGroupe.set('');
+  }
+
+  annulerRenouvellementBureau(): void {
+    this.showRenouvelerBureauForm.set(false);
+  }
+
+  onBureauPresidentChange(event: Event): void {
+    this.bureauPresidentId.set((event.target as HTMLSelectElement | null)?.value ?? '');
+  }
+
+  onBureauTresorierChange(event: Event): void {
+    this.bureauTresorierId.set((event.target as HTMLSelectElement | null)?.value ?? '');
+  }
+
+  onBureauSecretaireChange(event: Event): void {
+    this.bureauSecretaireId.set((event.target as HTMLSelectElement | null)?.value ?? '');
+  }
+
+  confirmerRenouvellementBureau(): void {
+    if (!this.isRenouvelerBureauValid() || !this.peutGererGroupe()) {
+      return;
+    }
+    this.tontineService.elireBureau(
+      this.groupe().id,
+      this.bureauPresidentId(),
+      this.bureauTresorierId(),
+      this.bureauSecretaireId()
+    );
+    this.showRenouvelerBureauForm.set(false);
+    this.messageGroupe.set(
+      this.i18n.isEn()
+        ? 'Executive board renewed and roles updated.'
+        : 'Nouveau mandat de bureau élu avec succès. Les rôles ont été mis à jour.'
+    );
+  }
+
+  // ---- Clôture de session active ----
+
+  demanderClotureSession(): void {
+    this.confirmClotureSession.set(true);
+    this.sessionError.set('');
+    this.sessionFeedback.set('');
+  }
+
+  annulerClotureSession(): void {
+    this.confirmClotureSession.set(false);
+  }
+
+  confirmerClotureSession(): void {
+    const s = this.session();
+    if (!s || this.clotureSessionEnCours() || !this.peutGererSession()) {
+      return;
+    }
+    this.clotureSessionEnCours.set(true);
+    this.sessionError.set('');
+    this.sessionFeedback.set('');
+
+    this.tontineService
+      .cloturerSessionActive(this.groupe().id, s.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((res) => {
+        this.clotureSessionEnCours.set(false);
+        this.confirmClotureSession.set(false);
+        if (res.succes) {
+          this.sessionFeedback.set(res.message);
+        } else {
+          this.sessionError.set(res.message);
+        }
+      });
+  }
+
+  // ---- Votes & Sondages communautaires (F-29) ----
+
+  onSondageTitreInput(event: Event): void {
+    this.sondageTitre.set((event.target as HTMLInputElement | null)?.value ?? '');
+  }
+
+  onSondageDescriptionInput(event: Event): void {
+    this.sondageDescription.set((event.target as HTMLTextAreaElement | null)?.value ?? '');
+  }
+
+  onSondageOptionInput(numero: 1 | 2 | 3 | 4, event: Event): void {
+    const val = (event.target as HTMLInputElement | null)?.value ?? '';
+    if (numero === 1) this.sondageOption1.set(val);
+    else if (numero === 2) this.sondageOption2.set(val);
+    else if (numero === 3) this.sondageOption3.set(val);
+    else this.sondageOption4.set(val);
+  }
+
+  onSondageEcheanceInput(event: Event): void {
+    this.sondageEcheance.set((event.target as HTMLInputElement | null)?.value ?? '');
+  }
+
+  creerNouveauSondage(): void {
+    if (!this.isNewSondageValid() || this.sondageCreating() || !this.peutApprouverMembres()) {
+      return;
+    }
+    const user = this.authService.utilisateur();
+    const auteur = `${user.prenom} ${user.nom}`.trim() || 'Bureau exécutif';
+    this.sondageCreating.set(true);
+    this.erreurGroupe.set('');
+    this.messageGroupe.set('');
+
+    this.sondageService
+      .creerSondage(this.groupe().id, {
+        titre: this.sondageTitre().trim(),
+        description: this.sondageDescription().trim() || null,
+        options: this.collecterOptionsSondage(),
+        creeParNom: auteur,
+        dateEcheance: this.sondageEcheance() || null,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.sondageCreating.set(false);
+          this.showNewSondageForm.set(false);
+          this.sondageTitre.set('');
+          this.sondageDescription.set('');
+          this.sondageOption1.set('Pour');
+          this.sondageOption2.set('Contre');
+          this.sondageOption3.set('');
+          this.sondageOption4.set('');
+          this.sondageEcheance.set('');
+          this.messageGroupe.set(
+            this.i18n.isEn() ? 'Community poll opened.' : 'Vote communautaire ouvert à tous les membres.'
+          );
+          this.chargerSondages(this.groupe().id);
+        },
+        error: (err: Error) => {
+          this.sondageCreating.set(false);
+          this.erreurGroupe.set(err.message);
+        },
+      });
+  }
+
+  voterSondage(sondage: SondageItem, optionIndex: number): void {
+    if (
+      sondage.statut !== 'OUVERT' ||
+      (sondage.monChoixIndex !== null && sondage.monChoixIndex !== undefined) ||
+      this.sondageActionId() !== null
+    ) {
+      return;
+    }
+    const user = this.authService.utilisateur();
+    const nomComplet = `${user.prenom} ${user.nom}`.trim() || 'Membre';
+    this.sondageActionId.set(sondage.id);
+    this.erreurGroupe.set('');
+    this.messageGroupe.set('');
+
+    this.sondageService
+      .voter(sondage.id, optionIndex, user.id, nomComplet)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (updated) => {
+          this.sondageActionId.set(null);
+          this.sondages.update((list) => list.map((s) => (s.id === sondage.id ? updated : s)));
+          this.messageGroupe.set(
+            this.i18n.isEn() ? 'Your vote has been recorded.' : 'Votre vote a bien été enregistré.'
+          );
+        },
+        error: (err: Error) => {
+          this.sondageActionId.set(null);
+          this.erreurGroupe.set(err.message);
+        },
+      });
+  }
+
+  cloturerSondage(sondage: SondageItem): void {
+    if (sondage.statut !== 'OUVERT' || !this.peutApprouverMembres() || this.sondageActionId() !== null) {
+      return;
+    }
+    this.sondageActionId.set(sondage.id);
+    this.erreurGroupe.set('');
+    this.messageGroupe.set('');
+
+    this.sondageService
+      .cloturerSondage(sondage.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (closed) => {
+          this.sondageActionId.set(null);
+          this.sondages.update((list) => list.map((s) => (s.id === sondage.id ? closed : s)));
+          this.messageGroupe.set(
+            this.i18n.isEn() ? 'Poll closed and results locked.' : 'Vote clôturé et résultats figés.'
+          );
+        },
+        error: (err: Error) => {
+          this.sondageActionId.set(null);
+          this.erreurGroupe.set(err.message);
+        },
+      });
+  }
+
+  private collecterOptionsSondage(): string[] {
+    const brutes = [
+      this.sondageOption1(),
+      this.sondageOption2(),
+      this.sondageOption3(),
+      this.sondageOption4(),
+    ]
+      .map((o) => o.trim())
+      .filter((o) => o.length > 0);
+    return Array.from(new Set(brutes));
   }
 
   ouvrirEditionTextesDocuments(): void {

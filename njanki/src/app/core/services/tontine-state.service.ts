@@ -3005,6 +3005,121 @@ export class TontineStateService {
       );
   }
 
+  // Modifier les paramètres d'un groupe existant (Président / Créateur)
+  modifierGroupe(
+    groupeId: string,
+    payload: {
+      nom: string;
+      description: string;
+      typeSiege: TypeSiege;
+      adresseSiegeFixe?: string;
+      frequenceReunion: FrequenceReunion;
+      montantCotisationBaseXaf: number;
+      nombreMembresMax: number;
+      approbationManuelle: boolean;
+    }
+  ): Observable<{ succes: boolean; message: string }> {
+    const actuel = this.groupes().find((g) => g.id === groupeId);
+    const appliquerLocal = (server?: BackendGroupeDto) => {
+      this.groupes.update((list) =>
+        list.map((g) =>
+          g.id === groupeId
+            ? {
+                ...g,
+                nom: server?.nom ?? payload.nom.trim(),
+                description: server?.description ?? payload.description.trim(),
+                typeSiege: server?.typeSiege ?? payload.typeSiege,
+                adresseSiegeFixe:
+                  payload.typeSiege === 'FIXE'
+                    ? (server?.adresseSiege ?? payload.adresseSiegeFixe?.trim())
+                    : undefined,
+                frequenceReunion: server?.frequenceReunion ?? payload.frequenceReunion,
+                montantCotisationBaseXaf: server?.montantCotisationPrincipale
+                  ? Number(server.montantCotisationPrincipale)
+                  : payload.montantCotisationBaseXaf,
+                nombreMembresMax: server?.nombreMembresMax ?? payload.nombreMembresMax,
+                approbationManuelle: Boolean(server?.approbationManuelle ?? payload.approbationManuelle),
+              }
+            : g
+        )
+      );
+    };
+
+    if (this.authService.estModeDemo()) {
+      appliquerLocal();
+      return of({ succes: true, message: 'Paramètres de la réunion mis à jour (mode démo).' });
+    }
+
+    return this.apiService
+      .put<BackendGroupeDto>(`/groupes/${groupeId}`, {
+        nom: payload.nom.trim(),
+        description: payload.description.trim(),
+        typeSiege: payload.typeSiege,
+        adresseSiege: payload.typeSiege === 'FIXE' ? (payload.adresseSiegeFixe?.trim() || null) : null,
+        montantCotisationPrincipale: payload.montantCotisationBaseXaf,
+        frequenceReunion: payload.frequenceReunion,
+        nombreMembresMax: payload.nombreMembresMax,
+        reglementInterieur: actuel?.reglementInterieur ?? null,
+        approbationManuelle: payload.approbationManuelle,
+        statutsTexte: actuel?.statutsTexte ?? null,
+      })
+      .pipe(
+        map((res) => {
+          appliquerLocal(res?.data);
+          return {
+            succes: true,
+            message: res?.message || 'Paramètres de la réunion mis à jour avec succès.',
+          };
+        }),
+        catchError((err: Error) =>
+          of({
+            succes: false,
+            message: err.message || 'Impossible de modifier les paramètres de la réunion.',
+          })
+        )
+      );
+  }
+
+  // Clôturer la session active pour pouvoir démarrer la session suivante
+  cloturerSessionActive(
+    groupeId: string,
+    sessionId: string
+  ): Observable<{ succes: boolean; message: string }> {
+    const clearSession = () => {
+      this.groupes.update((list) =>
+        list.map((g) => (g.id === groupeId ? { ...g, sessionActive: undefined } : g))
+      );
+    };
+
+    if (this.authService.estModeDemo()) {
+      clearSession();
+      return of({
+        succes: true,
+        message: 'Session clôturée. Vous pouvez maintenant démarrer la session suivante.',
+      });
+    }
+
+    return this.apiService
+      .put<BackendSessionDto>(`/groupes/sessions/${sessionId}/cloturer`, {})
+      .pipe(
+        map((res) => {
+          clearSession();
+          return {
+            succes: true,
+            message:
+              res?.message ||
+              'Session clôturée avec succès. Vous pouvez désormais lancer la session suivante.',
+          };
+        }),
+        catchError((err: Error) =>
+          of({
+            succes: false,
+            message: err.message || 'Impossible de clôturer cette session.',
+          })
+        )
+      );
+  }
+
   // Élection du premier bureau (entraîne la rétrogradation automatique du créateur)
   elireBureau(
     groupeId: string,
