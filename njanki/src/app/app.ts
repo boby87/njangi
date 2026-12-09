@@ -2,10 +2,11 @@ import { Component, signal, inject, ChangeDetectionStrategy } from '@angular/cor
 import { RouterOutlet } from '@angular/router';
 import { I18nService } from '@core/services/i18n.service';
 import { ThemeService } from '@core/services/theme.service';
+import { PwaBannerComponent } from '@shared/ui/pwa-banner/pwa-banner.component';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet],
+  imports: [RouterOutlet, PwaBannerComponent],
   templateUrl: './app.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './app.scss'

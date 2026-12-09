@@ -1,0 +1,88 @@
+<!-- Bandeau Hors-ligne 3G -->
+@if (!pwa.estEnLigne()) {
+  <div
+    role="status"
+    aria-live="polite"
+    class="pwa-banner fixed top-0 inset-x-0 z-[70] bg-amber-600 text-slate-950 px-4 py-2 text-xs font-semibold flex items-center justify-center gap-2 shadow-lg">
+    <span>📡</span>
+    <span>
+      {{ i18n.isEn()
+        ? 'No internet connection — Offline 3G cache mode active.'
+        : 'Connexion Internet interrompue — Mode hors-ligne (cache 3G actif).' }}
+    </span>
+  </div>
+}
+
+<!-- Bandeau Nouvelle Version disponible -->
+@if (pwa.miseAJourDisponible()) {
+  <div
+    role="status"
+    aria-live="polite"
+    class="pwa-banner fixed bottom-4 inset-x-4 sm:left-auto sm:right-4 sm:max-w-md z-[65] p-3.5 rounded-2xl bg-slate-900/95 border border-emerald-500/50 shadow-2xl backdrop-blur-xl flex items-center justify-between gap-3">
+    <div class="min-w-0">
+      <p class="text-xs font-bold text-white">
+        {{ i18n.isEn() ? 'New Njangi version ready' : 'Nouvelle version Njangi prête' }}
+      </p>
+      <p class="text-[11px] text-slate-300 mt-0.5">
+        {{ i18n.isEn() ? 'Reload to get the latest updates.' : 'Actualisez pour profiter des dernières améliorations.' }}
+      </p>
+    </div>
+    <button
+      type="button"
+      (click)="pwa.appliquerMiseAJour()"
+      class="px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 shrink-0 transition-colors cursor-pointer">
+      {{ i18n.isEn() ? 'Reload' : 'Actualiser' }}
+    </button>
+  </div>
+}
+
+<!-- Bannière d'installation PWA sur écran d'accueil -->
+@if (pwa.afficherBanniereInstallation() && !pwa.miseAJourDisponible()) {
+  <div
+    role="region"
+    [attr.aria-label]="i18n.isEn() ? 'Install Njangi application' : 'Installer l’application Njangi'"
+    class="pwa-banner fixed bottom-4 inset-x-4 sm:left-auto sm:right-4 sm:max-w-sm z-[60] p-3.5 rounded-2xl bg-slate-900/95 border border-emerald-500/40 shadow-2xl backdrop-blur-xl flex items-center gap-3">
+    <img
+      src="icon-192.png"
+      alt="Njangi"
+      class="w-11 h-11 rounded-xl border border-emerald-500/30 shrink-0"
+    />
+    <div class="min-w-0 flex-1">
+      <p class="text-xs font-bold text-white truncate">
+        {{ i18n.isEn() ? 'Install Njangi App' : 'Installer Njangi sur votre téléphone' }}
+      </p>
+      @if (pwa.peutInstaller()) {
+        <p class="text-[11px] text-slate-300 leading-snug mt-0.5">
+          {{ i18n.isEn()
+            ? 'Full screen icon & fast 3G loading — no Play Store needed.'
+            : 'Icône plein écran & chargement rapide 3G, sans Play Store.' }}
+        </p>
+      } @else if (pwa.afficherGuideIos()) {
+        <p class="text-[11px] text-slate-300 leading-snug mt-0.5">
+          {{ i18n.isEn()
+            ? 'On iPhone: tap Share then “Add to Home Screen”.'
+            : 'Sur iPhone : appuyez sur Partager puis « Sur l’écran d’accueil ».' }}
+        </p>
+      }
+    </div>
+
+    <div class="flex items-center gap-1.5 shrink-0">
+      @if (pwa.peutInstaller()) {
+        <button
+          type="button"
+          (click)="pwa.installerApplication()"
+          [disabled]="pwa.installationEnCours()"
+          class="px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 transition-colors cursor-pointer">
+          {{ pwa.installationEnCours() ? '...' : (i18n.isEn() ? 'Install' : 'Installer') }}
+        </button>
+      }
+      <button
+        type="button"
+        (click)="pwa.masquerBanniereInstallation()"
+        [attr.aria-label]="i18n.isEn() ? 'Dismiss' : 'Fermer'"
+        class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer">
+        ✕
+      </button>
+    </div>
+  </div>
+}
