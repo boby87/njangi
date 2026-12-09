@@ -124,6 +124,9 @@ public class EngagementEventConsumer {
                 case "POT_VERSE" -> handlePotVerse(event, payload);
                 case "SANCTION_INFLIGEE" -> handleSanctionInfligee(event, payload);
                 case "SANCTION_PAYEE" -> handleSanctionPayee(event, payload);
+                case "PRET_ACCORDE" -> handlePretAccorde(event, payload);
+                case "PRET_REMBOURSE" -> handlePretRembourse(event, payload);
+                case "ENCHERE_ADJUGEE" -> handleEnchereAdjugee(event, payload);
                 default -> log.debug("Type d'événement finances.events ignoré : {}", event.eventType());
             }
         } catch (Exception e) {
@@ -541,6 +544,71 @@ public class EngagementEventConsumer {
 
         if (event.groupeId() != null) {
             statistiqueService.enregistrerDecaissement(event.groupeId(), resolveSessionId(event, payload), montant);
+        }
+    }
+
+    private void handlePretAccorde(DomainEvent event, Map<String, Object> payload) {
+        UUID emprunteurId = resolveDestinataire(event, payload, "membreId", "emprunteurId");
+        BigDecimal montant = extractBigDecimal(payload.get("montant"));
+        BigDecimal totalDu = extractBigDecimal(payload.get("montantTotalDu"));
+        if (emprunteurId != null) {
+            notificationService.envoyer(new EnvoyerNotificationRequest(
+                    emprunteurId,
+                    event.groupeId(),
+                    Canal.IN_APP,
+                    "PRET_ACCORDE",
+                    "Prêt sur caisse accordé",
+                    "Votre prêt de " + montant.stripTrailingZeros().toPlainString()
+                            + " XAF a été approuvé (total à rembourser : "
+                            + totalDu.stripTrailingZeros().toPlainString() + " XAF).",
+                    extractString(payload, "pretId", null),
+                    "PRET_CAISSE",
+                    null
+            ));
+        }
+    }
+
+    private void handlePretRembourse(DomainEvent event, Map<String, Object> payload) {
+        UUID emprunteurId = resolveDestinataire(event, payload, "membreId", "emprunteurId");
+        BigDecimal montant = extractBigDecimal(payload.get("montant"));
+        BigDecimal reste = extractBigDecimal(payload.get("resteAPayer"));
+        if (emprunteurId != null) {
+            String message = reste.compareTo(BigDecimal.ZERO) <= 0
+                    ? "Votre remboursement de " + montant.stripTrailingZeros().toPlainString() + " XAF a soldé votre prêt."
+                    : "Remboursement de " + montant.stripTrailingZeros().toPlainString()
+                    + " XAF enregistré. Reste à rembourser : " + reste.stripTrailingZeros().toPlainString() + " XAF.";
+            notificationService.envoyer(new EnvoyerNotificationRequest(
+                    emprunteurId,
+                    event.groupeId(),
+                    Canal.IN_APP,
+                    "PRET_REMBOURSE",
+                    "Remboursement de prêt confirmé",
+                    message,
+                    extractString(payload, "pretId", null),
+                    "PRET_CAISSE",
+                    null
+            ));
+        }
+    }
+
+    private void handleEnchereAdjugee(DomainEvent event, Map<String, Object> payload) {
+        UUID gagnantId = resolveDestinataire(event, payload, "membreId", "gagnantId");
+        BigDecimal montantNet = extractBigDecimal(payload.get("montantNet"));
+        BigDecimal meilleureOffre = extractBigDecimal(payload.get("meilleureOffre"));
+        if (gagnantId != null) {
+            notificationService.envoyer(new EnvoyerNotificationRequest(
+                    gagnantId,
+                    event.groupeId(),
+                    Canal.IN_APP,
+                    "ENCHERE_ADJUGEE",
+                    "Enchère remportée (« Vente de la bouffe »)",
+                    "Félicitations ! Vous remportez le pot aux enchères (offre "
+                            + meilleureOffre.stripTrailingZeros().toPlainString() + " XAF). Montant net à percevoir : "
+                            + montantNet.stripTrailingZeros().toPlainString() + " XAF.",
+                    extractString(payload, "enchereId", null),
+                    "ENCHERE_POT",
+                    null
+            ));
         }
     }
 

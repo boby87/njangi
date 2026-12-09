@@ -1,5 +1,6 @@
 package com.njangi.finances.njangiv2.service;
 
+import com.njangi.finances.event.FinancesEventPublisher;
 import com.njangi.finances.exception.BusinessException;
 import com.njangi.finances.exception.NotFoundException;
 import com.njangi.finances.njangiv2.dto.NjangiV2Dtos.*;
@@ -8,6 +9,7 @@ import com.njangi.finances.njangiv2.repository.*;
 import com.njangi.finances.security.FinancesRbacService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +33,7 @@ public class NjangiV2Service {
     private final EncherePotRepository enchereRepository;
     private final OffreEnchereRepository offreRepository;
     private final FinancesRbacService rbacService;
+    private final FinancesEventPublisher eventPublisher;
 
     public NjangiV2Service(
             PartMembreRepository partRepository,
@@ -39,11 +42,24 @@ public class NjangiV2Service {
             OffreEnchereRepository offreRepository,
             FinancesRbacService rbacService
     ) {
+        this(partRepository, pretRepository, enchereRepository, offreRepository, rbacService, null);
+    }
+
+    @Autowired
+    public NjangiV2Service(
+            PartMembreRepository partRepository,
+            PretCaisseRepository pretRepository,
+            EncherePotRepository enchereRepository,
+            OffreEnchereRepository offreRepository,
+            FinancesRbacService rbacService,
+            FinancesEventPublisher eventPublisher
+    ) {
         this.partRepository = partRepository;
         this.pretRepository = pretRepository;
         this.enchereRepository = enchereRepository;
         this.offreRepository = offreRepository;
         this.rbacService = rbacService;
+        this.eventPublisher = eventPublisher;
     }
 
     // =========================================================================
@@ -81,6 +97,9 @@ public class NjangiV2Service {
         }
 
         PartMembre saved = partRepository.save(entity);
+        if (eventPublisher != null) {
+            eventPublisher.publierPartsModifiees(saved.getId(), groupeId, saved.getMembreId(), saved.getMembreNom(), saved.getNombreParts());
+        }
         log.info("[NJANGI-V2] Parts mises à jour : groupe={}, membre={}, parts={}", groupeId, saved.getMembreNom(), saved.getNombreParts());
         return toPartDto(saved);
     }
@@ -133,6 +152,10 @@ public class NjangiV2Service {
         pret.setAccordeParId(acteurId);
 
         PretCaisse saved = pretRepository.save(pret);
+        if (eventPublisher != null) {
+            eventPublisher.publierPretAccorde(saved.getId(), saved.getGroupeId(), saved.getEmprunteurId(),
+                    saved.getEmprunteurNom(), principal, totalDu, duree);
+        }
         log.info("[NJANGI-V2] Prêt accordé : id={}, emprunteur={}, principal={} XAF, intérêts={} XAF",
                 saved.getId(), saved.getEmprunteurNom(), principal, interets);
         return toPretDto(saved);
@@ -163,6 +186,11 @@ public class NjangiV2Service {
         }
 
         PretCaisse saved = pretRepository.save(pret);
+        BigDecimal resteApres = saved.getMontantTotalDuXaf().subtract(saved.getMontantRembourseXaf()).max(BigDecimal.ZERO);
+        if (eventPublisher != null) {
+            eventPublisher.publierPretRembourse(saved.getId(), saved.getGroupeId(), saved.getEmprunteurId(),
+                    montant, resteApres, saved.getStatut().name());
+        }
         log.info("[NJANGI-V2] Remboursement prêt : id={}, montant={} XAF, statut={}", saved.getId(), montant, saved.getStatut());
         return toPretDto(saved);
     }
@@ -334,6 +362,11 @@ public class NjangiV2Service {
         enchere.setClotureeLe(LocalDateTime.now());
         enchere.setMontantNetGagnantXaf(enchere.getMontantPotXaf().subtract(enchere.getMeilleureOffreXaf()));
         EncherePot saved = enchereRepository.save(enchere);
+        if (eventPublisher != null) {
+            eventPublisher.publierEnchereAdjugee(saved.getId(), saved.getGroupeId(),
+                    saved.getMeilleurEncherisseurId(), saved.getMeilleurEncherisseurNom(),
+                    saved.getMontantPotXaf(), saved.getMeilleureOffreXaf(), saved.getMontantNetGagnantXaf());
+        }
 
         log.info("[NJANGI-V2] Enchère adjugée : id={}, gagnant={}, offre={} XAF, net={} XAF",
                 saved.getId(), saved.getMeilleurEncherisseurNom(), saved.getMeilleureOffreXaf(), saved.getMontantNetGagnantXaf());

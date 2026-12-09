@@ -14,16 +14,22 @@ import com.njangi.finances.cotisation.repository.TypeCotisationRepository;
 import com.njangi.finances.event.FinancesEventPublisher;
 import com.njangi.finances.exception.BusinessException;
 import com.njangi.finances.exception.NotFoundException;
+import com.njangi.finances.njangiv2.entity.PartMembre;
+import com.njangi.finances.njangiv2.repository.PartMembreRepository;
 import com.njangi.finances.penalite.service.PenaliteService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -37,15 +43,26 @@ public class CotisationService {
     private final TypeCotisationRepository typeCotisationRepository;
     private final PenaliteService penaliteService;
     private final FinancesEventPublisher eventPublisher;
+    private final PartMembreRepository partMembreRepository;
 
     public CotisationService(CotisationRepository cotisationRepository,
                              TypeCotisationRepository typeCotisationRepository,
                              PenaliteService penaliteService,
                              FinancesEventPublisher eventPublisher) {
+        this(cotisationRepository, typeCotisationRepository, penaliteService, eventPublisher, null);
+    }
+
+    @Autowired
+    public CotisationService(CotisationRepository cotisationRepository,
+                             TypeCotisationRepository typeCotisationRepository,
+                             PenaliteService penaliteService,
+                             FinancesEventPublisher eventPublisher,
+                             PartMembreRepository partMembreRepository) {
         this.cotisationRepository = cotisationRepository;
         this.typeCotisationRepository = typeCotisationRepository;
         this.penaliteService = penaliteService;
         this.eventPublisher = eventPublisher;
+        this.partMembreRepository = partMembreRepository;
     }
 
     public CotisationDto creerCotisation(CreateCotisationRequest request) {
@@ -124,21 +141,40 @@ public class CotisationService {
         List<TypeCotisation> typesObligatoires = typeCotisationRepository
                 .findByGroupeIdAndEstObligatoireTrueAndStatut(request.groupeId(), "ACTIF");
 
+        // F-27 : Charger les parts multiples / demi-parts du groupe (par défaut 1 part par membre)
+        Map<UUID, BigDecimal> partsParMembre = new HashMap<>();
+        if (partMembreRepository != null) {
+            for (PartMembre pm : partMembreRepository.findByGroupeIdOrderByMembreNomAsc(request.groupeId())) {
+                if (pm.getMembreId() != null && pm.getNombreParts() != null
+                        && pm.getNombreParts().compareTo(BigDecimal.ZERO) > 0) {
+                    partsParMembre.put(pm.getMembreId(), pm.getNombreParts());
+                }
+            }
+        }
+
         List<Cotisation> cotisationsCreees = new ArrayList<>();
 
         for (UUID membreId : request.membreIds()) {
+            BigDecimal nombreParts = partsParMembre.getOrDefault(membreId, BigDecimal.ONE);
             for (TypeCotisation type : typesObligatoires) {
                 Optional<Cotisation> existante = cotisationRepository
                         .findByReunionIdAndMembreIdAndTypeCotisationId(request.reunionId(), membreId, type.getId());
 
                 if (existante.isEmpty()) {
+                    // Les parts multiples / demi-parts s'appliquent au Pot Rotatif principal (F-27)
+                    boolean appliquerParts = type.isEstRotatif()
+                            || type.getCategorie() == CategorieCotisation.ROTATIVE_POT;
+                    BigDecimal montantEffectif = appliquerParts
+                            ? type.getMontant().multiply(nombreParts).setScale(0, RoundingMode.HALF_UP)
+                            : type.getMontant();
+
                     Cotisation cotisation = new Cotisation(
                             null,
                             request.groupeId(),
                             membreId,
                             type.getId(),
                             request.reunionId(),
-                            type.getMontant(),
+                            montantEffectif,
                             BigDecimal.ZERO,
                             StatutCotisation.EN_ATTENTE,
                             request.dateLimitePaiement()
@@ -146,7 +182,7 @@ public class CotisationService {
                     Cotisation saved = cotisationRepository.save(cotisation);
                     cotisationsCreees.add(saved);
                     eventPublisher.publierCotisationCreee(saved.getId(), membreId, request.groupeId(),
-                            request.reunionId(), type.getMontant());
+                            request.reunionId(), montantEffectif);
                 }
             }
         }

@@ -33,6 +33,10 @@ public class FinancesEventPublisher {
     public static final String EVENT_SANCTION_INFLIGEE = "SANCTION_INFLIGEE";
     public static final String EVENT_SANCTION_PAYEE = "SANCTION_PAYEE";
     public static final String EVENT_SANCTION_ANNULEE = "SANCTION_ANNULEE";
+    public static final String EVENT_PRET_ACCORDE = "PRET_ACCORDE";
+    public static final String EVENT_PRET_REMBOURSE = "PRET_REMBOURSE";
+    public static final String EVENT_ENCHERE_ADJUGEE = "ENCHERE_ADJUGEE";
+    public static final String EVENT_PARTS_MODIFIEES = "PARTS_MODIFIEES";
 
     private final KafkaTemplate<String, Object> kafkaTemplate;
 
@@ -240,6 +244,51 @@ public class FinancesEventPublisher {
         payload.put("montant", penalite.getMontant());
         payload.put("motif", penalite.getMotif() != null ? penalite.getMotif() : "");
         send(penalite.getId().toString(), DomainEvent.of(EVENT_SANCTION_ANNULEE, penalite.getGroupeId(), penalite.getMembreId(), Collections.unmodifiableMap(payload)));
+    }
+
+    public void publierPretAccorde(UUID pretId, UUID groupeId, UUID emprunteurId, String emprunteurNom,
+                                   BigDecimal principal, BigDecimal totalDu, int dureeMois) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("pretId", pretId.toString());
+        payload.put("membreId", emprunteurId.toString());
+        payload.put("emprunteurNom", emprunteurNom);
+        payload.put("montant", principal);
+        payload.put("montantTotalDu", totalDu);
+        payload.put("dureeMois", dureeMois);
+        send(pretId.toString(), DomainEvent.of(EVENT_PRET_ACCORDE, groupeId, emprunteurId, Collections.unmodifiableMap(payload)));
+    }
+
+    public void publierPretRembourse(UUID pretId, UUID groupeId, UUID emprunteurId,
+                                     BigDecimal montantRembourse, BigDecimal resteAPayer, String statut) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("pretId", pretId.toString());
+        payload.put("membreId", emprunteurId.toString());
+        payload.put("montant", montantRembourse);
+        payload.put("resteAPayer", resteAPayer);
+        payload.put("statut", statut);
+        send(pretId.toString(), DomainEvent.of(EVENT_PRET_REMBOURSE, groupeId, emprunteurId, Collections.unmodifiableMap(payload)));
+    }
+
+    public void publierEnchereAdjugee(UUID enchereId, UUID groupeId, UUID gagnantId, String gagnantNom,
+                                       BigDecimal montantPot, BigDecimal meilleureOffre, BigDecimal montantNet) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("enchereId", enchereId.toString());
+        payload.put("membreId", gagnantId.toString());
+        payload.put("gagnantNom", gagnantNom);
+        payload.put("montantPot", montantPot);
+        payload.put("meilleureOffre", meilleureOffre);
+        payload.put("montant", montantNet);
+        payload.put("montantNet", montantNet);
+        send(enchereId.toString(), DomainEvent.of(EVENT_ENCHERE_ADJUGEE, groupeId, gagnantId, Collections.unmodifiableMap(payload)));
+    }
+
+    public void publierPartsModifiees(UUID partId, UUID groupeId, UUID membreId, String membreNom, BigDecimal nombreParts) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("partId", partId.toString());
+        payload.put("membreId", membreId.toString());
+        payload.put("membreNom", membreNom);
+        payload.put("nombreParts", nombreParts);
+        send(partId.toString(), DomainEvent.of(EVENT_PARTS_MODIFIEES, groupeId, membreId, Collections.unmodifiableMap(payload)));
     }
 
     private void send(String key, DomainEvent event) {

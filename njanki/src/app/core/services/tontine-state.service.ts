@@ -1759,6 +1759,16 @@ export class TontineStateService {
             return of(null);
           })
         ),
+      prets: this.apiService
+        .get<
+          Array<{
+            id: string;
+            montantPrincipalXaf?: number;
+            montantRembourseXaf?: number;
+            statut?: string;
+          }>
+        >(`/cotisations/prets/groupe/${groupeId}`)
+        .pipe(catchError(() => of(null))),
     })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((result) => {
@@ -1916,25 +1926,6 @@ export class TontineStateService {
             dateValidation: p.dateValidation ? this.formaterDateHeure(p.dateValidation) : undefined,
           }));
           this.paiements.set(mappedPaiements);
-
-          const soldeCash = mappedPaiements
-            .filter((p) => p.modePaiement === 'CASH' && p.statut === 'VALIDE')
-            .reduce((acc, p) => acc + p.montantXaf, 0);
-          const soldeMoMo = mappedPaiements
-            .filter((p) => p.modePaiement !== 'CASH' && p.statut === 'VALIDE')
-            .reduce((acc, p) => acc + p.montantXaf, 0);
-
-          this.groupes.update((list) =>
-            list.map((g) =>
-              g.id === groupeId
-                ? {
-                    ...g,
-                    soldeCaisseCashXaf: soldeCash,
-                    soldeCaisseMobileMoneyXaf: soldeMoMo,
-                  }
-                : g
-            )
-          );
         }
 
         const penalitesData = this.extraireListe<BackendPenaliteDto>(result.penalites);
@@ -1981,6 +1972,16 @@ export class TontineStateService {
               .sort((a, b) => a.numeroTour - b.numeroTour)
           );
         }
+
+        // Recalcul comptable net de la caisse : Entrées (paiements validés + pénalités payées + remboursements prêts)
+        // - Sorties (pots décaissés + principal des prêts décaissés)
+        const pretsData = this.extraireListe<{
+          id: string;
+          montantPrincipalXaf?: number;
+          montantRembourseXaf?: number;
+          statut?: string;
+        }>(result.prets);
+        this.recalculerSoldesCaisse(groupeId, pretsData);
 
         if (erreurs.length === 0) {
           this.lastSyncedAt.set(new Date().toISOString());
@@ -2699,7 +2700,69 @@ export class TontineStateService {
     };
   }
 
-  // Créer un nouveau groupe (avec logo/blason, statuts et règlement intérieur optionnels)
+  /**
+   * Calcule le solde net réel de la caisse du groupe :
+   * Entrées (paiements validés + pénalités payées + remboursements de prêts)
+   * moins Sorties (pots versés + prêts décaissés non annulés).
+   */
+  recalculerSoldesCaisse(
+    groupeId: string,
+    prets?: Array<{ montantPrincipalXaf?: number; montantRembourseXaf?: number; statut?: string }>
+  ): void {
+    const paiementsGroupe = this.paiements().filter(
+      (p) => p.groupeId === groupeId && p.statut === 'VALIDE'
+    );
+    const penalitesPayees = this.penalites()
+      .filter((p) => p.groupeId === groupeId && p.statut === 'PAYEE')
+      .reduce((acc, p) => acc + p.montantXaf, 0);
+    const potsVerses = this.toursPot().filter(
+      (t) => t.groupeId === groupeId && t.statut === 'VERSE'
+    );
+
+    const entreesCashPaiements = paiementsGroupe
+      .filter((p) => p.modePaiement === 'CASH')
+      .reduce((acc, p) => acc + p.montantXaf, 0);
+    const entreesMoMoPaiements = paiementsGroupe
+      .filter((p) => p.modePaiement !== 'CASH')
+      .reduce((acc, p) => acc + p.montantXaf, 0);
+
+    const sortiesCashPots = potsVerses
+      .filter((t) => !t.modeVersement || t.modeVersement === 'CASH')
+      .reduce((acc, t) => acc + (t.montantReelVerseXaf || t.montantTheoriqueXaf || 0), 0);
+    const sortiesMoMoPots = potsVerses
+      .filter((t) => Boolean(t.modeVersement) && t.modeVersement !== 'CASH')
+      .reduce((acc, t) => acc + (t.montantReelVerseXaf || t.montantTheoriqueXaf || 0), 0);
+
+    const pretsActifsOuSoldes = (prets ?? []).filter((p) => p.statut !== 'ANNULE');
+    const sortiesCashPrets = pretsActifsOuSoldes.reduce(
+      (acc, p) => acc + Number(p.montantPrincipalXaf ?? 0),
+      0
+    );
+    const entreesCashPrets = pretsActifsOuSoldes.reduce(
+      (acc, p) => acc + Number(p.montantRembourseXaf ?? 0),
+      0
+    );
+
+    const soldeCash = Math.max(
+      0,
+      Math.round(entreesCashPaiements + penalitesPayees + entreesCashPrets - sortiesCashPots - sortiesCashPrets)
+    );
+    const soldeMoMo = Math.max(0, Math.round(entreesMoMoPaiements - sortiesMoMoPots));
+
+    this.groupes.update((list) =>
+      list.map((g) =>
+        g.id === groupeId
+          ? {
+              ...g,
+              soldeCaisseCashXaf: soldeCash,
+              soldeCaisseMobileMoneyXaf: soldeMoMo,
+            }
+          : g
+      )
+    );
+  }
+
+  // Créer un nouveau groupe (avec multi-caisses Pot/Secours/Réserve, logo, statuts, règlement et UUID serveur réel)
   creerGroupe(data: {
     nom: string;
     description: string;
@@ -2708,6 +2771,8 @@ export class TontineStateService {
     frequenceReunion: FrequenceReunion;
     nombreMembresMax: number;
     montantPotTourXaf: number;
+    montantSecoursXaf?: number;
+    montantReserveXaf?: number;
     approbationManuelle?: boolean;
     logoFichier?: File | null;
     logoPreviewUrl?: string;
@@ -2715,80 +2780,72 @@ export class TontineStateService {
     reglementInterieur?: string;
     statutsPdfFichier?: File | null;
     reglementPdfFichier?: File | null;
-  }): string {
-    const nouveauId = 'grp-' + Date.now();
+  }): Observable<{ succes: boolean; groupeId?: string; message?: string }> {
     const createur = this.authService.utilisateur();
     const cleanStatuts = data.statutsTexte?.trim() || undefined;
     const cleanReglement = data.reglementInterieur?.trim() || undefined;
-    const demoStatutsUrl =
-      this.authService.estModeDemo() && data.statutsPdfFichier && isPlatformBrowser(this.platformId)
-        ? URL.createObjectURL(data.statutsPdfFichier)
-        : undefined;
-    const demoReglementUrl =
-      this.authService.estModeDemo() && data.reglementPdfFichier && isPlatformBrowser(this.platformId)
-        ? URL.createObjectURL(data.reglementPdfFichier)
-        : undefined;
-
-    const nouveauGroupe: Groupe = {
-      id: nouveauId,
-      nom: data.nom,
-      description: data.description,
-      createurMembreId: createur.id,
-      typeSiege: data.typeSiege,
-      adresseSiegeFixe: data.adresseSiegeFixe,
-      montantCotisationBaseXaf: data.montantPotTourXaf,
-      frequenceReunion: data.frequenceReunion,
-      devise: 'XAF',
-      nombreMembresMax: data.nombreMembresMax,
-      nombreMembresActuels: 1,
-      statut: 'ACTIF',
-      premierBureauElu: false,
-      approbationManuelle: Boolean(data.approbationManuelle),
-      logoUrl: data.logoPreviewUrl || undefined,
-      statutsTexte: cleanStatuts,
-      reglementInterieur: cleanReglement,
-      statutsPdfUrl: demoStatutsUrl,
-      reglementPdfUrl: demoReglementUrl,
-      soldeCaisseCashXaf: 0,
-      soldeCaisseMobileMoneyXaf: 0,
-      dateCreation: new Date().toISOString().substring(0, 10),
-    };
-
-    this.groupes.update((list) => [...list, nouveauGroupe]);
-    this.membresGroupeActif.set([
-      {
-        ...createur,
-        role: 'CREATEUR',
-        dateAdhesion: new Date().toISOString().substring(0, 10),
-      },
-    ]);
-
-    // Ajouter l'adhésion en tant que CREATEUR
-    this.authService.session.update((s) => ({
-      ...s,
-      adhesions: [
-        ...s.adhesions,
-        {
-          id: 'adh-' + Date.now(),
-          groupeId: nouveauId,
-          groupeNom: data.nom,
-          membreId: createur.id,
-          role: 'CREATEUR',
-          statut: 'ACTIF',
-          totalCotiseXaf: 0,
-          totalPenalitesXaf: 0,
-          aRecuPot: false,
-          dateAdhesion: new Date().toISOString().substring(0, 10),
-        },
-      ],
-      groupeActifId: nouveauId,
-    }));
+    const today = new Date().toISOString().substring(0, 10);
 
     if (this.authService.estModeDemo()) {
-      return nouveauId;
+      const demoId = 'grp-' + Date.now();
+      const demoStatutsUrl =
+        data.statutsPdfFichier && isPlatformBrowser(this.platformId)
+          ? URL.createObjectURL(data.statutsPdfFichier)
+          : undefined;
+      const demoReglementUrl =
+        data.reglementPdfFichier && isPlatformBrowser(this.platformId)
+          ? URL.createObjectURL(data.reglementPdfFichier)
+          : undefined;
+
+      const nouveauGroupe: Groupe = {
+        id: demoId,
+        nom: data.nom,
+        description: data.description,
+        createurMembreId: createur.id,
+        typeSiege: data.typeSiege,
+        adresseSiegeFixe: data.adresseSiegeFixe,
+        montantCotisationBaseXaf: data.montantPotTourXaf,
+        frequenceReunion: data.frequenceReunion,
+        devise: 'XAF',
+        nombreMembresMax: data.nombreMembresMax,
+        nombreMembresActuels: 1,
+        statut: 'ACTIF',
+        premierBureauElu: false,
+        approbationManuelle: Boolean(data.approbationManuelle),
+        logoUrl: data.logoPreviewUrl || undefined,
+        statutsTexte: cleanStatuts,
+        reglementInterieur: cleanReglement,
+        statutsPdfUrl: demoStatutsUrl,
+        reglementPdfUrl: demoReglementUrl,
+        soldeCaisseCashXaf: 0,
+        soldeCaisseMobileMoneyXaf: 0,
+        dateCreation: today,
+      };
+      this.groupes.update((list) => [...list, nouveauGroupe]);
+      this.membresGroupeActif.set([{ ...createur, role: 'CREATEUR', dateAdhesion: today }]);
+      this.authService.session.update((s) => ({
+        ...s,
+        adhesions: [
+          ...s.adhesions,
+          {
+            id: 'adh-' + Date.now(),
+            groupeId: demoId,
+            groupeNom: data.nom,
+            membreId: createur.id,
+            role: 'CREATEUR',
+            statut: 'ACTIF',
+            totalCotiseXaf: 0,
+            totalPenalitesXaf: 0,
+            aRecuPot: false,
+            dateAdhesion: today,
+          },
+        ],
+        groupeActifId: demoId,
+      }));
+      return of({ succes: true, groupeId: demoId });
     }
 
-    this.apiService
+    return this.apiService
       .post<BackendGroupeDto>('/groupes', {
         nom: data.nom,
         description: data.description,
@@ -2809,57 +2866,143 @@ export class TontineStateService {
           const serverGroup = res?.data;
           const serverId = serverGroup?.id;
           if (!serverId) {
-            return of(null);
+            return of({
+              succes: false,
+              message: res?.message || 'Réponse serveur invalide lors de la création de la tontine.',
+            });
           }
 
-          this.groupes.update((list) =>
-            list.map((g) =>
-              g.id === nouveauId
-                ? {
-                    ...g,
-                    id: serverId,
-                    codeInvitation: serverGroup.codeInvitation || g.codeInvitation,
-                    montantCotisationBaseXaf: serverGroup.montantCotisationPrincipale
-                      ? Number(serverGroup.montantCotisationPrincipale)
-                      : g.montantCotisationBaseXaf,
-                    statut: serverGroup.statut || 'ACTIF',
-                    statutsTexte: serverGroup.statutsTexte || g.statutsTexte,
-                    reglementInterieur: serverGroup.reglementInterieur || g.reglementInterieur,
-                  }
-                : g
-            )
-          );
+          const groupeCree: Groupe = {
+            id: serverId,
+            nom: serverGroup.nom || data.nom,
+            description: serverGroup.description || data.description,
+            createurMembreId: serverGroup.createurMembreId || createur.id,
+            typeSiege: serverGroup.typeSiege || data.typeSiege,
+            adresseSiegeFixe: serverGroup.adresseSiege || data.adresseSiegeFixe,
+            codeInvitation: serverGroup.codeInvitation,
+            montantCotisationBaseXaf: serverGroup.montantCotisationPrincipale
+              ? Number(serverGroup.montantCotisationPrincipale)
+              : data.montantPotTourXaf,
+            frequenceReunion: serverGroup.frequenceReunion || data.frequenceReunion,
+            devise: 'XAF',
+            nombreMembresMax: serverGroup.nombreMembresMax || data.nombreMembresMax,
+            nombreMembresActuels: 1,
+            statut: serverGroup.statut || 'ACTIF',
+            premierBureauElu: false,
+            approbationManuelle: Boolean(serverGroup.approbationManuelle ?? data.approbationManuelle),
+            logoUrl: this.resoudreLogoUrl(serverGroup.logoUrl) || data.logoPreviewUrl || undefined,
+            statutsTexte: serverGroup.statutsTexte || cleanStatuts,
+            reglementInterieur: serverGroup.reglementInterieur || cleanReglement,
+            soldeCaisseCashXaf: 0,
+            soldeCaisseMobileMoneyXaf: 0,
+            dateCreation: serverGroup.createdAt ? serverGroup.createdAt.substring(0, 10) : today,
+          };
+
+          this.groupes.update((list) => [...list, groupeCree]);
+          this.membresGroupeActif.set([{ ...createur, role: 'CREATEUR', dateAdhesion: today }]);
           this.authService.session.update((s) => ({
             ...s,
-            adhesions: s.adhesions.map((a) =>
-              a.groupeId === nouveauId ? { ...a, groupeId: serverId } : a
-            ),
-            groupeActifId: s.groupeActifId === nouveauId ? serverId : s.groupeActifId,
+            adhesions: [
+              ...s.adhesions,
+              {
+                id: 'adh-' + Date.now(),
+                groupeId: serverId,
+                groupeNom: groupeCree.nom,
+                membreId: createur.id,
+                role: 'CREATEUR',
+                statut: 'ACTIF',
+                totalCotiseXaf: 0,
+                totalPenalitesXaf: 0,
+                aRecuPot: false,
+                dateAdhesion: today,
+              },
+            ],
+            groupeActifId: serverId,
           }));
           this.authService.setGroupeActif(serverId);
 
-          // Envoi automatique des pièces jointes sélectionnées à la création (logo, statuts PDF, règlement PDF)
-          const uploads: Observable<unknown>[] = [];
+          // Initialisation automatique des multi-caisses (Pot Rotatif + Secours + Réserve) + pièces jointes
+          const tachesPostCreation: Observable<unknown>[] = [
+            this.apiService
+              .post('/cotisations/types', {
+                groupeId: serverId,
+                libelle: 'Cotisation Pot Rotatif',
+                description: 'Cotisation principale rotative attribuée à chaque séance',
+                categorie: 'ROTATIVE_POT',
+                montant: data.montantPotTourXaf,
+                estRotatif: true,
+                estObligatoire: true,
+                estMontantLibre: false,
+              })
+              .pipe(catchError(() => of(null))),
+          ];
+
+          if ((data.montantSecoursXaf ?? 0) > 0) {
+            tachesPostCreation.push(
+              this.apiService
+                .post('/cotisations/types', {
+                  groupeId: serverId,
+                  libelle: 'Caisse Secours & Décès',
+                  description: "Caisse d'entraide et de solidarité en cas d'événement malheureux",
+                  categorie: 'SECOURS_DECES',
+                  montant: data.montantSecoursXaf,
+                  estRotatif: false,
+                  estObligatoire: true,
+                  estMontantLibre: false,
+                })
+                .pipe(catchError(() => of(null)))
+            );
+          }
+
+          if ((data.montantReserveXaf ?? 0) > 0) {
+            tachesPostCreation.push(
+              this.apiService
+                .post('/cotisations/types', {
+                  groupeId: serverId,
+                  libelle: 'Caisse de Réserve / Épargne',
+                  description: 'Épargne collective disponible pour les prêts et la Cassation',
+                  categorie: 'CAISSE_RESERVE',
+                  montant: data.montantReserveXaf,
+                  estRotatif: false,
+                  estObligatoire: true,
+                  estMontantLibre: false,
+                })
+                .pipe(catchError(() => of(null)))
+            );
+          }
+
           if (data.logoFichier) {
-            uploads.push(this.televerserBlasonGroupe(serverId, data.logoFichier));
+            tachesPostCreation.push(
+              this.televerserBlasonGroupe(serverId, data.logoFichier).pipe(catchError(() => of(null)))
+            );
           }
           if (data.statutsPdfFichier) {
-            uploads.push(this.televerserDocumentGroupe(serverId, 'statuts', data.statutsPdfFichier));
+            tachesPostCreation.push(
+              this.televerserDocumentGroupe(serverId, 'statuts', data.statutsPdfFichier).pipe(
+                catchError(() => of(null))
+              )
+            );
           }
           if (data.reglementPdfFichier) {
-            uploads.push(this.televerserDocumentGroupe(serverId, 'reglement', data.reglementPdfFichier));
+            tachesPostCreation.push(
+              this.televerserDocumentGroupe(serverId, 'reglement', data.reglementPdfFichier).pipe(
+                catchError(() => of(null))
+              )
+            );
           }
-          return uploads.length > 0 ? forkJoin(uploads) : of(null);
-        }),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe({
-        error: (err: Error) => {
-          this.syncError.set(err.message);
-        },
-      });
 
-    return nouveauId;
+          return forkJoin(tachesPostCreation).pipe(
+            map(() => ({ succes: true, groupeId: serverId }))
+          );
+        }),
+        catchError((err: Error) => {
+          this.syncError.set(err.message);
+          return of({
+            succes: false,
+            message: err.message || 'Impossible de créer la tontine. Vérifiez votre connexion.',
+          });
+        })
+      );
   }
 
   // Élection du premier bureau (entraîne la rétrogradation automatique du créateur)

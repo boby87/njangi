@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { I18nService } from '@core/services/i18n.service';
 import { TontineStateService } from '@core/services/tontine-state.service';
 import { TypeSiege, FrequenceReunion } from '@shared/models/groupe.model';
@@ -51,6 +52,8 @@ export class GroupeCreateComponent {
   readonly statutsTexte = signal<string>('');
   readonly reglementInterieur = signal<string>('');
   readonly erreurFichier = signal<string>('');
+  readonly submitting = signal<boolean>(false);
+  readonly erreurCreation = signal<string>('');
 
   // Validation réactive avec computed()
   readonly isValid = computed(() => {
@@ -188,26 +191,44 @@ export class GroupeCreateComponent {
   }
 
   onSubmit(): void {
-    if (!this.isValid()) return;
+    if (!this.isValid() || this.submitting()) return;
 
-    const nouveauId = this.tontineService.creerGroupe({
-      nom: this.nom(),
-      description: this.description(),
-      typeSiege: this.typeSiege(),
-      adresseSiegeFixe: this.typeSiege() === 'FIXE' ? this.adresseSiegeFixe() : undefined,
-      frequenceReunion: this.frequenceReunion(),
-      nombreMembresMax: this.nombreMembresMax(),
-      montantPotTourXaf: this.montantPotTourXaf(),
-      approbationManuelle: this.approbationManuelle(),
-      logoFichier: this.logoFichier(),
-      logoPreviewUrl: this.logoPreviewUrl() || undefined,
-      statutsTexte: this.statutsTexte(),
-      reglementInterieur: this.reglementInterieur(),
-      statutsPdfFichier: this.statutsPdfFichier(),
-      reglementPdfFichier: this.reglementPdfFichier(),
-    });
+    this.submitting.set(true);
+    this.erreurCreation.set('');
 
-    this.router.navigate(['/groupes', nouveauId]);
+    this.tontineService
+      .creerGroupe({
+        nom: this.nom(),
+        description: this.description(),
+        typeSiege: this.typeSiege(),
+        adresseSiegeFixe: this.typeSiege() === 'FIXE' ? this.adresseSiegeFixe() : undefined,
+        frequenceReunion: this.frequenceReunion(),
+        nombreMembresMax: this.nombreMembresMax(),
+        montantPotTourXaf: this.montantPotTourXaf(),
+        montantSecoursXaf: this.montantSecoursXaf(),
+        montantReserveXaf: this.montantReserveXaf(),
+        approbationManuelle: this.approbationManuelle(),
+        logoFichier: this.logoFichier(),
+        logoPreviewUrl: this.logoPreviewUrl() || undefined,
+        statutsTexte: this.statutsTexte(),
+        reglementInterieur: this.reglementInterieur(),
+        statutsPdfFichier: this.statutsPdfFichier(),
+        reglementPdfFichier: this.reglementPdfFichier(),
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((res) => {
+        this.submitting.set(false);
+        if (res.succes && res.groupeId) {
+          this.router.navigate(['/groupes', res.groupeId]);
+        } else {
+          this.erreurCreation.set(
+            res.message ||
+              (this.i18n.isEn()
+                ? 'Unable to create the group. Please retry.'
+                : 'Impossible de créer la réunion. Veuillez réessayer.')
+          );
+        }
+      });
   }
 
   onAnnuler(): void {

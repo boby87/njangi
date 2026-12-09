@@ -224,6 +224,21 @@
           : 'bg-slate-900/70 text-slate-300 border-slate-800 hover:text-white'">
         📋 {{ i18n.isEn() ? 'My Attendance' : 'Mes Présences' }} ({{ mesPresences().length }})
       </button>
+
+      <button
+        type="button"
+        (click)="choisirOnglet('PRETS_PARTS')"
+        class="px-4 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer flex items-center gap-1.5"
+        [class]="ongletActif() === 'PRETS_PARTS'
+          ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
+          : 'bg-slate-900/70 text-slate-300 border-slate-800 hover:text-white'">
+        <span>🏦 {{ i18n.isEn() ? 'My Loans & Shares' : 'Mes Prêts & Parts' }}</span>
+        @if (monRestePretsXaf() > 0) {
+          <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/25 text-amber-200">
+            {{ mesPrets().length }}
+          </span>
+        }
+      </button>
     </div>
 
     <!-- ONGLET 1 : MES COTISATIONS -->
@@ -468,6 +483,104 @@
         } @empty {
           <p class="py-8 text-center text-xs text-slate-400">
             {{ i18n.isEn() ? 'No attendance records yet for this group.' : 'Aucun émargement de présence enregistré pour vous dans ce groupe.' }}
+          </p>
+        }
+      </div>
+    </section>
+
+    <!-- ONGLET 5 : MES PRÊTS, PARTS & CASSATION (NJANGI V2) -->
+    <section
+      class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-5 print-section"
+      [class.hidden-screen]="ongletActif() !== 'PRETS_PARTS'">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+        <div>
+          <h2 class="text-base font-bold text-white font-heading">
+            {{ i18n.isEn() ? 'My Shares, Cassation & Treasury Loans' : 'Mes Parts, Quote-part Cassation & Prêts sur Caisse' }}
+          </h2>
+          <p class="text-xs text-slate-300 mt-0.5">
+            {{ i18n.isEn()
+              ? 'Your share weight (F-27), estimated Cassation dividend and active loans (F-26).'
+              : 'Votre nombre de parts (F-27), votre bénéfice estimé de Cassation et vos prêts en cours (F-26).' }}
+          </p>
+        </div>
+        <a routerLink="/njangi-avance" class="text-xs font-semibold text-amber-300 hover:text-amber-200 no-print">
+          {{ i18n.isEn() ? 'Open Loans, Shares & Auctions →' : 'Ouvrir Prêts, Parts & Enchères →' }}
+        </a>
+      </div>
+
+      <!-- Résumé personnel V2 -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="p-4 rounded-xl bg-slate-950/70 border border-slate-800">
+          <p class="text-[11px] uppercase tracking-wider text-slate-400">
+            {{ i18n.isEn() ? 'My Shares' : 'Mes parts actives' }}
+          </p>
+          <p class="text-xl font-extrabold text-white mt-1">
+            {{ monNombreParts() === 0.5 ? '½ (0.5)' : monNombreParts() }}
+            <span class="text-xs font-semibold text-slate-300">
+              {{ monNombreParts() > 1 ? (i18n.isEn() ? 'shares' : 'parts') : (i18n.isEn() ? 'share' : 'part') }}
+            </span>
+          </p>
+          @if (maPart()?.coTitulaireNom) {
+            <p class="text-[11px] text-sky-300 mt-1">🤝 Binôme : {{ maPart()!.coTitulaireNom }}</p>
+          }
+        </div>
+
+        <div class="p-4 rounded-xl bg-slate-950/70 border border-emerald-500/30">
+          <p class="text-[11px] uppercase tracking-wider text-emerald-300">
+            {{ i18n.isEn() ? 'Estimated Cassation Share' : 'Bénéfice Cassation estimé' }}
+          </p>
+          <p class="text-xl font-extrabold text-emerald-400 mt-1">
+            +{{ (maQuotePartCassation()?.beneficeAttribueXaf ?? 0).toLocaleString('fr-FR') }} XAF
+          </p>
+          @if (maQuotePartCassation()) {
+            <p class="text-[11px] text-slate-300 mt-1">
+              {{ maQuotePartCassation()!.pourcentageParts }}% {{ i18n.isEn() ? 'of group shares' : 'des parts du groupe' }}
+            </p>
+          }
+        </div>
+
+        <div class="p-4 rounded-xl bg-slate-950/70 border border-amber-500/30">
+          <p class="text-[11px] uppercase tracking-wider text-amber-300">
+            {{ i18n.isEn() ? 'Remaining Loan Balance' : 'Reste à rembourser (Prêts)' }}
+          </p>
+          <p class="text-xl font-extrabold text-amber-300 mt-1">
+            {{ monRestePretsXaf().toLocaleString('fr-FR') }} XAF
+          </p>
+          <p class="text-[11px] text-slate-400 mt-1">
+            {{ mesPrets().length }} {{ i18n.isEn() ? 'loan record(s)' : 'dossier(s) de prêt' }}
+          </p>
+        </div>
+      </div>
+
+      <!-- Liste des prêts personnels -->
+      <div class="divide-y divide-slate-800/80">
+        @for (pret of mesPrets(); track pret.id) {
+          <div class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p class="text-sm font-semibold text-white">
+                {{ i18n.isEn() ? 'Treasury Loan' : 'Prêt sur caisse' }} — {{ pret.montantPrincipalXaf.toLocaleString('fr-FR') }} XAF
+                <span class="text-xs text-slate-400 font-normal">({{ pret.tauxInteretMensuel }}%/mois · {{ pret.dureeMois }} mois)</span>
+              </p>
+              <p class="text-xs text-slate-300 mt-0.5">
+                {{ i18n.isEn() ? 'Due:' : 'Échéance :' }} {{ pret.dateEcheance }} •
+                {{ i18n.isEn() ? 'Repaid:' : 'Remboursé :' }}
+                <strong class="text-emerald-300">{{ pret.montantRembourseXaf.toLocaleString('fr-FR') }} XAF</strong> /
+                {{ pret.montantTotalDuXaf.toLocaleString('fr-FR') }} XAF
+              </p>
+            </div>
+            <div class="text-right">
+              <span
+                class="px-2.5 py-1 rounded-full text-xs font-bold"
+                [class]="pret.statut === 'REMBOURSE'
+                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                  : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'">
+                {{ pret.statut === 'REMBOURSE' ? (i18n.isEn() ? 'Repaid' : 'Soldé') : (i18n.isEn() ? 'Remaining: ' : 'Reste : ') + pret.resteAPayerXaf.toLocaleString('fr-FR') + ' XAF' }}
+              </span>
+            </div>
+          </div>
+        } @empty {
+          <p class="py-6 text-center text-xs text-slate-400">
+            {{ i18n.isEn() ? 'You have no active or historical treasury loans in this group.' : 'Vous n’avez aucun prêt en cours ni passé dans cette réunion.' }}
           </p>
         }
       </div>

@@ -30,6 +30,10 @@ describe('MonEtatComponent', () => {
     expect(comp.ongletActif()).toBe('PENALITES');
     comp.choisirOnglet('PRESENCES');
     expect(comp.ongletActif()).toBe('PRESENCES');
+    comp.choisirOnglet('PRETS_PARTS');
+    expect(comp.ongletActif()).toBe('PRETS_PARTS');
+    expect(comp.monNombreParts()).toBeGreaterThanOrEqual(0.5);
+    expect(comp.monRestePretsXaf()).toBeGreaterThanOrEqual(0);
 
     comp.choisirFiltreCotisation('A_PAYER');
     expect(comp.cotisationsFiltrees().every((c) => c.statut !== 'PAYE')).toBe(true);

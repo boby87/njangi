@@ -4,15 +4,25 @@ import {
   DestroyRef,
   PLATFORM_ID,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { catchError, forkJoin, of } from 'rxjs';
 import { AuthService } from '@core/services/auth.service';
 import { DocumentPdfService } from '@core/services/document-pdf.service';
 import { I18nService } from '@core/services/i18n.service';
+import {
+  BilanCassation,
+  NjangiV2Service,
+  PartMembreItem,
+  PretCaisseItem,
+  QuotePartCassation,
+} from '@core/services/njangi-v2.service';
 import { TontineStateService } from '@core/services/tontine-state.service';
 import { Cotisation, TypeCotisation } from '@shared/models/cotisation.model';
 import { ModePaiement } from '@shared/models/paiement.model';
@@ -21,7 +31,7 @@ import { AmountBadgeComponent } from '@shared/ui/amount-badge/amount-badge.compo
 import { RoleBadgeComponent } from '@shared/ui/role-badge/role-badge.component';
 import { StatusBadgeComponent } from '@shared/ui/status-badge/status-badge.component';
 
-type OngletMonEtat = 'COTISATIONS' | 'PAIEMENTS' | 'PENALITES' | 'PRESENCES';
+type OngletMonEtat = 'COTISATIONS' | 'PAIEMENTS' | 'PENALITES' | 'PRESENCES' | 'PRETS_PARTS';
 type FiltreCotisation = 'TOUTES' | 'A_PAYER' | 'PAYEES';
 
 @Component({
@@ -42,6 +52,7 @@ export class MonEtatComponent {
   readonly tontineService = inject(TontineStateService);
   readonly authService = inject(AuthService);
   readonly i18n = inject(I18nService);
+  private readonly njangiV2Service = inject(NjangiV2Service);
   private readonly documentPdfService = inject(DocumentPdfService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly platformId = inject(PLATFORM_ID);
@@ -89,6 +100,59 @@ export class MonEtatComponent {
     }
     return Math.min(100, Math.round((b.totalCotiseXaf / b.totalAttenduCotisationsXaf) * 100));
   });
+
+  // Données Njangi V2 personnelles : parts (F-27), prêts sur caisse & Cassation (F-26)
+  readonly partsGroupe = signal<PartMembreItem[]>([]);
+  readonly pretsGroupe = signal<PretCaisseItem[]>([]);
+  readonly cassationGroupe = signal<BilanCassation | null>(null);
+
+  readonly maPart = computed<PartMembreItem | null>(() => {
+    const uid = this.utilisateur().id;
+    return this.partsGroupe().find((p) => p.membreId === uid) ?? null;
+  });
+
+  readonly monNombreParts = computed<number>(() => this.maPart()?.nombreParts ?? 1);
+
+  readonly maQuotePartCassation = computed<QuotePartCassation | null>(() => {
+    const uid = this.utilisateur().id;
+    return this.cassationGroupe()?.repartitionMembres.find((q) => q.membreId === uid) ?? null;
+  });
+
+  readonly mesPrets = computed<PretCaisseItem[]>(() => {
+    const uid = this.utilisateur().id;
+    return this.pretsGroupe().filter((p) => p.emprunteurId === uid);
+  });
+
+  readonly monRestePretsXaf = computed<number>(() =>
+    this.mesPrets()
+      .filter((p) => p.statut === 'ACTIF' || p.statut === 'EN_RETARD')
+      .reduce((sum, p) => sum + p.resteAPayerXaf, 0)
+  );
+
+  constructor() {
+    effect(() => {
+      const grpId = this.groupe().id;
+      untracked(() => {
+        if (!grpId) {
+          this.partsGroupe.set([]);
+          this.pretsGroupe.set([]);
+          this.cassationGroupe.set(null);
+          return;
+        }
+        forkJoin({
+          parts: this.njangiV2Service.listerParts(grpId).pipe(catchError(() => of([]))),
+          prets: this.njangiV2Service.listerPrets(grpId).pipe(catchError(() => of([]))),
+          cassation: this.njangiV2Service.calculerBilanCassation(grpId).pipe(catchError(() => of(null))),
+        })
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe((res) => {
+            this.partsGroupe.set(res.parts);
+            this.pretsGroupe.set(res.prets);
+            this.cassationGroupe.set(res.cassation);
+          });
+      });
+    });
+  }
 
   choisirOnglet(onglet: OngletMonEtat): void {
     this.ongletActif.set(onglet);

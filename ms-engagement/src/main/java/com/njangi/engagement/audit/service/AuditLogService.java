@@ -225,6 +225,10 @@ public class AuditLogService {
             case "POT_ORDRE_MODIFIE" -> "Ordre de passage du pot mis à jour (" + payload.getOrDefault("mode", "MANUEL") + ")";
             case "SANCTION_INFLIGEE" -> "Sanction disciplinaire infligée" + (montant != null ? " (" + montant + " XAF)" : "");
             case "SANCTION_PAYEE" -> "Pénalité réglée" + (montant != null ? " (" + montant + " XAF)" : "");
+            case "PRET_ACCORDE" -> "Prêt sur caisse accordé" + (montant != null ? " (" + montant + " XAF)" : "");
+            case "PRET_REMBOURSE" -> "Remboursement de prêt enregistré" + (montant != null ? " (" + montant + " XAF)" : "");
+            case "ENCHERE_ADJUGEE" -> "Pot adjugé aux enchères" + (montant != null ? " (net " + montant + " XAF)" : "");
+            case "PARTS_MODIFIEES" -> "Parts membre mises à jour (" + payload.getOrDefault("nombreParts", "1") + " part(s))";
             case "BUREAU_ELU" -> "Élection du bureau de la tontine enregistrée";
             case "GROUPE_CREE" -> "Création du groupe " + payload.getOrDefault("nomGroupe", "Njangi");
             case "SESSION_DEMARREE" -> "Démarrage d'une nouvelle session de tontine";
@@ -242,6 +246,9 @@ public class AuditLogService {
         if (eventType.startsWith("POT")) return "POT_SESSION";
         if (eventType.startsWith("COTISATION")) return "COTISATION";
         if (eventType.startsWith("SANCTION")) return "PENALITE";
+        if (eventType.startsWith("PRET")) return "PRET_CAISSE";
+        if (eventType.startsWith("ENCHERE")) return "ENCHERE_POT";
+        if (eventType.startsWith("PARTS")) return "PART_MEMBRE";
         if (eventType.startsWith("REUNION")) return "REUNION";
         if (eventType.startsWith("SESSION")) return "SESSION_TONTINE";
         if (eventType.startsWith("BUREAU")) return "MANDAT_BUREAU";
@@ -250,7 +257,7 @@ public class AuditLogService {
     }
 
     private String resoudreEntiteId(DomainEvent event, Map<String, Object> payload) {
-        for (String key : List.of("paiementId", "potSessionId", "cotisationId", "penaliteId", "reunionId", "sessionId", "utilisateurId")) {
+        for (String key : List.of("paiementId", "potSessionId", "cotisationId", "penaliteId", "pretId", "enchereId", "partId", "reunionId", "sessionId", "utilisateurId")) {
             Object val = payload.get(key);
             if (val != null) {
                 return val.toString();
