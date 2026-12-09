@@ -1,5 +1,6 @@
 package com.njangi.identite.application.service;
 
+import com.njangi.identite.domain.exception.TooManyRequestsException;
 import com.njangi.identite.domain.model.TokenOtp;
 import com.njangi.identite.domain.port.out.IdentiteEventPublisherPort;
 import com.njangi.identite.domain.port.out.TokenOtpRepositoryPort;
@@ -64,5 +65,38 @@ class OtpServiceTest {
         assertTrue(otpService.verifierOtp("alice@njangi.cm", code));
         assertTrue(saved.isUtilise());
         verify(tokenOtpRepository, times(2)).sauvegarder(any(TokenOtp.class));
+    }
+
+    @Test
+    @DisplayName("Bloque le spam de demandes OTP sur le même identifiant (cooldown & quota)")
+    void testAntiSpamDemandeOtpParIdentifiant() {
+        OtpService otpService = new OtpService(tokenOtpRepository, eventPublisher, 5, false, 60L, 3, 10L, 5);
+
+        otpService.genererEtEnvoyer("+237697051625", "CONNEXION");
+
+        TooManyRequestsException ex = assertThrows(
+                TooManyRequestsException.class,
+                () -> otpService.genererEtEnvoyer("+237697051625", "CONNEXION")
+        );
+        assertTrue(ex.getRetryAfterSeconds() >= 1);
+        verify(eventPublisher, times(1)).publishOtpDemande(eq("+237697051625"), any(), eq("CONNEXION"));
+    }
+
+    @Test
+    @DisplayName("Invalide le code OTP après 5 tentatives incorrectes (anti brute-force)")
+    void testInvalidationApres5EchecsOtp() {
+        OtpService otpService = new OtpService(tokenOtpRepository, eventPublisher, 5, false, 0L, 10, 10L, 5);
+        TokenOtp saved = new TokenOtp("+237697051625", "654321", LocalDateTime.now().plusMinutes(5));
+        when(tokenOtpRepository.trouverDernierNonUtiliseParIdentifiant("+237697051625"))
+                .thenReturn(Optional.of(saved));
+
+        for (int i = 0; i < 4; i++) {
+            assertThrows(IllegalArgumentException.class, () -> otpService.verifierOtp("+237697051625", "000000"));
+            assertFalse(saved.isUtilise());
+        }
+
+        assertThrows(TooManyRequestsException.class, () -> otpService.verifierOtp("+237697051625", "000000"));
+        assertTrue(saved.isUtilise());
+        verify(tokenOtpRepository, times(1)).sauvegarder(saved);
     }
 }

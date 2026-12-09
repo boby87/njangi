@@ -2,8 +2,11 @@ package com.njangi.identite.infrastructure.adapter.in.web;
 
 import com.njangi.identite.domain.exception.BusinessException;
 import com.njangi.identite.domain.exception.NotFoundException;
+import com.njangi.identite.domain.exception.TooManyRequestsException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -24,6 +27,18 @@ public class GlobalExceptionHandler {
         pd.setType(URI.create("https://api.njangi.cm/errors/not-found"));
         pd.setProperty("timestamp", Instant.now());
         return pd;
+    }
+
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<ProblemDetail> handleTooManyRequests(TooManyRequestsException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage());
+        pd.setTitle("Trop de requêtes");
+        pd.setType(URI.create("https://api.njangi.cm/errors/too-many-requests"));
+        pd.setProperty("retryAfterSeconds", ex.getRetryAfterSeconds());
+        pd.setProperty("timestamp", Instant.now());
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
+                .body(pd);
     }
 
     @ExceptionHandler(BusinessException.class)

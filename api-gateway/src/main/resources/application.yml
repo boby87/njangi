@@ -23,6 +23,11 @@ eureka:
 njangi:
   jwt:
     secret: ${NJANGI_JWT_SECRET:NjangiPlateformeSecreteTresLonguePourHmacSha256Signature2026!}
+  rate-limit:
+    enabled: ${NJANGI_RATE_LIMIT_ENABLED:true}
+    otp-max-requests: ${NJANGI_RATE_LIMIT_OTP_MAX:5}
+    auth-max-requests: ${NJANGI_RATE_LIMIT_AUTH_MAX:15}
+    window-seconds: ${NJANGI_RATE_LIMIT_WINDOW_SECONDS:300}
   services:
     identite-url: ${MS_IDENTITE_URL:lb://ms-identite}
     gouvernance-url: ${MS_GOUVERNANCE_URL:lb://ms-gouvernance}

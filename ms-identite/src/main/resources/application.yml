@@ -55,6 +55,10 @@ njangi:
   otp:
     expiration-minutes: ${NJANGI_OTP_EXPIRATION_MINUTES:5}
     allow-dev-code: ${NJANGI_OTP_ALLOW_DEV_CODE:false}
+    min-resend-seconds: ${NJANGI_OTP_MIN_RESEND_SECONDS:30}
+    max-requests-per-window: ${NJANGI_OTP_MAX_REQUESTS_PER_WINDOW:4}
+    window-minutes: ${NJANGI_OTP_WINDOW_MINUTES:10}
+    max-verify-attempts: ${NJANGI_OTP_MAX_VERIFY_ATTEMPTS:5}
   sso:
     # Sécurité : false par défaut (exige un vrai Google ID Token vérifié via JWKS).
     # En développement local sans clé Google, définir NJANGI_SSO_ALLOW_DEV_FALLBACK=true.
