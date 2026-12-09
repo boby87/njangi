@@ -19,6 +19,7 @@ export class ReunionLiveComponent {
   readonly tontineService = inject(TontineStateService);
   readonly i18n = inject(I18nService);
 
+  readonly hasGroupes = this.tontineService.hasGroupes;
   readonly groupe = this.tontineService.groupeActif;
   readonly session = this.tontineService.sessionActive;
   readonly reunion = this.tontineService.prochaineReunion;

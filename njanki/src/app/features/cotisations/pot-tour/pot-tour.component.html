@@ -12,7 +12,7 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
-      @if (roleActif() === 'PRESIDENT' || roleActif() === 'CREATEUR' || roleActif() === 'TRESORIER') {
+      @if (hasGroupes() && (roleActif() === 'PRESIDENT' || roleActif() === 'CREATEUR' || roleActif() === 'TRESORIER')) {
         <button
           type="button"
           [disabled]="actionEnCours()"
@@ -200,6 +200,29 @@
           }
         </div>
 
+      </div>
+    } @empty {
+      <div class="md:col-span-2 p-8 rounded-2xl bg-slate-900/80 border border-slate-800 text-center space-y-3">
+        @if (!hasGroupes()) {
+          <p class="text-base font-bold text-white">
+            {{ i18n.isEn() ? 'No active tontine group' : 'Aucune tontine active' }}
+          </p>
+          <p class="text-xs text-slate-300 max-w-md mx-auto">
+            {{ i18n.isEn() ? 'Create or join a tontine to manage rotating pot turns and cryptographic draws.' : 'Créez ou rejoignez une tontine pour gérer l’ordre de passage du pot et les tirages au sort.' }}
+          </p>
+          <a
+            routerLink="/groupes/creer"
+            class="inline-flex px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors">
+            {{ i18n.t('sidebar.createGroup') }}
+          </a>
+        } @else {
+          <p class="text-base font-bold text-white">
+            {{ i18n.isEn() ? 'No pot turns scheduled yet' : 'Aucun tour de pot planifié pour cette session' }}
+          </p>
+          <p class="text-xs text-slate-300 max-w-md mx-auto">
+            {{ i18n.isEn() ? 'Start a session and run the Cryptographic Random Draw above to assign turns fairly.' : 'Démarrez une session puis lancez le Tirage au Sort Cryptographique ci-dessus pour attribuer les tours.' }}
+          </p>
+        }
       </div>
     }
   </div>

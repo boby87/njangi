@@ -73,6 +73,15 @@ class AuditLogServiceTest {
         assertThat(integrite.totalEntrees()).isEqualTo(2);
         assertThat(integrite.anomalie()).isNull();
 
+        // Simulation d'une troncature horodatage (nanosecondes Java -> microsecondes PostgreSQL) : le hash reste intègre
+        AuditLogDto third = service.enregistrerDepuisEvenement(new DomainEvent(
+                UUID.randomUUID(), "PAIEMENT_VALIDE", "ms-finances", groupeId, acteurId,
+                Instant.parse("2026-12-09T12:34:56.789123456Z"),
+                Map.of("montant", 50000)
+        ));
+        assertThat(third.occurredAt().getNano()).isZero();
+        assertThat(service.verifierIntegriteChaine().integre()).isTrue();
+
         // Altération simulée sur la 1ère entrée
         store.get(0).setPayloadJson("{\"tampered\":true}");
         AuditIntegriteDto integriteCompromise = service.verifierIntegriteChaine();

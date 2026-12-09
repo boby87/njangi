@@ -17,6 +17,8 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 /**
@@ -29,6 +31,7 @@ public class AuditLogService {
 
     private static final Logger log = LoggerFactory.getLogger(AuditLogService.class);
     static final String GENESIS_HASH = "0000000000000000000000000000000000000000000000000000000000000000";
+    private static final DateTimeFormatter CANONICAL_TS_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
 
     private static final Set<String> SENSITIVE_KEYS = Set.of(
             "code", "codeotp", "otp", "motdepasse", "password", "token", "refreshtoken", "secret"
@@ -54,9 +57,10 @@ public class AuditLogService {
 
         Map<String, Object> sanitizedPayload = sanitizePayload(event.payload());
         String payloadJson = serializePayload(sanitizedPayload);
-        LocalDateTime occurredAt = event.occurredAt() != null
+        LocalDateTime occurredAt = (event.occurredAt() != null
                 ? LocalDateTime.ofInstant(event.occurredAt(), ZoneOffset.UTC)
-                : LocalDateTime.now();
+                : LocalDateTime.now(ZoneOffset.UTC))
+                .truncatedTo(ChronoUnit.SECONDS);
 
         String sourceService = event.sourceService() != null ? event.sourceService() : "njangi-platform";
         String resume = construireResume(event.eventType(), sanitizedPayload);
@@ -176,7 +180,7 @@ public class AuditLogService {
                 nullSafe(eventType),
                 groupeId != null ? groupeId.toString() : "",
                 acteurId != null ? acteurId.toString() : "",
-                occurredAt != null ? occurredAt.toString() : "",
+                occurredAt != null ? occurredAt.truncatedTo(ChronoUnit.SECONDS).format(CANONICAL_TS_FORMATTER) : "",
                 nullSafe(payloadJson)
         );
         try {

@@ -1,5 +1,53 @@
 <div class="space-y-6 animate-fade-in">
 
+  @if (!hasGroupes()) {
+    <div class="p-8 rounded-2xl bg-slate-900/80 border border-slate-800 text-center space-y-3">
+      <h2 class="text-xl font-bold text-white font-heading">
+        {{ i18n.isEn() ? 'No active group selected' : 'Aucune tontine active sélectionnée' }}
+      </h2>
+      <p class="text-sm text-slate-300 max-w-lg mx-auto">
+        {{ i18n.isEn()
+          ? 'Create your first tontine or join one via an invite code to schedule meetings, record attendance and generate official PDF minutes.'
+          : 'Créez votre première réunion ou rejoignez un groupe via un code d’invitation pour planifier les séances, faire l’émargement et générer les PV PDF.' }}
+      </p>
+      <div class="pt-2 flex flex-wrap items-center justify-center gap-3">
+        <a
+          routerLink="/groupes/creer"
+          class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors">
+          {{ i18n.t('sidebar.createGroup') }}
+        </a>
+        <a
+          routerLink="/dashboard"
+          class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition-colors">
+          {{ i18n.isEn() ? 'Back to dashboard' : 'Retour au tableau de bord' }}
+        </a>
+      </div>
+    </div>
+  } @else if (!reunion()) {
+    <div class="p-8 rounded-2xl bg-slate-900/80 border border-slate-800 text-center space-y-3">
+      <h2 class="text-xl font-bold text-white font-heading">
+        {{ i18n.isEn() ? 'No live or scheduled meeting yet' : 'Aucune séance en cours ou planifiée' }}
+      </h2>
+      <p class="text-sm text-slate-300 max-w-lg mx-auto">
+        {{ i18n.isEn()
+          ? 'Start a session and schedule your first meeting for ' + groupe().nom + ' to unlock live roll call and official minutes.'
+          : 'Démarrez une session et planifiez votre prochaine séance pour « ' + groupe().nom + ' » afin de lancer l’émargement et les PV officiels.' }}
+      </p>
+      <div class="pt-2 flex flex-wrap items-center justify-center gap-3">
+        <a
+          [routerLink]="['/groupes', groupe().id]"
+          class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors">
+          {{ i18n.isEn() ? 'Manage group & sessions →' : 'Gérer la réunion & sessions →' }}
+        </a>
+        <a
+          routerLink="/reunions/compte-rendu"
+          class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition-colors">
+          {{ i18n.isEn() ? 'View archived minutes' : 'Consulter les comptes-rendus archivés' }}
+        </a>
+      </div>
+    </div>
+  } @else {
+
   <!-- En-tête Séance en direct -->
   <div class="p-6 rounded-2xl bg-gradient-to-r from-emerald-950/70 via-slate-900 to-slate-900 border border-emerald-700/50 shadow-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
     <div>
@@ -8,7 +56,7 @@
           <span class="h-2 w-2 rounded-full bg-emerald-400 animate-ping"></span>
           {{ i18n.isEn() ? 'Live Meeting' : 'Séance En Direct' }}
         </span>
-        <span class="text-xs text-slate-400">{{ i18n.isEn() ? 'Meeting #' : 'Réunion #' }}{{ reunion()?.numeroOrdre || 8 }}</span>
+        <span class="text-xs text-slate-400">{{ i18n.isEn() ? 'Meeting #' : 'Réunion #' }}{{ reunion()?.numeroOrdre || 1 }}</span>
       </div>
       <h2 class="text-2xl font-bold text-white font-heading">
         {{ reunion()?.titre || i18n.t('meetings.title') }}
@@ -157,6 +205,8 @@
       (closeModal)="fermerSanction()" 
       (submitSanction)="appliquerSanction($event)">
     </app-penalty-modal>
+  }
+
   }
 
 </div>

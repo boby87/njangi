@@ -22,6 +22,7 @@ export class PotTourComponent {
   private readonly authService = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
 
+  readonly hasGroupes = this.tontineService.hasGroupes;
   readonly groupe = this.tontineService.groupeActif;
   readonly session = this.tontineService.sessionActive;
   readonly toursPot = this.tontineService.toursPot;

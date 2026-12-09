@@ -5,7 +5,9 @@
     <div>
       <h2 class="text-2xl font-bold text-white font-heading">{{ i18n.t('groups.title') }}</h2>
       <p class="text-xs text-slate-400 mt-1">
-        {{ i18n.t('groups.subtitle') }}
+        {{ groupes().length > 0
+          ? i18n.t('groups.subtitle')
+          : (i18n.isEn() ? 'Create your first tontine group or join one with an invitation code.' : 'Créez votre première tontine ou rejoignez une réunion existante grâce à un code d’invitation.') }}
       </p>
     </div>
 
@@ -105,6 +107,29 @@
           </a>
         </div>
 
+      </div>
+    } @empty {
+      <div class="md:col-span-2 lg:col-span-3 p-8 rounded-2xl bg-slate-900/80 border border-slate-800 text-center space-y-3">
+        <p class="text-base font-bold text-white">
+          {{ i18n.isEn() ? 'You do not belong to any group yet' : 'Vous n’appartenez encore à aucune réunion' }}
+        </p>
+        <p class="text-xs text-slate-300 max-w-md mx-auto leading-relaxed">
+          {{ i18n.isEn()
+            ? 'Launch your own Njangi in 1 minute (with logo, statutes and internal rules) or ask your President for an invitation link.'
+            : 'Lancez votre propre Njangi en 1 minute (avec logo, statuts et règlement intérieur) ou demandez le lien d’invitation à votre Président.' }}
+        </p>
+        <div class="pt-2 flex flex-wrap items-center justify-center gap-3">
+          <a
+            routerLink="/groupes/creer"
+            class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors">
+            + {{ i18n.t('groups.createBtn') }}
+          </a>
+          <a
+            routerLink="/dashboard"
+            class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition-colors">
+            {{ i18n.isEn() ? 'Join with a code' : 'Rejoindre avec un code' }}
+          </a>
+        </div>
       </div>
     }
   </div>
