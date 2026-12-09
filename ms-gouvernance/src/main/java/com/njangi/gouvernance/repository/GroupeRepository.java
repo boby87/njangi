@@ -14,6 +14,10 @@ public interface GroupeRepository extends JpaRepository<Groupe, UUID> {
 
     Optional<Groupe> findByCodeInvitation(String codeInvitation);
 
+    Optional<Groupe> findBySlugIgnoreCase(String slug);
+
+    boolean existsBySlugIgnoreCase(String slug);
+
     List<Groupe> findByCreateurMembreId(UUID createurMembreId);
 
     List<Groupe> findByStatut(StatutGroupe statut);

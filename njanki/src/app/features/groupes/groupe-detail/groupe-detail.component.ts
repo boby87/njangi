@@ -64,6 +64,11 @@ export class GroupeDetailComponent {
   readonly ongletActif = signal<'MANDAT' | 'SESSION' | 'MEMBRES' | 'DOCUMENTS' | 'SONDAGES'>('MANDAT');
   readonly codeCopie = signal<boolean>(false);
   readonly lienCopie = signal<boolean>(false);
+  readonly lienVitrineCopie = signal<boolean>(false);
+
+  readonly slugVitrine = computed<string>(
+    () => this.groupe().slug || this.groupe().codeInvitation || ''
+  );
 
   // Édition des paramètres de la réunion (PUT /api/v1/groupes/{id})
   readonly showEditGroupeForm = signal<boolean>(false);
@@ -770,6 +775,19 @@ export class GroupeDetailComponent {
       navigator.clipboard.writeText(lien);
       this.lienCopie.set(true);
       setTimeout(() => this.lienCopie.set(false), 2500);
+    }
+  }
+
+  copierLienVitrine(): void {
+    const slug = this.slugVitrine();
+    if (!slug || !isPlatformBrowser(this.platformId)) {
+      return;
+    }
+    const lien = `${window.location.origin}/tontine/${slug}`;
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(lien);
+      this.lienVitrineCopie.set(true);
+      setTimeout(() => this.lienVitrineCopie.set(false), 2500);
     }
   }
 }

@@ -100,11 +100,20 @@
             </button>
           }
 
-          <a 
-            [routerLink]="['/groupes', grp.id]" 
-            class="text-xs font-semibold text-emerald-400 hover:text-emerald-300">
-            {{ i18n.t('groups.detailsLink') }}
-          </a>
+          <div class="flex items-center gap-3">
+            @if (grp.slug || grp.codeInvitation) {
+              <a
+                [routerLink]="['/tontine', grp.slug || grp.codeInvitation]"
+                class="text-xs font-semibold text-sky-400 hover:text-sky-300">
+                🌐 {{ i18n.isEn() ? 'Showcase' : 'Vitrine' }}
+              </a>
+            }
+            <a 
+              [routerLink]="['/groupes', grp.id]" 
+              class="text-xs font-semibold text-emerald-400 hover:text-emerald-300">
+              {{ i18n.t('groups.detailsLink') }}
+            </a>
+          </div>
         </div>
 
       </div>

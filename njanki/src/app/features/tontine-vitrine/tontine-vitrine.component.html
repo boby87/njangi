@@ -1,0 +1,487 @@
+<div class="min-h-screen bg-slate-950 text-slate-100 pb-20">
+  <!-- Barre supérieure légère -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-xl">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <a routerLink="/" class="flex items-center gap-2.5 group">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-amber-500 flex items-center justify-center font-extrabold text-slate-950 text-sm shadow-lg">
+          N
+        </div>
+        <div class="leading-tight">
+          <span class="font-extrabold text-white tracking-tight block text-sm">Njangi</span>
+          <span class="text-[10px] text-emerald-400 font-semibold uppercase tracking-wider">
+            {{ i18n.isEn() ? 'Tontine Portal' : 'Portail de Tontine' }}
+          </span>
+        </div>
+      </a>
+
+      <div class="flex items-center gap-2">
+        @if (vitrine(); as v) {
+          <button
+            type="button"
+            (click)="copierLienVitrine()"
+            class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 transition-colors">
+            {{ lienCopie() ? (i18n.isEn() ? '✓ Link copied' : '✓ Lien copié') : (i18n.isEn() ? '🔗 Share page' : '🔗 Partager') }}
+          </button>
+
+          @if (v.estMembre) {
+            <button
+              type="button"
+              (click)="ouvrirEspaceMembre()"
+              class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors">
+              {{ i18n.isEn() ? 'Member Space →' : 'Espace Membre →' }}
+            </button>
+          } @else {
+            <a
+              [routerLink]="['/rejoindre', v.codeInvitation]"
+              class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors">
+              {{ i18n.isEn() ? 'Join Group' : 'Rejoindre' }}
+            </a>
+            @if (!estConnecte()) {
+              <a
+                routerLink="/login"
+                class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors">
+                {{ i18n.isEn() ? 'Sign in' : 'Connexion' }}
+              </a>
+            }
+          }
+        }
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 sm:px-6 pt-8 space-y-6">
+    @if (chargement()) {
+      <div class="p-12 rounded-2xl bg-slate-900/70 border border-slate-800 text-center text-sm text-slate-300">
+        {{ i18n.isEn() ? 'Loading tontine showcase...' : 'Chargement de la page d’accueil de la tontine...' }}
+      </div>
+    } @else if (erreurChargement()) {
+      <div class="p-10 rounded-2xl bg-slate-900/80 border border-rose-500/30 text-center space-y-3">
+        <p class="text-base font-bold text-white">✕ {{ erreurChargement() }}</p>
+        <a
+          routerLink="/"
+          class="inline-flex px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">
+          {{ i18n.isEn() ? 'Back to Njangi Home' : 'Retour à l’accueil Njangi' }}
+        </a>
+      </div>
+    } @else if (vitrine(); as v) {
+      <!-- Bannière Hero de la Tontine -->
+      <section class="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-emerald-950/60 via-slate-900 to-slate-900 border border-emerald-700/40 shadow-2xl space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-5">
+          @if (v.logoUrl) {
+            <img
+              [src]="v.logoUrl"
+              [alt]="v.nom"
+              class="w-20 h-20 rounded-2xl object-cover border-2 border-emerald-400/50 shadow-xl shrink-0" />
+          } @else {
+            <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-emerald-500/30 to-amber-500/20 border border-emerald-500/40 flex items-center justify-center text-2xl font-extrabold text-emerald-300 shrink-0">
+              {{ (v.nom || 'NJ').substring(0, 2).toUpperCase() }}
+            </div>
+          }
+
+          <div class="flex-1 min-w-0 space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                {{ v.frequenceReunion }}
+              </span>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-800 text-slate-200 border border-slate-700">
+                {{ v.typeSiege === 'ROTATIF' ? '🔄 Siège Rotatif' : '📍 Siège Fixe' }}
+              </span>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                👥 {{ v.nombreMembresActifs }} {{ i18n.isEn() ? 'active member(s)' : 'membre(s) actif(s)' }}
+              </span>
+            </div>
+
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">{{ v.nom }}</h1>
+            @if (v.description) {
+              <p class="text-sm text-slate-300 max-w-3xl leading-relaxed">{{ v.description }}</p>
+            }
+          </div>
+        </div>
+
+        <div class="pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
+          <div class="text-xs text-slate-300">
+            {{ i18n.isEn()
+              ? 'Official community space — events, outings, meetings, photos & videos.'
+              : 'Espace officiel de la vie communautaire — sorties, séances, cérémonies, photos & vidéos.' }}
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            @if (v.peutPublier) {
+              <button
+                type="button"
+                (click)="showFormPublication.set(!showFormPublication())"
+                class="px-4 py-2 rounded-xl text-xs font-bold text-slate-950 bg-amber-400 hover:bg-amber-300 transition-colors">
+                {{ showFormPublication() ? (i18n.isEn() ? 'Close form' : 'Fermer le formulaire') : (i18n.isEn() ? '+ Post Activity / Photos / Video' : '+ Publier une activité / Photos / Vidéo') }}
+              </button>
+            }
+            @if (v.estMembre) {
+              <button
+                type="button"
+                (click)="ouvrirEspaceMembre()"
+                class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors">
+                {{ i18n.isEn() ? 'Open Dashboard →' : 'Tableau de bord de la tontine →' }}
+              </button>
+            } @else {
+              <a
+                [routerLink]="['/rejoindre', v.codeInvitation]"
+                class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors">
+                ✨ {{ i18n.isEn() ? 'Request to join this group' : 'Rejoindre cette tontine' }}
+              </a>
+            }
+          </div>
+        </div>
+      </section>
+
+      <!-- Feedback -->
+      @if (messageSucces()) {
+        <div class="p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-xs text-emerald-200 font-semibold">
+          ✓ {{ messageSucces() }}
+        </div>
+      }
+      @if (erreurPublication()) {
+        <div class="p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs text-rose-200 font-semibold">
+          ✕ {{ erreurPublication() }}
+        </div>
+      }
+
+      <!-- Formulaire de publication d'activité + Photos/Vidéos (Bureau uniquement) -->
+      @if (v.peutPublier && showFormPublication()) {
+        <form (submit)="publierActivite($event)" class="p-6 rounded-2xl bg-slate-900/90 border border-amber-500/35 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div>
+              <h2 class="text-base font-bold text-white">
+                📸 {{ i18n.isEn() ? 'Publish a New Activity, Photos or Video' : 'Publier une activité, des photos ou une vidéo' }}
+              </h2>
+              <p class="text-xs text-slate-400">
+                {{ i18n.isEn() ? 'Reserved for the executive board (President, Creator, Secretary).' : 'Réservé au bureau (Président, Créateur, Secrétaire).' }}
+              </p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="act-titre" class="block text-xs font-semibold text-slate-200 mb-1">
+                {{ i18n.isEn() ? 'Activity title *' : 'Titre de l’événement / activité *' }}
+              </label>
+              <input
+                id="act-titre"
+                type="text"
+                [value]="titre()"
+                (input)="onTitreInput($event)"
+                placeholder="Ex. Sortie annuelle à Kribi, Séance de Décembre..."
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder:text-slate-500 focus:border-emerald-500 outline-none" />
+            </div>
+
+            <div>
+              <label for="act-cat" class="block text-xs font-semibold text-slate-200 mb-1">
+                {{ i18n.isEn() ? 'Category' : 'Catégorie' }}
+              </label>
+              <select
+                id="act-cat"
+                [value]="categorie()"
+                (change)="onCategorieChange($event)"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-500 outline-none">
+                <option value="SORTIE">🎉 Sortie / Détente</option>
+                <option value="SEANCE">🏛️ Séance / Réunion</option>
+                <option value="SOLIDARITE">🤝 Solidarité / Entraide</option>
+                <option value="CEREMONIE">🎊 Cérémonie / Fête</option>
+                <option value="ANNONCE">📢 Annonce / Vie du groupe</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label for="act-date" class="block text-xs font-semibold text-slate-200 mb-1">
+                {{ i18n.isEn() ? 'Event Date *' : 'Date de l’événement *' }}
+              </label>
+              <input
+                id="act-date"
+                type="date"
+                [value]="dateEvenement()"
+                (input)="onDateInput($event)"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-500 outline-none" />
+            </div>
+
+            <div>
+              <label for="act-lieu" class="block text-xs font-semibold text-slate-200 mb-1">
+                {{ i18n.isEn() ? 'Location (optional)' : 'Lieu (optionnel)' }}
+              </label>
+              <input
+                id="act-lieu"
+                type="text"
+                [value]="lieu()"
+                (input)="onLieuInput($event)"
+                placeholder="Ex. Bonapriso, Douala"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder:text-slate-500 focus:border-emerald-500 outline-none" />
+            </div>
+
+            <div>
+              <span class="block text-xs font-semibold text-slate-200 mb-1">
+                {{ i18n.isEn() ? 'Visibility' : 'Visibilité' }}
+              </span>
+              <div class="flex gap-2">
+                <button
+                  type="button"
+                  (click)="onVisibiliteChange('PUBLIC')"
+                  class="flex-1 py-2.5 rounded-xl text-xs font-bold border transition-colors"
+                  [class]="visibilite() === 'PUBLIC'
+                    ? 'bg-emerald-600/25 border-emerald-400 text-emerald-200'
+                    : 'bg-slate-950 border-slate-700 text-slate-300'">
+                  🌍 Public
+                </button>
+                <button
+                  type="button"
+                  (click)="onVisibiliteChange('MEMBRES')"
+                  class="flex-1 py-2.5 rounded-xl text-xs font-bold border transition-colors"
+                  [class]="visibilite() === 'MEMBRES'
+                    ? 'bg-amber-500/25 border-amber-400 text-amber-200'
+                    : 'bg-slate-950 border-slate-700 text-slate-300'">
+                  🔒 Membres
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label for="act-desc" class="block text-xs font-semibold text-slate-200 mb-1">
+              {{ i18n.isEn() ? 'Story / Details' : 'Récit / Compte-rendu de l’activité' }}
+            </label>
+            <textarea
+              id="act-desc"
+              rows="3"
+              [value]="description()"
+              (input)="onDescriptionInput($event)"
+              placeholder="Décrivez les temps forts de la sortie, de la séance ou de la cérémonie..."
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder:text-slate-500 focus:border-emerald-500 outline-none resize-y">
+            </textarea>
+          </div>
+
+          <!-- Upload multi-fichiers Photos & Vidéos + lien YouTube -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-white">🖼️ {{ i18n.isEn() ? 'Photos & Videos' : 'Photos & Vidéos (jusqu’à 6)' }}</span>
+                <span class="text-[10px] text-slate-400">Photo ≤ 5 Mo · Vidéo ≤ 15 Mo</span>
+              </div>
+              <label class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-dashed border-slate-600 hover:border-emerald-400 bg-slate-900/70 text-xs font-semibold text-slate-200 cursor-pointer transition-colors">
+                <span>⬆️ {{ i18n.isEn() ? 'Add photos (JPG/PNG) or videos (MP4/WebM)' : 'Ajouter des photos ou vidéos' }}</span>
+                <input
+                  type="file"
+                  multiple
+                  accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,.jpg,.jpeg,.png,.webp,.mp4,.webm"
+                  (change)="onFichiersSelected($event)"
+                  class="hidden" />
+              </label>
+
+              @if (fichiersSelectionnes().length > 0) {
+                <div class="space-y-1 pt-1">
+                  @for (f of fichiersSelectionnes(); track f.name + $index; let idx = $index) {
+                    <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px]">
+                      <span class="truncate text-emerald-200">
+                        {{ f.type.startsWith('video/') ? '🎬' : '📷' }} {{ f.name }}
+                      </span>
+                      <button
+                        type="button"
+                        (click)="retirerFichier(idx)"
+                        class="text-rose-400 hover:text-rose-300 font-bold shrink-0">
+                        ✕
+                      </button>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+
+            <div class="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
+              <label for="act-yt" class="block text-xs font-bold text-white">
+                ▶️ {{ i18n.isEn() ? 'External video link (optional)' : 'Lien vidéo externe YouTube / Vimeo (optionnel)' }}
+              </label>
+              <input
+                id="act-yt"
+                type="url"
+                [value]="videoExterneUrl()"
+                (input)="onVideoExterneInput($event)"
+                placeholder="https://youtube.com/watch?v=..."
+                class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500 outline-none" />
+              <p class="text-[11px] text-slate-400">
+                {{ i18n.isEn() ? 'Ideal for long ceremonies or HD videos over 15 MB.' : 'Pratique pour les longues vidéos HD de plus de 15 Mo.' }}
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              (click)="showFormPublication.set(false)"
+              class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 bg-slate-800 hover:bg-slate-700">
+              {{ i18n.t('common.cancel') }}
+            </button>
+            <button
+              type="submit"
+              [disabled]="!isFormValid() || publicationEnCours()"
+              class="px-5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 transition-colors">
+              {{ publicationEnCours() ? (i18n.isEn() ? 'Publishing & uploading...' : 'Publication & envoi des médias...') : (i18n.isEn() ? 'Publish Activity' : 'Publier sur la page') }}
+            </button>
+          </div>
+        </form>
+      }
+
+      <!-- Filtres par catégorie d'activité -->
+      <div class="flex flex-wrap items-center gap-2">
+        @for (cat of ['TOUTES', 'SORTIE', 'SEANCE', 'SOLIDARITE', 'CEREMONIE', 'ANNONCE']; track cat) {
+          <button
+            type="button"
+            (click)="choisirFiltre($any(cat))"
+            class="px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-colors"
+            [class]="filtreCategorie() === cat
+              ? 'bg-emerald-600/20 border-emerald-500 text-emerald-300'
+              : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:text-white'">
+            {{ cat === 'TOUTES' ? (i18n.isEn() ? 'All activities' : 'Toutes les activités') : libelleCategorie($any(cat)) }}
+          </button>
+        }
+      </div>
+
+      <!-- Fil des activités, photos et vidéos -->
+      @if (activitesFiltrees().length === 0) {
+        <div class="p-10 rounded-2xl bg-slate-900/70 border border-slate-800 text-center space-y-2">
+          <p class="text-sm font-bold text-white">
+            {{ i18n.isEn() ? 'No activities published in this category yet' : 'Aucune activité publiée dans cette catégorie pour le moment' }}
+          </p>
+          <p class="text-xs text-slate-400">
+            {{ v.peutPublier
+              ? (i18n.isEn() ? 'Use "+ Post Activity / Photos / Video" above to share your first outing or meeting!' : 'Cliquez sur « + Publier une activité / Photos / Vidéo » ci-dessus pour partager votre première sortie ou séance !')
+              : (i18n.isEn() ? 'Check back soon for group outings, ceremonies and meeting highlights.' : 'Revenez bientôt pour découvrir les sorties, cérémonies et séances de la tontine.') }}
+          </p>
+        </div>
+      } @else {
+        <div class="space-y-6">
+          @for (act of activitesFiltrees(); track act.id) {
+            <article class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4 shadow-lg">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="space-y-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                      {{ libelleCategorie(act.categorie) }}
+                    </span>
+                    <span
+                      class="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                      [class]="act.visibilite === 'PUBLIC'
+                        ? 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
+                        : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'">
+                      {{ act.visibilite === 'PUBLIC' ? '🌍 Public' : '🔒 Membres' }}
+                    </span>
+                  </div>
+                  <h3 class="text-lg font-extrabold text-white">{{ act.titre }}</h3>
+                  <p class="text-xs text-slate-400">
+                    📅 {{ act.dateEvenement }}
+                    @if (act.lieu) {
+                      • 📍 {{ act.lieu }}
+                    }
+                    • ✍️ {{ act.auteurNom }}
+                  </p>
+                </div>
+
+                @if (v.peutPublier) {
+                  <button
+                    type="button"
+                    (click)="supprimerActivite(act.id)"
+                    [disabled]="suppressionId() === act.id"
+                    class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-rose-300 bg-rose-950/40 hover:bg-rose-900/50 border border-rose-800/40 disabled:opacity-50">
+                    🗑️ {{ i18n.isEn() ? 'Delete' : 'Supprimer' }}
+                  </button>
+                }
+              </div>
+
+              @if (act.description) {
+                <p class="text-sm text-slate-200 whitespace-pre-line leading-relaxed">{{ act.description }}</p>
+              }
+
+              <!-- Galerie Photos -->
+              @if (photosDe(act).length > 0) {
+                <div
+                  class="grid gap-3"
+                  [class]="photosDe(act).length === 1 ? 'grid-cols-1' : photosDe(act).length === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'">
+                  @for (photo of photosDe(act); track photo.id) {
+                    <button
+                      type="button"
+                      (click)="ouvrirPhoto(photo)"
+                      class="group relative overflow-hidden rounded-xl border border-slate-800 bg-slate-950 aspect-video focus:outline-none focus:ring-2 focus:ring-emerald-400">
+                      <img
+                        [src]="photo.url"
+                        [alt]="photo.legende || act.titre"
+                        loading="lazy"
+                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                      @if (photo.legende) {
+                        <span class="absolute inset-x-0 bottom-0 px-2.5 py-1.5 bg-gradient-to-t from-slate-950/90 to-transparent text-[11px] text-slate-100 text-left truncate">
+                          {{ photo.legende }}
+                        </span>
+                      }
+                    </button>
+                  }
+                </div>
+              }
+
+              <!-- Lecteur Vidéos uploadées -->
+              @if (videosDe(act).length > 0) {
+                <div class="space-y-3">
+                  @for (vid of videosDe(act); track vid.id) {
+                    <div class="rounded-xl overflow-hidden border border-slate-800 bg-black">
+                      <video
+                        [src]="vid.url"
+                        controls
+                        playsinline
+                        preload="metadata"
+                        class="w-full max-h-[420px]">
+                      </video>
+                      @if (vid.legende) {
+                        <p class="px-3 py-2 text-xs text-slate-300 bg-slate-950">{{ vid.legende }}</p>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+
+              <!-- Lien vidéo externe (YouTube / Vimeo) -->
+              @if (act.videoExterneUrl) {
+                <a
+                  [href]="act.videoExterneUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600/15 hover:bg-rose-600/25 border border-rose-500/35 text-xs font-bold text-rose-200 transition-colors">
+                  <span>▶️</span>
+                  <span>{{ i18n.isEn() ? 'Watch external video' : 'Regarder la vidéo (lien externe)' }}</span>
+                </a>
+              }
+            </article>
+          }
+        </div>
+      }
+    }
+  </main>
+
+  <!-- Visionneuse Photo Plein Écran (Lightbox) -->
+  @if (photoAgrandie(); as p) {
+    <div
+      class="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-sm flex items-center justify-center p-4"
+      (click)="fermerPhoto()">
+      <div class="max-w-4xl w-full space-y-3" (click)="$event.stopPropagation()">
+        <div class="flex justify-end">
+          <button
+            type="button"
+            (click)="fermerPhoto()"
+            class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white">
+            ✕ {{ i18n.isEn() ? 'Close' : 'Fermer' }}
+          </button>
+        </div>
+        <img
+          [src]="p.url"
+          [alt]="p.legende || p.nomFichier"
+          class="w-full max-h-[80vh] object-contain rounded-2xl border border-slate-800 bg-black" />
+        @if (p.legende) {
+          <p class="text-center text-sm text-slate-200">{{ p.legende }}</p>
+        }
+      </div>
+    </div>
+  }
+</div>

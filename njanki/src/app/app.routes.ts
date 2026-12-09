@@ -28,6 +28,13 @@ export const routes: Routes = [
       )
   },
   {
+    path: 'tontine/:slug',
+    loadComponent: () =>
+      import('./features/tontine-vitrine/tontine-vitrine.component').then(
+        m => m.TontineVitrineComponent
+      )
+  },
+  {
     path: '',
     canActivate: [authGuard],
     loadComponent: () => import('./layout/main-layout/main-layout.component').then(m => m.MainLayoutComponent),

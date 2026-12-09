@@ -52,6 +52,7 @@ export interface Groupe {
   statutsTexte?: string;
   statutsPdfUrl?: string;
   codeInvitation?: string;
+  slug?: string;
   montantCotisationBaseXaf?: number;
   devise: 'XAF';
   nombreMembresMax: number;

@@ -55,6 +55,7 @@ interface BackendGroupeDto {
   frequenceReunion?: FrequenceReunion;
   nombreMembresMax?: number;
   codeInvitation?: string;
+  slug?: string;
   statut?: StatutGroupe;
   premierBureauElu?: boolean;
   approbationManuelle?: boolean;
@@ -1272,6 +1273,7 @@ export class TontineStateService {
             typeSiege: g.typeSiege || 'ROTATIF',
             adresseSiegeFixe: g.adresseSiege,
             codeInvitation: g.codeInvitation,
+            slug: g.slug,
             montantCotisationBaseXaf: g.montantCotisationPrincipale
               ? Number(g.montantCotisationPrincipale)
               : undefined,
@@ -2880,6 +2882,7 @@ export class TontineStateService {
             typeSiege: serverGroup.typeSiege || data.typeSiege,
             adresseSiegeFixe: serverGroup.adresseSiege || data.adresseSiegeFixe,
             codeInvitation: serverGroup.codeInvitation,
+            slug: serverGroup.slug,
             montantCotisationBaseXaf: serverGroup.montantCotisationPrincipale
               ? Number(serverGroup.montantCotisationPrincipale)
               : data.montantPotTourXaf,

@@ -41,6 +41,9 @@ public class Groupe {
     @Column(name = "code_invitation", unique = true, nullable = false, length = 50)
     private String codeInvitation;
 
+    @Column(name = "slug", length = 120)
+    private String slug;
+
     @Column(name = "reglement_interieur", columnDefinition = "TEXT")
     private String reglementInterieur;
 
@@ -185,6 +188,14 @@ public class Groupe {
 
     public void setCodeInvitation(String codeInvitation) {
         this.codeInvitation = codeInvitation;
+    }
+
+    public String getSlug() {
+        return slug;
+    }
+
+    public void setSlug(String slug) {
+        this.slug = slug;
     }
 
     public String getReglementInterieur() {

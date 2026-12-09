@@ -89,6 +89,7 @@ public class GroupeService {
         groupe.setFrequenceReunion(request.frequenceReunion());
         groupe.setNombreMembresMax(request.nombreMembresMax());
         groupe.setCodeInvitation(code);
+        groupe.setSlug(genererSlugUnique(request.nom()));
         groupe.setReglementInterieur(request.reglementInterieur());
         groupe.setStatutsTexte(request.statutsTexte());
         groupe.setApprobationManuelle(Boolean.TRUE.equals(request.approbationManuelle()));
@@ -345,12 +346,28 @@ public class GroupeService {
     }
 
     private String genererCodeInvitation(String nom) {
-        String base = nom.replaceAll("[^a-zA-Z0-9]", "").toUpperCase();
+        String base = nom.replaceAll("[^a-zA-Z0-9]", "").toUpperCase(java.util.Locale.ROOT);
         if (base.length() > 6) {
             base = base.substring(0, 6);
         }
-        String suffix = UUID.randomUUID().toString().substring(0, 4).toUpperCase();
+        String suffix = UUID.randomUUID().toString().substring(0, 4).toUpperCase(java.util.Locale.ROOT);
         return "NJG-" + base + "-" + suffix;
+    }
+
+    private String genererSlugUnique(String nom) {
+        String normalized = java.text.Normalizer.normalize(nom == null ? "tontine" : nom, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{InCombiningDiacriticalMarks}+", "")
+                .toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", "-")
+                .replaceAll("^-+|-+$", "");
+        if (normalized.isEmpty()) {
+            normalized = "tontine";
+        }
+        if (normalized.length() > 45) {
+            normalized = normalized.substring(0, 45).replaceAll("-+$", "");
+        }
+        String suffix = UUID.randomUUID().toString().substring(0, 4).toLowerCase(java.util.Locale.ROOT);
+        return normalized + "-" + suffix;
     }
 
     public GroupeDto toDto(Groupe g) {
@@ -372,6 +389,7 @@ public class GroupeService {
                 g.getStatutsTexte(),
                 g.getStatutsPdfUrl(),
                 g.getReglementPdfUrl(),
+                g.getSlug(),
                 g.getCreatedAt(),
                 g.getUpdatedAt()
         );
