@@ -90,6 +90,7 @@ public class GroupeService {
         groupe.setNombreMembresMax(request.nombreMembresMax());
         groupe.setCodeInvitation(code);
         groupe.setReglementInterieur(request.reglementInterieur());
+        groupe.setStatutsTexte(request.statutsTexte());
         groupe.setApprobationManuelle(Boolean.TRUE.equals(request.approbationManuelle()));
         groupe.setStatut(StatutGroupe.ACTIF);
 
@@ -127,6 +128,9 @@ public class GroupeService {
         groupe.setFrequenceReunion(request.frequenceReunion());
         groupe.setNombreMembresMax(request.nombreMembresMax());
         groupe.setReglementInterieur(request.reglementInterieur());
+        if (request.statutsTexte() != null) {
+            groupe.setStatutsTexte(request.statutsTexte());
+        }
         if (request.approbationManuelle() != null) {
             groupe.setApprobationManuelle(request.approbationManuelle());
         }
@@ -250,6 +254,33 @@ public class GroupeService {
         return toDto(groupeRepository.save(groupe));
     }
 
+    @Transactional
+    public GroupeDto mettreAJourDocumentPdfUrl(UUID groupeId, String typeDocument, String pdfUrl) {
+        Groupe groupe = groupeRepository.findById(groupeId)
+                .orElseThrow(() -> new NotFoundException("Groupe", groupeId));
+        if (GroupeDocumentStorageService.TYPE_STATUTS.equals(typeDocument)) {
+            groupe.setStatutsPdfUrl(pdfUrl);
+        } else {
+            groupe.setReglementPdfUrl(pdfUrl);
+        }
+        return toDto(groupeRepository.save(groupe));
+    }
+
+    @Transactional
+    public GroupeDto mettreAJourDocumentsTexte(UUID groupeId, ModifierDocumentsTexteRequest request) {
+        Groupe groupe = groupeRepository.findById(groupeId)
+                .orElseThrow(() -> new NotFoundException("Groupe", groupeId));
+        if (request.statutsTexte() != null) {
+            String clean = request.statutsTexte().trim();
+            groupe.setStatutsTexte(clean.isEmpty() ? null : clean);
+        }
+        if (request.reglementInterieur() != null) {
+            String clean = request.reglementInterieur().trim();
+            groupe.setReglementInterieur(clean.isEmpty() ? null : clean);
+        }
+        return toDto(groupeRepository.save(groupe));
+    }
+
     public List<GroupeMembreDto> getMembres(UUID groupeId) {
         if (!groupeRepository.existsById(groupeId)) {
             throw new NotFoundException("Groupe", groupeId);
@@ -338,6 +369,9 @@ public class GroupeService {
                 g.getStatut(),
                 g.isApprobationManuelle(),
                 g.getLogoUrl(),
+                g.getStatutsTexte(),
+                g.getStatutsPdfUrl(),
+                g.getReglementPdfUrl(),
                 g.getCreatedAt(),
                 g.getUpdatedAt()
         );

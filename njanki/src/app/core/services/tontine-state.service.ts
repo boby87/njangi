@@ -59,6 +59,10 @@ interface BackendGroupeDto {
   premierBureauElu?: boolean;
   approbationManuelle?: boolean;
   logoUrl?: string;
+  reglementInterieur?: string;
+  statutsTexte?: string;
+  statutsPdfUrl?: string;
+  reglementPdfUrl?: string;
   createdAt?: string;
 }
 
@@ -1279,6 +1283,10 @@ export class TontineStateService {
             premierBureauElu: g.premierBureauElu ?? false,
             approbationManuelle: Boolean(g.approbationManuelle),
             logoUrl: this.resoudreLogoUrl(g.logoUrl),
+            reglementInterieur: g.reglementInterieur || undefined,
+            statutsTexte: g.statutsTexte || undefined,
+            statutsPdfUrl: this.resoudreLogoUrl(g.statutsPdfUrl),
+            reglementPdfUrl: this.resoudreLogoUrl(g.reglementPdfUrl),
             soldeCaisseCashXaf: 0,
             soldeCaisseMobileMoneyXaf: 0,
             dateCreation: g.createdAt ? g.createdAt.substring(0, 10) : '',
@@ -1521,6 +1529,20 @@ export class TontineStateService {
     groupeId: string,
     fichier: File
   ): Observable<{ succes: boolean; logoUrl?: string; message: string }> {
+    if (this.authService.estModeDemo()) {
+      const localUrl = isPlatformBrowser(this.platformId) ? URL.createObjectURL(fichier) : undefined;
+      if (localUrl) {
+        this.groupes.update((list) =>
+          list.map((g) => (g.id === groupeId ? { ...g, logoUrl: localUrl } : g))
+        );
+      }
+      return of({
+        succes: true,
+        logoUrl: localUrl,
+        message: 'Blason de la tontine mis à jour (mode démo).',
+      });
+    }
+
     const formData = new FormData();
     formData.append('fichier', fichier);
 
@@ -1545,6 +1567,118 @@ export class TontineStateService {
         })
       )
     );
+  }
+
+  televerserDocumentGroupe(
+    groupeId: string,
+    type: 'statuts' | 'reglement',
+    fichier: File
+  ): Observable<{ succes: boolean; documentUrl?: string; message: string }> {
+    const libelle = type === 'statuts' ? 'Statuts (PDF)' : 'Règlement intérieur (PDF)';
+    if (this.authService.estModeDemo()) {
+      const localUrl = isPlatformBrowser(this.platformId) ? URL.createObjectURL(fichier) : undefined;
+      if (localUrl) {
+        this.groupes.update((list) =>
+          list.map((g) =>
+            g.id === groupeId
+              ? type === 'statuts'
+                ? { ...g, statutsPdfUrl: localUrl }
+                : { ...g, reglementPdfUrl: localUrl }
+              : g
+          )
+        );
+      }
+      return of({
+        succes: true,
+        documentUrl: localUrl,
+        message: `${libelle} enregistré (mode démo).`,
+      });
+    }
+
+    const formData = new FormData();
+    formData.append('fichier', fichier);
+
+    return this.apiService
+      .postFormData<BackendGroupeDto>(`/groupes/${groupeId}/documents/${type}`, formData)
+      .pipe(
+        map((res) => {
+          const rawUrl = type === 'statuts' ? res?.data?.statutsPdfUrl : res?.data?.reglementPdfUrl;
+          const resolvedUrl = this.resoudreLogoUrl(rawUrl);
+          if (resolvedUrl) {
+            this.groupes.update((list) =>
+              list.map((g) =>
+                g.id === groupeId
+                  ? type === 'statuts'
+                    ? { ...g, statutsPdfUrl: resolvedUrl }
+                    : { ...g, reglementPdfUrl: resolvedUrl }
+                  : g
+              )
+            );
+          }
+          return {
+            succes: true,
+            documentUrl: resolvedUrl,
+            message: res?.message || `${libelle} mis à jour avec succès.`,
+          };
+        }),
+        catchError((err: Error) =>
+          of({
+            succes: false,
+            message: err.message || `Impossible de téléverser le fichier ${libelle} (format PDF, max 5 Mo).`,
+          })
+        )
+      );
+  }
+
+  modifierDocumentsTexteGroupe(
+    groupeId: string,
+    statutsTexte: string,
+    reglementInterieur: string
+  ): Observable<{ succes: boolean; message: string }> {
+    const cleanStatuts = statutsTexte.trim() || undefined;
+    const cleanReglement = reglementInterieur.trim() || undefined;
+
+    if (this.authService.estModeDemo()) {
+      this.groupes.update((list) =>
+        list.map((g) =>
+          g.id === groupeId
+            ? { ...g, statutsTexte: cleanStatuts, reglementInterieur: cleanReglement }
+            : g
+        )
+      );
+      return of({ succes: true, message: 'Statuts et règlement intérieur mis à jour (mode démo).' });
+    }
+
+    return this.apiService
+      .put<BackendGroupeDto>(`/groupes/${groupeId}/documents/texte`, {
+        statutsTexte: cleanStatuts ?? '',
+        reglementInterieur: cleanReglement ?? '',
+      })
+      .pipe(
+        map((res) => {
+          this.groupes.update((list) =>
+            list.map((g) =>
+              g.id === groupeId
+                ? {
+                    ...g,
+                    statutsTexte: res?.data?.statutsTexte || undefined,
+                    reglementInterieur: res?.data?.reglementInterieur || undefined,
+                  }
+                : g
+            )
+          );
+          return {
+            succes: true,
+            message: res?.message || 'Statuts et règlement intérieur enregistrés.',
+          };
+        }),
+        catchError((err: Error) =>
+          of({
+            succes: false,
+            message: err.message || 'Impossible de mettre à jour les textes officiels.',
+          })
+        )
+      );
   }
 
   private resoudreLogoUrl(logoUrl?: string): string | undefined {
@@ -2565,7 +2699,7 @@ export class TontineStateService {
     };
   }
 
-  // Créer un nouveau groupe
+  // Créer un nouveau groupe (avec logo/blason, statuts et règlement intérieur optionnels)
   creerGroupe(data: {
     nom: string;
     description: string;
@@ -2575,9 +2709,25 @@ export class TontineStateService {
     nombreMembresMax: number;
     montantPotTourXaf: number;
     approbationManuelle?: boolean;
+    logoFichier?: File | null;
+    logoPreviewUrl?: string;
+    statutsTexte?: string;
+    reglementInterieur?: string;
+    statutsPdfFichier?: File | null;
+    reglementPdfFichier?: File | null;
   }): string {
     const nouveauId = 'grp-' + Date.now();
     const createur = this.authService.utilisateur();
+    const cleanStatuts = data.statutsTexte?.trim() || undefined;
+    const cleanReglement = data.reglementInterieur?.trim() || undefined;
+    const demoStatutsUrl =
+      this.authService.estModeDemo() && data.statutsPdfFichier && isPlatformBrowser(this.platformId)
+        ? URL.createObjectURL(data.statutsPdfFichier)
+        : undefined;
+    const demoReglementUrl =
+      this.authService.estModeDemo() && data.reglementPdfFichier && isPlatformBrowser(this.platformId)
+        ? URL.createObjectURL(data.reglementPdfFichier)
+        : undefined;
 
     const nouveauGroupe: Groupe = {
       id: nouveauId,
@@ -2594,6 +2744,11 @@ export class TontineStateService {
       statut: 'ACTIF',
       premierBureauElu: false,
       approbationManuelle: Boolean(data.approbationManuelle),
+      logoUrl: data.logoPreviewUrl || undefined,
+      statutsTexte: cleanStatuts,
+      reglementInterieur: cleanReglement,
+      statutsPdfUrl: demoStatutsUrl,
+      reglementPdfUrl: demoReglementUrl,
       soldeCaisseCashXaf: 0,
       soldeCaisseMobileMoneyXaf: 0,
       dateCreation: new Date().toISOString().substring(0, 10),
@@ -2629,6 +2784,10 @@ export class TontineStateService {
       groupeActifId: nouveauId,
     }));
 
+    if (this.authService.estModeDemo()) {
+      return nouveauId;
+    }
+
     this.apiService
       .post<BackendGroupeDto>('/groupes', {
         nom: data.nom,
@@ -2639,41 +2798,62 @@ export class TontineStateService {
         montantCotisationPrincipale: data.montantPotTourXaf,
         frequenceReunion: data.frequenceReunion,
         nombreMembresMax: data.nombreMembresMax,
+        reglementInterieur: cleanReglement ?? null,
+        statutsTexte: cleanStatuts ?? null,
         approbationManuelle: Boolean(data.approbationManuelle),
       })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (res) => {
+      .pipe(
+        switchMap((res) => {
           this.syncError.set(null);
           this.lastSyncedAt.set(new Date().toISOString());
           const serverGroup = res?.data;
           const serverId = serverGroup?.id;
-          if (serverId) {
-            this.groupes.update((list) =>
-              list.map((g) =>
-                g.id === nouveauId
-                  ? {
-                      ...g,
-                      id: serverId,
-                      codeInvitation: serverGroup.codeInvitation || g.codeInvitation,
-                      montantCotisationBaseXaf: serverGroup.montantCotisationPrincipale
-                        ? Number(serverGroup.montantCotisationPrincipale)
-                        : g.montantCotisationBaseXaf,
-                      statut: serverGroup.statut || 'ACTIF',
-                    }
-                  : g
-              )
-            );
-            this.authService.session.update((s) => ({
-              ...s,
-              adhesions: s.adhesions.map((a) =>
-                a.groupeId === nouveauId ? { ...a, groupeId: serverId } : a
-              ),
-              groupeActifId: s.groupeActifId === nouveauId ? serverId : s.groupeActifId,
-            }));
-            this.authService.setGroupeActif(serverId);
+          if (!serverId) {
+            return of(null);
           }
-        },
+
+          this.groupes.update((list) =>
+            list.map((g) =>
+              g.id === nouveauId
+                ? {
+                    ...g,
+                    id: serverId,
+                    codeInvitation: serverGroup.codeInvitation || g.codeInvitation,
+                    montantCotisationBaseXaf: serverGroup.montantCotisationPrincipale
+                      ? Number(serverGroup.montantCotisationPrincipale)
+                      : g.montantCotisationBaseXaf,
+                    statut: serverGroup.statut || 'ACTIF',
+                    statutsTexte: serverGroup.statutsTexte || g.statutsTexte,
+                    reglementInterieur: serverGroup.reglementInterieur || g.reglementInterieur,
+                  }
+                : g
+            )
+          );
+          this.authService.session.update((s) => ({
+            ...s,
+            adhesions: s.adhesions.map((a) =>
+              a.groupeId === nouveauId ? { ...a, groupeId: serverId } : a
+            ),
+            groupeActifId: s.groupeActifId === nouveauId ? serverId : s.groupeActifId,
+          }));
+          this.authService.setGroupeActif(serverId);
+
+          // Envoi automatique des pièces jointes sélectionnées à la création (logo, statuts PDF, règlement PDF)
+          const uploads: Observable<unknown>[] = [];
+          if (data.logoFichier) {
+            uploads.push(this.televerserBlasonGroupe(serverId, data.logoFichier));
+          }
+          if (data.statutsPdfFichier) {
+            uploads.push(this.televerserDocumentGroupe(serverId, 'statuts', data.statutsPdfFichier));
+          }
+          if (data.reglementPdfFichier) {
+            uploads.push(this.televerserDocumentGroupe(serverId, 'reglement', data.reglementPdfFichier));
+          }
+          return uploads.length > 0 ? forkJoin(uploads) : of(null);
+        }),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe({
         error: (err: Error) => {
           this.syncError.set(err.message);
         },

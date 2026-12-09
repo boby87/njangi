@@ -47,6 +47,10 @@ export interface Groupe {
   frequenceReunion: FrequenceReunion;
   jourSeance?: string;
   reglementInterieurUrl?: string;
+  reglementInterieur?: string;
+  reglementPdfUrl?: string;
+  statutsTexte?: string;
+  statutsPdfUrl?: string;
   codeInvitation?: string;
   montantCotisationBaseXaf?: number;
   devise: 'XAF';

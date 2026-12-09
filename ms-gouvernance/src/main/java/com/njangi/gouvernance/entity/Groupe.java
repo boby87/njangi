@@ -44,6 +44,15 @@ public class Groupe {
     @Column(name = "reglement_interieur", columnDefinition = "TEXT")
     private String reglementInterieur;
 
+    @Column(name = "statuts_texte", columnDefinition = "TEXT")
+    private String statutsTexte;
+
+    @Column(name = "statuts_pdf_url", length = 500)
+    private String statutsPdfUrl;
+
+    @Column(name = "reglement_pdf_url", length = 500)
+    private String reglementPdfUrl;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "statut", nullable = false, length = 50)
     private StatutGroupe statut = StatutGroupe.ACTIF;
@@ -208,6 +217,30 @@ public class Groupe {
 
     public void setLogoUrl(String logoUrl) {
         this.logoUrl = logoUrl;
+    }
+
+    public String getStatutsTexte() {
+        return statutsTexte;
+    }
+
+    public void setStatutsTexte(String statutsTexte) {
+        this.statutsTexte = statutsTexte;
+    }
+
+    public String getStatutsPdfUrl() {
+        return statutsPdfUrl;
+    }
+
+    public void setStatutsPdfUrl(String statutsPdfUrl) {
+        this.statutsPdfUrl = statutsPdfUrl;
+    }
+
+    public String getReglementPdfUrl() {
+        return reglementPdfUrl;
+    }
+
+    public void setReglementPdfUrl(String reglementPdfUrl) {
+        this.reglementPdfUrl = reglementPdfUrl;
     }
 
     public LocalDateTime getCreatedAt() {

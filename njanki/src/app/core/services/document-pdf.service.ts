@@ -94,6 +94,24 @@ export class DocumentPdfService {
     );
   }
 
+  telechargerDocumentGroupe(
+    groupeId: string,
+    type: 'statuts' | 'reglement',
+    nomGroupe?: string
+  ): Observable<{ succes: boolean; message: string }> {
+    const slug = (nomGroupe || groupeId.substring(0, 8))
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .substring(0, 32);
+    const filename =
+      type === 'statuts' ? `statuts-${slug || 'tontine'}.pdf` : `reglement-interieur-${slug || 'tontine'}.pdf`;
+    return this.telechargerBlob(
+      `${environment.apiUrl}/groupes/${groupeId}/documents/${type}`,
+      filename
+    );
+  }
+
   chargerJournalAudit(groupeId: string, limit = 50): Observable<AuditLogEntry[]> {
     return this.http
       .get<ApiResponse<AuditLogEntry[]>>(

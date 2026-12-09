@@ -24,7 +24,8 @@ public record CreerGroupeRequest(
         String frequenceReunion,
         Integer nombreMembresMax,
         String reglementInterieur,
-        Boolean approbationManuelle
+        Boolean approbationManuelle,
+        String statutsTexte
 ) {
     public CreerGroupeRequest(
             String nom, String description, UUID createurMembreId, TypeSiege typeSiege,
@@ -33,6 +34,16 @@ public record CreerGroupeRequest(
     ) {
         this(nom, description, createurMembreId, typeSiege, adresseSiege,
                 montantCotisationPrincipale, frequenceReunion, nombreMembresMax,
-                reglementInterieur, Boolean.FALSE);
+                reglementInterieur, Boolean.FALSE, null);
+    }
+
+    public CreerGroupeRequest(
+            String nom, String description, UUID createurMembreId, TypeSiege typeSiege,
+            String adresseSiege, BigDecimal montantCotisationPrincipale, String frequenceReunion,
+            Integer nombreMembresMax, String reglementInterieur, Boolean approbationManuelle
+    ) {
+        this(nom, description, createurMembreId, typeSiege, adresseSiege,
+                montantCotisationPrincipale, frequenceReunion, nombreMembresMax,
+                reglementInterieur, approbationManuelle, null);
     }
 }

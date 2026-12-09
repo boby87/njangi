@@ -15,6 +15,7 @@ import {
   DemandeAdhesionItem,
   TontineStateService,
 } from '@core/services/tontine-state.service';
+import { DocumentPdfService } from '@core/services/document-pdf.service';
 import { I18nService } from '@core/services/i18n.service';
 import { RoleBadgeComponent } from '@shared/ui/role-badge/role-badge.component';
 
@@ -29,6 +30,7 @@ import { RoleBadgeComponent } from '@shared/ui/role-badge/role-badge.component';
 export class GroupeDetailComponent {
   readonly tontineService = inject(TontineStateService);
   readonly i18n = inject(I18nService);
+  private readonly documentPdfService = inject(DocumentPdfService);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -48,9 +50,17 @@ export class GroupeDetailComponent {
     return r === 'PRESIDENT' || r === 'CREATEUR' || r === 'SECRETAIRE';
   });
 
-  readonly ongletActif = signal<'MANDAT' | 'SESSION' | 'MEMBRES'>('MANDAT');
+  readonly ongletActif = signal<'MANDAT' | 'SESSION' | 'MEMBRES' | 'DOCUMENTS'>('MANDAT');
   readonly codeCopie = signal<boolean>(false);
   readonly lienCopie = signal<boolean>(false);
+
+  // Documents officiels (Statuts & Règlement intérieur — PDF + Texte)
+  readonly docUploadType = signal<'statuts' | 'reglement' | null>(null);
+  readonly docDownloadType = signal<'statuts' | 'reglement' | null>(null);
+  readonly editionTextesDocuments = signal<boolean>(false);
+  readonly statutsTexteEdit = signal<string>('');
+  readonly reglementTexteEdit = signal<string>('');
+  readonly textesSaving = signal<boolean>(false);
 
   // Blason personnalisé & demandes d'adhésion en attente
   readonly demandesEnAttente = signal<DemandeAdhesionItem[]>([]);
@@ -176,8 +186,134 @@ export class GroupeDetailComponent {
       });
   }
 
-  setOnglet(onglet: 'MANDAT' | 'SESSION' | 'MEMBRES'): void {
+  setOnglet(onglet: 'MANDAT' | 'SESSION' | 'MEMBRES' | 'DOCUMENTS'): void {
     this.ongletActif.set(onglet);
+  }
+
+  ouvrirEditionTextesDocuments(): void {
+    this.statutsTexteEdit.set(this.groupe().statutsTexte ?? '');
+    this.reglementTexteEdit.set(this.groupe().reglementInterieur ?? '');
+    this.editionTextesDocuments.set(true);
+    this.erreurGroupe.set('');
+    this.messageGroupe.set('');
+  }
+
+  annulerEditionTextesDocuments(): void {
+    this.editionTextesDocuments.set(false);
+  }
+
+  onStatutsTexteEditInput(event: Event): void {
+    this.statutsTexteEdit.set((event.target as HTMLTextAreaElement | null)?.value ?? '');
+  }
+
+  onReglementTexteEditInput(event: Event): void {
+    this.reglementTexteEdit.set((event.target as HTMLTextAreaElement | null)?.value ?? '');
+  }
+
+  enregistrerTextesDocuments(): void {
+    if (this.textesSaving() || !this.peutApprouverMembres()) {
+      return;
+    }
+    this.textesSaving.set(true);
+    this.erreurGroupe.set('');
+    this.messageGroupe.set('');
+
+    this.tontineService
+      .modifierDocumentsTexteGroupe(
+        this.groupe().id,
+        this.statutsTexteEdit(),
+        this.reglementTexteEdit()
+      )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((res) => {
+        this.textesSaving.set(false);
+        if (res.succes) {
+          this.editionTextesDocuments.set(false);
+          this.messageGroupe.set(res.message);
+        } else {
+          this.erreurGroupe.set(res.message);
+        }
+      });
+  }
+
+  onDocumentPdfSelected(type: 'statuts' | 'reglement', event: Event): void {
+    const input = event.target as HTMLInputElement | null;
+    const fichier = input?.files?.[0];
+    if (!fichier || this.docUploadType()) {
+      return;
+    }
+    const isPdf =
+      fichier.type === 'application/pdf' || fichier.name.toLowerCase().endsWith('.pdf');
+    if (!isPdf) {
+      this.erreurGroupe.set(
+        this.i18n.isEn()
+          ? 'Only PDF files (.pdf) are accepted.'
+          : 'Seuls les fichiers PDF (.pdf) sont acceptés.'
+      );
+      if (input) input.value = '';
+      return;
+    }
+    if (fichier.size > 5 * 1024 * 1024) {
+      this.erreurGroupe.set(
+        this.i18n.isEn()
+          ? 'PDF file is too large (max 5 MB).'
+          : 'Document PDF trop volumineux (max 5 Mo).'
+      );
+      if (input) input.value = '';
+      return;
+    }
+
+    this.docUploadType.set(type);
+    this.erreurGroupe.set('');
+    this.messageGroupe.set('');
+
+    this.tontineService
+      .televerserDocumentGroupe(this.groupe().id, type, fichier)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((res) => {
+        this.docUploadType.set(null);
+        if (input) input.value = '';
+        if (res.succes) {
+          this.messageGroupe.set(res.message);
+        } else {
+          this.erreurGroupe.set(res.message);
+        }
+      });
+  }
+
+  telechargerDocumentPdf(type: 'statuts' | 'reglement'): void {
+    if (this.docDownloadType()) {
+      return;
+    }
+    const grp = this.groupe();
+    const url = type === 'statuts' ? grp.statutsPdfUrl : grp.reglementPdfUrl;
+    if (!url) {
+      return;
+    }
+    // En mode démo (blob local), déclencher directement le téléchargement
+    if (url.startsWith('blob:') && isPlatformBrowser(this.platformId)) {
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = type === 'statuts' ? 'statuts-tontine.pdf' : 'reglement-interieur-tontine.pdf';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      return;
+    }
+
+    this.docDownloadType.set(type);
+    this.erreurGroupe.set('');
+    this.documentPdfService
+      .telechargerDocumentGroupe(grp.id, type, grp.nom)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((res) => {
+        this.docDownloadType.set(null);
+        if (res.succes) {
+          this.messageGroupe.set(res.message);
+        } else {
+          this.erreurGroupe.set(res.message);
+        }
+      });
   }
 
   ouvrirFormulaireSession(): void {

@@ -5,12 +5,14 @@ import com.njangi.gouvernance.entity.RoleMembre;
 import com.njangi.gouvernance.entity.StatutMembreGroupe;
 import com.njangi.gouvernance.exception.BusinessException;
 import com.njangi.gouvernance.service.BlasonStorageService;
+import com.njangi.gouvernance.service.GroupeDocumentStorageService;
 import com.njangi.gouvernance.service.GroupeService;
 import com.njangi.gouvernance.service.RbacGouvernanceService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -30,15 +32,18 @@ public class GroupeController {
     private final GroupeService groupeService;
     private final RbacGouvernanceService rbacService;
     private final BlasonStorageService blasonStorageService;
+    private final GroupeDocumentStorageService documentStorageService;
 
     public GroupeController(
             GroupeService groupeService,
             RbacGouvernanceService rbacService,
-            BlasonStorageService blasonStorageService
+            BlasonStorageService blasonStorageService,
+            GroupeDocumentStorageService documentStorageService
     ) {
         this.groupeService = groupeService;
         this.rbacService = rbacService;
         this.blasonStorageService = blasonStorageService;
+        this.documentStorageService = documentStorageService;
     }
 
     @GetMapping
@@ -202,5 +207,50 @@ public class GroupeController {
                 .contentType(MediaType.parseMediaType(blason.contentType()))
                 .cacheControl(CacheControl.maxAge(Duration.ofMinutes(5)).cachePublic())
                 .body(blason.contenu());
+    }
+
+    @PostMapping(value = "/{id}/documents/{type}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Téléverser les Statuts ou le Règlement intérieur au format PDF (max 5 Mo)")
+    public ResponseEntity<ApiResponse<GroupeDto>> televerserDocumentPdf(
+            @PathVariable UUID id,
+            @PathVariable String type,
+            @RequestParam("fichier") MultipartFile fichier,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        rbacService.verifierRole(id, acteurId, RoleMembre.PRESIDENT, RoleMembre.CREATEUR, RoleMembre.SECRETAIRE);
+        String cleanType = documentStorageService.normaliserType(type);
+        try {
+            String url = documentStorageService.enregistrerPdf(id, cleanType, fichier.getBytes());
+            GroupeDto updated = groupeService.mettreAJourDocumentPdfUrl(id, cleanType, url + "?v=" + System.currentTimeMillis());
+            String msg = GroupeDocumentStorageService.TYPE_STATUTS.equals(cleanType)
+                    ? "Statuts (PDF) enregistrés avec succès"
+                    : "Règlement intérieur (PDF) enregistré avec succès";
+            return ResponseEntity.ok(ApiResponse.ok(msg, updated));
+        } catch (IOException e) {
+            throw new BusinessException("Impossible de lire le document PDF envoyé : " + e.getMessage());
+        }
+    }
+
+    @GetMapping("/{id}/documents/{type}")
+    @Operation(summary = "Consulter ou télécharger les Statuts ou le Règlement intérieur (PDF)")
+    public ResponseEntity<byte[]> obtenirDocumentPdf(
+            @PathVariable UUID id,
+            @PathVariable String type) {
+        GroupeDocumentStorageService.DocumentCharge doc = documentStorageService.chargerPdf(id, type);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + doc.nomFichier() + "\"")
+                .cacheControl(CacheControl.noCache())
+                .body(doc.contenu());
+    }
+
+    @PutMapping("/{id}/documents/texte")
+    @Operation(summary = "Mettre à jour le texte des Statuts et/ou du Règlement intérieur (Président / Créateur / Secrétaire)")
+    public ResponseEntity<ApiResponse<GroupeDto>> modifierDocumentsTexte(
+            @PathVariable UUID id,
+            @RequestBody ModifierDocumentsTexteRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        rbacService.verifierRole(id, acteurId, RoleMembre.PRESIDENT, RoleMembre.CREATEUR, RoleMembre.SECRETAIRE);
+        GroupeDto updated = groupeService.mettreAJourDocumentsTexte(id, request);
+        return ResponseEntity.ok(ApiResponse.ok("Statuts et règlement intérieur mis à jour", updated));
     }
 }

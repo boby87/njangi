@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: ms-gouvernance
+  servlet:
+    multipart:
+      max-file-size: 6MB
+      max-request-size: 8MB
   threads:
     virtual:
       enabled: true

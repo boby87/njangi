@@ -21,7 +21,8 @@ public record ModifierGroupeRequest(
         String frequenceReunion,
         Integer nombreMembresMax,
         String reglementInterieur,
-        Boolean approbationManuelle
+        Boolean approbationManuelle,
+        String statutsTexte
 ) {
     public ModifierGroupeRequest(
             String nom, String description, TypeSiege typeSiege, String adresseSiege,
@@ -29,6 +30,15 @@ public record ModifierGroupeRequest(
             Integer nombreMembresMax, String reglementInterieur
     ) {
         this(nom, description, typeSiege, adresseSiege, montantCotisationPrincipale,
-                frequenceReunion, nombreMembresMax, reglementInterieur, null);
+                frequenceReunion, nombreMembresMax, reglementInterieur, null, null);
+    }
+
+    public ModifierGroupeRequest(
+            String nom, String description, TypeSiege typeSiege, String adresseSiege,
+            BigDecimal montantCotisationPrincipale, String frequenceReunion,
+            Integer nombreMembresMax, String reglementInterieur, Boolean approbationManuelle
+    ) {
+        this(nom, description, typeSiege, adresseSiege, montantCotisationPrincipale,
+                frequenceReunion, nombreMembresMax, reglementInterieur, approbationManuelle, null);
     }
 }
