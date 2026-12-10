@@ -389,6 +389,15 @@
         </span>
       }
     </button>
+
+    <button
+      type="button"
+      (click)="setOnglet('IMPORT')"
+      [class.text-emerald-400]="ongletActif() === 'IMPORT'"
+      [class.border-emerald-500]="ongletActif() === 'IMPORT'"
+      class="pb-3 border-b-2 border-transparent transition-colors flex items-center gap-1.5">
+      <span>📥 {{ i18n.isEn() ? 'Excel / CSV Import' : 'Import Excel / CSV' }}</span>
+    </button>
   </div>
 
   <!-- Onglet 1 : Mandat de Bureau -->
@@ -1222,6 +1231,17 @@
         }
       </div>
     </div>
+  }
+
+  <!-- Onglet 6 : Assistant d'Import Excel / CSV (F-31) -->
+  @if (ongletActif() === 'IMPORT') {
+    <app-import-excel-tab
+      [groupeId]="groupe().id"
+      [groupeNom]="groupe().nom"
+      [sessionId]="session()?.id"
+      [membresExistants]="membres()"
+      [peutImporter]="peutGererSession()">
+    </app-import-excel-tab>
   }
 
 </div>

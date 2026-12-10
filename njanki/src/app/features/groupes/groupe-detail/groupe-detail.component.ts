@@ -22,11 +22,12 @@ import { I18nService } from '@core/services/i18n.service';
 import { SondageItem, SondageService } from '@core/services/sondage.service';
 import { FrequenceReunion, TypeSiege } from '@shared/models/groupe.model';
 import { RoleBadgeComponent } from '@shared/ui/role-badge/role-badge.component';
+import { ImportExcelTabComponent } from './import-excel-tab/import-excel-tab.component';
 
 @Component({
   selector: 'app-groupe-detail',
   standalone: true,
-  imports: [CommonModule, RouterLink, RoleBadgeComponent],
+  imports: [CommonModule, RouterLink, RoleBadgeComponent, ImportExcelTabComponent],
   templateUrl: './groupe-detail.component.html',
   styleUrl: './groupe-detail.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -61,7 +62,7 @@ export class GroupeDetailComponent {
     return r === 'PRESIDENT' || r === 'TRESORIER' || r === 'CREATEUR';
   });
 
-  readonly ongletActif = signal<'MANDAT' | 'SESSION' | 'MEMBRES' | 'DOCUMENTS' | 'SONDAGES'>('MANDAT');
+  readonly ongletActif = signal<'MANDAT' | 'SESSION' | 'MEMBRES' | 'DOCUMENTS' | 'SONDAGES' | 'IMPORT'>('MANDAT');
   readonly codeCopie = signal<boolean>(false);
   readonly lienCopie = signal<boolean>(false);
   readonly lienVitrineCopie = signal<boolean>(false);
@@ -285,7 +286,7 @@ export class GroupeDetailComponent {
       });
   }
 
-  setOnglet(onglet: 'MANDAT' | 'SESSION' | 'MEMBRES' | 'DOCUMENTS' | 'SONDAGES'): void {
+  setOnglet(onglet: 'MANDAT' | 'SESSION' | 'MEMBRES' | 'DOCUMENTS' | 'SONDAGES' | 'IMPORT'): void {
     this.ongletActif.set(onglet);
   }
 

@@ -37,6 +37,7 @@ public class FinancesEventPublisher {
     public static final String EVENT_PRET_REMBOURSE = "PRET_REMBOURSE";
     public static final String EVENT_ENCHERE_ADJUGEE = "ENCHERE_ADJUGEE";
     public static final String EVENT_PARTS_MODIFIEES = "PARTS_MODIFIEES";
+    public static final String EVENT_IMPORT_EXCEL_REPRISE = "IMPORT_EXCEL_REPRISE";
 
     private final KafkaTemplate<String, Object> kafkaTemplate;
 
@@ -289,6 +290,16 @@ public class FinancesEventPublisher {
         payload.put("membreNom", membreNom);
         payload.put("nombreParts", nombreParts);
         send(partId.toString(), DomainEvent.of(EVENT_PARTS_MODIFIEES, groupeId, membreId, Collections.unmodifiableMap(payload)));
+    }
+
+    public void publierImportExcelReprise(UUID groupeId, UUID acteurId, int partsImportees,
+                                          int paiementsImportes, int pretsImportes, BigDecimal montantTotalReprisXaf) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("partsImportees", partsImportees);
+        payload.put("paiementsImportes", paiementsImportes);
+        payload.put("pretsImportes", pretsImportes);
+        payload.put("montant", montantTotalReprisXaf);
+        send(groupeId.toString(), DomainEvent.of(EVENT_IMPORT_EXCEL_REPRISE, groupeId, acteurId, Collections.unmodifiableMap(payload)));
     }
 
     private void send(String key, DomainEvent event) {

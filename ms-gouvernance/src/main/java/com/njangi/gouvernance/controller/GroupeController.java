@@ -123,6 +123,21 @@ public class GroupeController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok("Membre ajouté avec succès", dto));
     }
 
+    @PostMapping("/{id}/membres/import-batch")
+    @Operation(summary = "Rattacher en lot des membres importés depuis Excel/CSV à une tontine (Président / Créateur / Secrétaire)")
+    public ResponseEntity<ApiResponse<ImportMembresGroupeResponse>> importerMembresBatch(
+            @PathVariable UUID id,
+            @Valid @RequestBody ImportMembresGroupeRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        rbacService.verifierRole(id, acteurId, RoleMembre.PRESIDENT, RoleMembre.CREATEUR, RoleMembre.SECRETAIRE);
+        ImportMembresGroupeResponse bilan = groupeService.importerMembresBatch(id, request.membres());
+        String msg = String.format(
+                "%d membre(s) ajouté(s), %d mis à jour, %d déjà à jour.",
+                bilan.ajoutes(), bilan.misAJour(), bilan.ignores()
+        );
+        return ResponseEntity.ok(ApiResponse.ok(msg, bilan));
+    }
+
     @PutMapping("/{id}/membres/{membreId}/role")
     @Operation(summary = "Modifier le rôle d'un membre dans une tontine (Président / Créateur)")
     public ResponseEntity<ApiResponse<GroupeMembreDto>> modifierRoleMembre(

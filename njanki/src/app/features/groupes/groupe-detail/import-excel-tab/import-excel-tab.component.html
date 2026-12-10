@@ -1,0 +1,410 @@
+<div class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-6 animate-fade-in">
+
+  <!-- En-tête de l'assistant -->
+  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+    <div>
+      <div class="flex items-center gap-2">
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+          F-31 · Excel &amp; CSV
+        </span>
+        <span class="text-xs text-slate-400">
+          {{ i18n.isEn() ? 'Existing association onboarding' : 'Reprise d’une association existante' }}
+        </span>
+      </div>
+      <h3 class="text-lg font-bold text-white font-heading mt-1.5">
+        {{ i18n.isEn() ? 'Import Members, Contributions & Loans from Excel / CSV' : 'Assistant d’Import Excel / CSV (Pack Complet)' }}
+      </h3>
+      <p class="text-xs text-slate-300 mt-1 max-w-2xl">
+        {{ i18n.isEn()
+          ? 'Migrate an already-running tontine in minutes: members, roles, shares (0.5x/2x), historical payments (Pot, Solidarity, Reserve) and active loans — with line-by-line validation, duplicate protection and SHA-256 audit trace.'
+          : 'Importez en quelques minutes une tontine déjà active : membres, rôles, parts multiples (0,5 / 2 noms), historique des cotisations/paiements (Pot, Secours, Réserve) et prêts en cours — avec contrôle avant import, anti-doublon idempotent et trace d’audit SHA-256.' }}
+      </p>
+    </div>
+  </div>
+
+  @if (!peutImporter()) {
+    <div class="p-4 rounded-xl bg-amber-950/40 border border-amber-500/40 text-xs text-amber-200">
+      {{ i18n.isEn()
+        ? 'Only the President, Creator or Treasurer of this tontine can execute a bulk Excel / CSV import.'
+        : 'Seuls le Président, le Créateur ou le Trésorier de cette tontine peuvent exécuter un import Excel / CSV.' }}
+    </div>
+  } @else {
+
+    <!-- Étape 1 : Téléchargement des modèles pré-formatés -->
+    <div class="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h4 class="text-sm font-bold text-white">
+            1. {{ i18n.isEn() ? 'Download a pre-formatted template' : 'Téléchargez le modèle prêt à remplir' }}
+          </h4>
+          <p class="text-xs text-slate-400 mt-0.5">
+            {{ i18n.isEn()
+              ? 'The Excel (.xlsx) workbook includes 3 pre-configured tabs: Membres, Paiements and Prets.'
+              : 'Le classeur Excel (.xlsx) contient 3 onglets prêts à l’emploi : Membres, Paiements et Prets (avec exemples camerounais & diaspora).' }}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          (click)="telechargerModeleXlsx()"
+          class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors shrink-0 shadow-lg shadow-emerald-950/40">
+          📊 {{ i18n.isEn() ? 'Download Complete Excel (.xlsx)' : 'Télécharger le modèle Excel complet (.xlsx)' }}
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 pt-1 text-xs">
+        <span class="text-slate-400">{{ i18n.isEn() ? 'Or separate CSV templates:' : 'Ou modèles CSV séparés :' }}</span>
+        <button
+          type="button"
+          (click)="telechargerModeleCsv('membres')"
+          class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold transition-colors">
+          CSV Membres &amp; Parts
+        </button>
+        <button
+          type="button"
+          (click)="telechargerModeleCsv('paiements')"
+          class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold transition-colors">
+          CSV Cotisations &amp; Paiements
+        </button>
+        <button
+          type="button"
+          (click)="telechargerModeleCsv('prets')"
+          class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold transition-colors">
+          CSV Prêts en cours
+        </button>
+      </div>
+    </div>
+
+    <!-- Étape 2 : Sélection / Chargement du fichier -->
+    <div class="p-5 rounded-xl bg-slate-950/70 border border-dashed border-emerald-500/40 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h4 class="text-sm font-bold text-white">
+            2. {{ i18n.isEn() ? 'Upload your Excel (.xlsx) or CSV file' : 'Chargez votre fichier Excel (.xlsx) ou CSV' }}
+          </h4>
+          <p class="text-xs text-slate-400 mt-0.5">
+            {{ i18n.isEn()
+              ? 'Nothing is written to the database yet — you will inspect every row first.'
+              : 'Aucune donnée n’est encore enregistrée : vous pourrez contrôler chaque ligne avant de valider.' }}
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <label for="import-cible-csv" class="text-xs text-slate-400">
+            {{ i18n.isEn() ? 'CSV sheet type:' : 'Type CSV :' }}
+          </label>
+          <select
+            id="import-cible-csv"
+            [value]="cibleCsv()"
+            (change)="onCibleCsvChange($event)"
+            class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500">
+            <option value="AUTO">{{ i18n.isEn() ? 'Auto-detect' : 'Auto-détection' }}</option>
+            <option value="membres">{{ i18n.isEn() ? 'Members & Shares' : 'Membres & Parts' }}</option>
+            <option value="paiements">{{ i18n.isEn() ? 'Contributions & Payments' : 'Cotisations & Paiements' }}</option>
+            <option value="prets">{{ i18n.isEn() ? 'Active Loans' : 'Prêts en cours' }}</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <label
+          class="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-emerald-500/40 text-emerald-300 text-xs font-bold cursor-pointer transition-colors inline-flex items-center gap-2">
+          <span>📁 {{ lectureEnCours()
+            ? (i18n.isEn() ? 'Reading file...' : 'Analyse du fichier...')
+            : (i18n.isEn() ? 'Choose an .xlsx or .csv file' : 'Choisir un fichier .xlsx ou .csv') }}</span>
+          <input
+            type="file"
+            accept=".xlsx,.csv,.txt"
+            (change)="onFichierSelectionne($event)"
+            class="sr-only" />
+        </label>
+
+        @if (classeur(); as c) {
+          <span class="text-xs text-slate-300">
+            Fichier chargé : <strong class="text-white">{{ c.nomFichier }}</strong>
+            ({{ c.format }} · {{ c.feuillesDetectees.join(', ') || '1 feuille' }})
+          </span>
+          <button
+            type="button"
+            (click)="reinitialiser()"
+            class="text-xs text-rose-400 hover:text-rose-300 font-semibold">
+            {{ i18n.isEn() ? 'Clear' : 'Effacer' }}
+          </button>
+        }
+      </div>
+
+      @if (erreurFichier()) {
+        <div role="alert" class="p-3 rounded-xl bg-rose-950/60 border border-rose-500/40 text-xs text-rose-200">
+          {{ erreurFichier() }}
+        </div>
+      }
+    </div>
+
+    <!-- Étape 3 : Prévisualisation & Contrôle avant import -->
+    @if (classeur(); as c) {
+      <div class="space-y-4">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="p-3.5 rounded-xl bg-slate-950/80 border border-emerald-500/30">
+            <div class="text-[11px] text-slate-400">{{ i18n.isEn() ? 'Valid members' : 'Membres valides' }}</div>
+            <div class="text-xl font-bold text-emerald-400 mt-0.5">{{ membresValidesCount() }} / {{ c.membres.length }}</div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-950/80 border border-sky-500/30">
+            <div class="text-[11px] text-slate-400">{{ i18n.isEn() ? 'Valid payments' : 'Paiements valides' }}</div>
+            <div class="text-xl font-bold text-sky-400 mt-0.5">{{ paiementsValidesCount() }} / {{ c.paiements.length }}</div>
+            @if (montantPaiementsValidesXaf() > 0) {
+              <div class="text-[11px] text-slate-400 mt-0.5">{{ montantPaiementsValidesXaf() | number }} XAF</div>
+            }
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-950/80 border border-amber-500/30">
+            <div class="text-[11px] text-slate-400">{{ i18n.isEn() ? 'Valid loans' : 'Prêts valides' }}</div>
+            <div class="text-xl font-bold text-amber-400 mt-0.5">{{ pretsValidesCount() }} / {{ c.prets.length }}</div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-950/80 border"
+               [class.border-rose-500/50]="totalErreurs() > 0"
+               [class.border-slate-800]="totalErreurs() === 0">
+            <div class="text-[11px] text-slate-400">{{ i18n.isEn() ? 'Rows with errors' : 'Lignes en erreur' }}</div>
+            <div class="text-xl font-bold mt-0.5"
+                 [class.text-rose-400]="totalErreurs() > 0"
+                 [class.text-emerald-400]="totalErreurs() === 0">
+              {{ totalErreurs() }}
+            </div>
+          </div>
+        </div>
+
+        <!-- Sous-onglets d'aperçu -->
+        <div class="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-2">
+          <button
+            type="button"
+            (click)="apercuOnglet.set('membres')"
+            [class.bg-emerald-600]="apercuOnglet() === 'membres'"
+            [class.text-white]="apercuOnglet() === 'membres'"
+            [class.bg-slate-800]="apercuOnglet() !== 'membres'"
+            [class.text-slate-300]="apercuOnglet() !== 'membres'"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors">
+            Membres &amp; Parts ({{ c.membres.length }})
+          </button>
+          <button
+            type="button"
+            (click)="apercuOnglet.set('paiements')"
+            [class.bg-emerald-600]="apercuOnglet() === 'paiements'"
+            [class.text-white]="apercuOnglet() === 'paiements'"
+            [class.bg-slate-800]="apercuOnglet() !== 'paiements'"
+            [class.text-slate-300]="apercuOnglet() !== 'paiements'"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors">
+            Cotisations &amp; Paiements ({{ c.paiements.length }})
+          </button>
+          <button
+            type="button"
+            (click)="apercuOnglet.set('prets')"
+            [class.bg-emerald-600]="apercuOnglet() === 'prets'"
+            [class.text-white]="apercuOnglet() === 'prets'"
+            [class.bg-slate-800]="apercuOnglet() !== 'prets'"
+            [class.text-slate-300]="apercuOnglet() !== 'prets'"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors">
+            Prêts en cours ({{ c.prets.length }})
+          </button>
+        </div>
+
+        <!-- Tableau d'aperçu Membres -->
+        @if (apercuOnglet() === 'membres') {
+          @if (c.membres.length === 0) {
+            <p class="text-xs text-slate-400 py-3">Aucune ligne détectée dans l’onglet Membres.</p>
+          } @else {
+            <div class="overflow-x-auto rounded-xl border border-slate-800">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-950 text-slate-400 uppercase text-[11px]">
+                  <tr>
+                    <th class="px-3 py-2.5">Ligne</th>
+                    <th class="px-3 py-2.5">Membre</th>
+                    <th class="px-3 py-2.5">Téléphone E.164</th>
+                    <th class="px-3 py-2.5">Rôle</th>
+                    <th class="px-3 py-2.5">Parts</th>
+                    <th class="px-3 py-2.5">Statut</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800">
+                  @for (m of c.membres; track m.ligneIndex) {
+                    <tr [class.bg-rose-950/20]="!m.valide">
+                      <td class="px-3 py-2 text-slate-400">#{{ m.ligneIndex }}</td>
+                      <td class="px-3 py-2 font-semibold text-white">
+                        {{ m.prenom }} {{ m.nom }}
+                        @if (m.email) {
+                          <div class="text-[11px] text-slate-400 font-normal">{{ m.email }}</div>
+                        }
+                      </td>
+                      <td class="px-3 py-2 font-mono text-slate-200">{{ m.telephone || '—' }}</td>
+                      <td class="px-3 py-2 text-slate-200">{{ m.role }}</td>
+                      <td class="px-3 py-2 text-emerald-300 font-bold">{{ m.nombreParts }}</td>
+                      <td class="px-3 py-2">
+                        @if (m.valide) {
+                          <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-bold">✓ Valide</span>
+                        } @else {
+                          <span class="text-rose-300 font-semibold">⚠ {{ m.erreurs.join(' · ') }}</span>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        }
+
+        <!-- Tableau d'aperçu Paiements -->
+        @if (apercuOnglet() === 'paiements') {
+          @if (c.paiements.length === 0) {
+            <p class="text-xs text-slate-400 py-3">Aucune ligne détectée dans l’onglet Paiements.</p>
+          } @else {
+            <div class="overflow-x-auto rounded-xl border border-slate-800">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-950 text-slate-400 uppercase text-[11px]">
+                  <tr>
+                    <th class="px-3 py-2.5">Ligne</th>
+                    <th class="px-3 py-2.5">Téléphone</th>
+                    <th class="px-3 py-2.5">Caisse</th>
+                    <th class="px-3 py-2.5">Montant</th>
+                    <th class="px-3 py-2.5">Mode &amp; Date</th>
+                    <th class="px-3 py-2.5">Statut</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800">
+                  @for (p of c.paiements; track p.ligneIndex) {
+                    <tr [class.bg-rose-950/20]="!p.valide">
+                      <td class="px-3 py-2 text-slate-400">#{{ p.ligneIndex }}</td>
+                      <td class="px-3 py-2 font-mono text-slate-200">{{ p.telephoneMembre || '—' }}</td>
+                      <td class="px-3 py-2 text-slate-200 font-semibold">{{ p.caisse }}</td>
+                      <td class="px-3 py-2 text-emerald-300 font-bold">{{ p.montantXaf | number }} XAF</td>
+                      <td class="px-3 py-2 text-slate-300">{{ p.modePaiement }} · {{ p.datePaiement }}</td>
+                      <td class="px-3 py-2">
+                        @if (p.valide) {
+                          <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-bold">✓ {{ p.statut }}</span>
+                        } @else {
+                          <span class="text-rose-300 font-semibold">⚠ {{ p.erreurs.join(' · ') }}</span>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        }
+
+        <!-- Tableau d'aperçu Prêts -->
+        @if (apercuOnglet() === 'prets') {
+          @if (c.prets.length === 0) {
+            <p class="text-xs text-slate-400 py-3">Aucune ligne détectée dans l’onglet Prêts.</p>
+          } @else {
+            <div class="overflow-x-auto rounded-xl border border-slate-800">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-950 text-slate-400 uppercase text-[11px]">
+                  <tr>
+                    <th class="px-3 py-2.5">Ligne</th>
+                    <th class="px-3 py-2.5">Emprunteur</th>
+                    <th class="px-3 py-2.5">Principal</th>
+                    <th class="px-3 py-2.5">Taux / Durée</th>
+                    <th class="px-3 py-2.5">Déjà remboursé</th>
+                    <th class="px-3 py-2.5">Statut</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800">
+                  @for (pr of c.prets; track pr.ligneIndex) {
+                    <tr [class.bg-rose-950/20]="!pr.valide">
+                      <td class="px-3 py-2 text-slate-400">#{{ pr.ligneIndex }}</td>
+                      <td class="px-3 py-2 text-white font-semibold">
+                        {{ pr.emprunteurNom || pr.telephoneEmprunteur }}
+                        <div class="text-[11px] font-mono text-slate-400 font-normal">{{ pr.telephoneEmprunteur }}</div>
+                      </td>
+                      <td class="px-3 py-2 text-amber-300 font-bold">{{ pr.montantPrincipalXaf | number }} XAF</td>
+                      <td class="px-3 py-2 text-slate-300">{{ pr.tauxInteretMensuel }} % / {{ pr.dureeMois }} mois</td>
+                      <td class="px-3 py-2 text-emerald-300">{{ pr.montantDejaRembourseXaf | number }} XAF</td>
+                      <td class="px-3 py-2">
+                        @if (pr.valide) {
+                          <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-bold">✓ Valide</span>
+                        } @else {
+                          <span class="text-rose-300 font-semibold">⚠ {{ pr.erreurs.join(' · ') }}</span>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        }
+
+        <!-- Action d'exécution de l'import -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800">
+          <p class="text-xs text-slate-400">
+            {{ i18n.isEn()
+              ? 'Idempotent import: invalid rows are skipped, existing accounts are linked without duplicates, and the operation is recorded in the SHA-256 audit log.'
+              : 'Import sécurisé & idempotent : les lignes invalides sont ignorées, les doublons sont protégés et l’opération est tracée dans le journal d’audit SHA-256.' }}
+          </p>
+
+          <button
+            type="button"
+            [disabled]="totalValides() === 0 || importEnCours()"
+            (click)="lancerImportation()"
+            class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold transition-colors shadow-lg shadow-emerald-950/50">
+            {{ importEnCours()
+              ? (i18n.isEn() ? 'Importing into Njangi...' : 'Importation en cours...')
+              : (i18n.isEn()
+                  ? 'Confirm & Import (' + totalValides() + ' valid rows)'
+                  : 'Lancer l’importation (' + totalValides() + ' lignes valides)') }}
+          </button>
+        </div>
+      </div>
+    }
+
+    <!-- Bilan final après importation -->
+    @if (bilan(); as b) {
+      <div
+        role="status"
+        class="p-5 rounded-2xl border space-y-3"
+        [class.bg-emerald-950/40]="b.succes"
+        [class.border-emerald-500/40]="b.succes"
+        [class.bg-rose-950/40]="!b.succes"
+        [class.border-rose-500/40]="!b.succes">
+        <div class="text-sm font-bold"
+             [class.text-emerald-200]="b.succes"
+             [class.text-rose-200]="!b.succes">
+          {{ b.succes ? '✅ ' : '❌ ' }}{{ b.message }}
+        </div>
+
+        @if (b.succes) {
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+            <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800">
+              <div class="text-slate-400">Comptes créés / rattachés</div>
+              <div class="text-white font-bold mt-0.5">{{ b.membresCrees }} / {{ b.membresExistantsRattaches }}</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800">
+              <div class="text-slate-400">Membres ajoutés + Parts</div>
+              <div class="text-emerald-300 font-bold mt-0.5">{{ b.membresAjoutesGroupe }} · {{ b.partsImportees }} parts</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800">
+              <div class="text-slate-400">Paiements repris</div>
+              <div class="text-sky-300 font-bold mt-0.5">
+                {{ b.paiementsImportes }} ({{ b.montantTotalReprisXaf | number }} XAF)
+              </div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800">
+              <div class="text-slate-400">Prêts repris (doublons)</div>
+              <div class="text-amber-300 font-bold mt-0.5">
+                {{ b.pretsImportes }} ({{ b.pretsDoublonsIgnores + b.paiementsDoublonsIgnores }} ignorés)
+              </div>
+            </div>
+          </div>
+        }
+
+        @if (b.avertissements.length > 0) {
+          <div class="p-3 rounded-xl bg-amber-950/40 border border-amber-500/30 space-y-1 text-xs text-amber-200">
+            <div class="font-bold">Points d’attention ({{ b.avertissements.length }}) :</div>
+            @for (w of b.avertissements; track $index) {
+              <div>• {{ w }}</div>
+            }
+          </div>
+        }
+      </div>
+    }
+  }
+</div>

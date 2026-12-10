@@ -115,6 +115,7 @@
 | **F-28** | Tontine aux enchères (« vente de la bouffe ») | P1 | `✅ Fait` | `✅ Fait` | Tables `finances.enchere_pot` & `finances.offre_enchere`, API `/api/v1/cotisations/encheres/**` (ouverture, enchères croissantes horodatées, adjudication nette & reversement intérêt en cassation) & onglet Enchères dans `/njangi-avance` ✅ |
 | **F-29** | Votes & Sondages communautaires + cycle de vie groupe | P1 | `✅ Fait` | `✅ Fait` | Migration `V5__sondages_votes.sql` (`ms-gouvernance`), API `/api/v1/groupes/{id}/sondages/**` (1 vote unique par membre, clôture bureau), édition de réunion, clôture de session & renouvellement de bureau dans `/groupes/:id` ✅ |
 | **F-30** | Lien Vitrine par tontine (`/tontine/:slug`) & Galerie Photos/Vidéos | P1 | `✅ Fait` | `✅ Fait` | Migration `V6__vitrine_et_activites_groupe.sql` (`slug` unique, `activite_groupe`, `media_activite`), stockage sécurisé photos (≤ 5 Mo) & vidéos (≤ 15 Mo) + lien YouTube, publication bureau (`PRESIDENT`/`CREATEUR`/`SECRETAIRE`), visibilité Public/Membres & portail dédié `/tontine/:slug` ✅ |
+| **F-31** | Assistant d'Import Excel (`.xlsx`) & CSV (reprise association existante) | P1 | `✅ Fait` | `✅ Fait` | Endpoints batch idempotents (`POST /api/v1/membres/import-batch`, `POST /api/v1/groupes/{id}/membres/import-batch`, `POST /api/v1/cotisations/import-reprise/{groupeId}` + événement Kafka `IMPORT_EXCEL_REPRISE` dans l'audit SHA-256), générateur/parseur natif `.xlsx` 3 onglets (`Membres`, `Paiements`, `Prets`) & `.csv` dans `/groupes/:id` ✅ |
 
 ---
 

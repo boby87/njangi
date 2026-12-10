@@ -176,6 +176,78 @@ public class GroupeService {
     }
 
     @Transactional
+    public ImportMembresGroupeResponse importerMembresBatch(
+            UUID groupeId,
+            List<ImportMembresGroupeRequest.LigneMembreGroupe> lignes
+    ) {
+        Groupe groupe = groupeRepository.findById(groupeId)
+                .orElseThrow(() -> new NotFoundException("Groupe", groupeId));
+
+        if (lignes == null || lignes.isEmpty()) {
+            return new ImportMembresGroupeResponse(0, 0, 0, 0);
+        }
+
+        int ajoutes = 0;
+        int misAJour = 0;
+        int ignores = 0;
+
+        for (ImportMembresGroupeRequest.LigneMembreGroupe item : lignes) {
+            if (item == null || item.membreId() == null) {
+                ignores++;
+                continue;
+            }
+            RoleMembre roleCible = item.role() != null ? item.role() : RoleMembre.MEMBRE;
+            if (roleCible == RoleMembre.CREATEUR) {
+                roleCible = RoleMembre.MEMBRE;
+            }
+
+            var existantOpt = groupeMembreRepository.findByGroupeIdAndMembreId(groupeId, item.membreId());
+            if (existantOpt.isPresent()) {
+                GroupeMembre existant = existantOpt.get();
+                boolean modifie = false;
+                if (existant.getStatut() != StatutMembreGroupe.ACTIF) {
+                    existant.setStatut(StatutMembreGroupe.ACTIF);
+                    existant.setDateFin(null);
+                    modifie = true;
+                }
+                if (existant.getRole() != roleCible
+                        && existant.getRole() != RoleMembre.CREATEUR
+                        && existant.getRole() != RoleMembre.PRESIDENT) {
+                    existant.setRole(roleCible);
+                    modifie = true;
+                }
+                if (modifie) {
+                    groupeMembreRepository.save(existant);
+                    misAJour++;
+                } else {
+                    ignores++;
+                }
+            } else {
+                GroupeMembre nouveau = new GroupeMembre();
+                nouveau.setGroupeId(groupe.getId());
+                nouveau.setMembreId(item.membreId());
+                nouveau.setRole(roleCible);
+                nouveau.setStatut(StatutMembreGroupe.ACTIF);
+                nouveau.setDateAdhesion(LocalDateTime.now());
+                groupeMembreRepository.save(nouveau);
+                eventPublisher.publierMembreAjoute(groupeId, item.membreId(), roleCible.name());
+                ajoutes++;
+            }
+        }
+
+        // Mettre à jour nombreMembresMax si la tontine importée dépasse le plafond initial
+        long effectifTotal = groupeMembreRepository.countByGroupeIdAndStatut(groupeId, StatutMembreGroupe.ACTIF);
+        if (groupe.getNombreMembresMax() != null && effectifTotal > groupe.getNombreMembresMax()) {
+            groupe.setNombreMembresMax((int) effectifTotal);
+            groupeRepository.save(groupe);
+        }
+
+        log.info("[IMPORT-EXCEL-GOUVERNANCE] Groupe {} : total={}, ajoutes={}, misAJour={}, ignores={}",
+                groupeId, lignes.size(), ajoutes, misAJour, ignores);
+        return new ImportMembresGroupeResponse(lignes.size(), ajoutes, misAJour, ignores);
+    }
+
+    @Transactional
     public GroupeMembreDto rejoindreParCode(String codeInvitation, UUID membreId) {
         Groupe groupe = groupeRepository.findByCodeInvitation(codeInvitation)
                 .orElseThrow(() -> new NotFoundException("Groupe avec le code d'invitation " + codeInvitation + " introuvable"));
