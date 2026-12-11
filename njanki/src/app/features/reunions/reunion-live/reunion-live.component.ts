@@ -14,6 +14,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '@core/services/auth.service';
 import { DocumentPdfService } from '@core/services/document-pdf.service';
 import { I18nService } from '@core/services/i18n.service';
+import {
+  ParamsPartageReunion,
+  ReunionPartageService,
+} from '@core/services/reunion-partage.service';
 import { TontineStateService } from '@core/services/tontine-state.service';
 import { Reunion, StatutPresence } from '@shared/models/reunion.model';
 import { StatusBadgeComponent } from '@shared/ui/status-badge/status-badge.component';
@@ -68,6 +72,7 @@ export class ReunionLiveComponent {
   readonly i18n = inject(I18nService);
   private readonly authService = inject(AuthService);
   private readonly documentPdfService = inject(DocumentPdfService);
+  private readonly partageService = inject(ReunionPartageService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly hasGroupes = this.tontineService.hasGroupes;
@@ -209,8 +214,20 @@ export class ReunionLiveComponent {
   readonly demarrageEnCours = signal<boolean>(false);
   readonly pdfEnCours = signal<boolean>(false);
   readonly showPenaltyModal = signal<boolean>(false);
+  readonly apercuWhatsAppMode = signal<'CONVOCATION' | 'BILAN' | null>(null);
   readonly messageSucces = signal<string>('');
   readonly messageErreur = signal<string>('');
+
+  readonly apercuMessageWhatsApp = computed<string>(() => {
+    const mode = this.apercuWhatsAppMode();
+    const params = this.construireParamsPartage();
+    if (!mode || !params) {
+      return '';
+    }
+    return mode === 'CONVOCATION'
+      ? this.partageService.genererMessageConvocationWhatsApp(params)
+      : this.partageService.genererMessageBilanWhatsApp(params);
+  });
 
   private dernierIdSynchronise = '';
   private presencesChargeesIds = new Set<string>();
@@ -547,6 +564,89 @@ export class ReunionLiveComponent {
 
   ouvrirSanction(): void {
     this.showPenaltyModal.set(true);
+  }
+
+  // ---- F-33 : Partage WhatsApp 1-clic (Convocation / Bilan) & Calendrier .ics ----
+
+  partagerWhatsApp(mode: 'CONVOCATION' | 'BILAN'): void {
+    const params = this.construireParamsPartage();
+    if (!params) {
+      return;
+    }
+    const msg =
+      mode === 'CONVOCATION'
+        ? this.partageService.genererMessageConvocationWhatsApp(params)
+        : this.partageService.genererMessageBilanWhatsApp(params);
+    this.partageService.ouvrirDansWhatsApp(msg);
+    this.messageSucces.set(
+      mode === 'CONVOCATION'
+        ? 'Convocation prête dans WhatsApp.'
+        : 'Bilan de séance prêt dans WhatsApp.'
+    );
+  }
+
+  basculerApercuWhatsApp(mode: 'CONVOCATION' | 'BILAN'): void {
+    this.apercuWhatsAppMode.set(this.apercuWhatsAppMode() === mode ? null : mode);
+  }
+
+  copierMessageWhatsApp(mode: 'CONVOCATION' | 'BILAN'): void {
+    const params = this.construireParamsPartage();
+    if (!params) {
+      return;
+    }
+    const msg =
+      mode === 'CONVOCATION'
+        ? this.partageService.genererMessageConvocationWhatsApp(params)
+        : this.partageService.genererMessageBilanWhatsApp(params);
+    const ok = this.partageService.copierTexte(msg);
+    if (ok) {
+      this.messageSucces.set(
+        mode === 'CONVOCATION'
+          ? 'Message de convocation copié ! Collez-le dans votre groupe WhatsApp.'
+          : 'Message de bilan copié ! Collez-le dans votre groupe WhatsApp.'
+      );
+    } else {
+      this.apercuWhatsAppMode.set(mode);
+    }
+  }
+
+  telechargerCalendrierIcs(): void {
+    const params = this.construireParamsPartage();
+    if (!params) {
+      return;
+    }
+    const filename = this.partageService.telechargerFichierIcs(params);
+    this.messageSucces.set(
+      this.i18n.isEn()
+        ? `Calendar file ${filename} downloaded (Google Calendar / iPhone / Outlook).`
+        : `Fichier calendrier ${filename} téléchargé (Google Calendar / iPhone / Outlook).`
+    );
+  }
+
+  private construireParamsPartage(): ParamsPartageReunion | null {
+    const r = this.reunion();
+    if (!r) {
+      return null;
+    }
+    const g = this.groupe();
+    const pot = this.tontineService.potEnCours();
+    const stats = this.tontineService.statsGroupeActif();
+    const suivante = this.reunionsDuGroupe().find(
+      (item) => item.id !== r.id && item.statut === 'PLANIFIEE'
+    );
+
+    return {
+      groupe: g,
+      reunion: r,
+      ordreDuJour: this.pointsOrdreEdition(),
+      quorum: this.quorumStats(),
+      compteRendu: this.compteRenduTexte() || r.compteRenduRedige,
+      totalCollecteXaf: r.totalCollecteSeanceXaf > 0 ? r.totalCollecteSeanceXaf : stats.totalCollecte,
+      beneficiairePotNom: pot?.beneficiaireNom,
+      prochaineSeanceDate: suivante?.dateReunion,
+      prochaineSeanceLieu: suivante?.lieuAdresse,
+      isEn: this.i18n.isEn(),
+    };
   }
 
   fermerSanction(): void {
