@@ -107,6 +107,18 @@
           </span>
         }
       </button>
+
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="ongletActif() === 'SECOURS'"
+        (click)="choisirOnglet('SECOURS')"
+        class="px-4 py-2.5 rounded-xl text-sm font-semibold border transition-all flex items-center gap-2"
+        [class]="ongletActif() === 'SECOURS'
+          ? 'bg-emerald-600/20 text-emerald-300 border-emerald-500/50'
+          : 'bg-slate-900/60 text-slate-300 border-slate-800 hover:text-white hover:bg-slate-800/70'">
+        <span>🤝 {{ i18n.isEn() ? 'Solidarity Fund (Secours)' : 'Caisse Secours & Aides' }}</span>
+      </button>
     </div>
 
     <!-- =================================================================== -->
@@ -786,6 +798,18 @@
           }
         </div>
       </div>
+    }
+
+    <!-- =================================================================== -->
+    <!-- ONGLET 4 : F-32 CAISSE SECOURS / SOLIDARITÉ (DEMANDES & DÉCAISSEMENTS) -->
+    <!-- =================================================================== -->
+    @if (ongletActif() === 'SECOURS') {
+      <app-secours-tab
+        [groupeId]="groupe().id"
+        [sessionId]="sessionActive()?.id"
+        [membres]="membresDisponibles()"
+        [peutGererBureau]="peutGererBureau()">
+      </app-secours-tab>
     }
   }
 </div>

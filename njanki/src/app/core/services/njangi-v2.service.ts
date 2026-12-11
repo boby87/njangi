@@ -80,6 +80,90 @@ export interface BilanCassation {
 
 export type StatutEnchere = 'OUVERTE' | 'ADJUGEE' | 'ANNULEE';
 
+export type TypeEvenementSecours =
+  | 'DECES_MEMBRE'
+  | 'DECES_PROCHE'
+  | 'NAISSANCE'
+  | 'MARIAGE'
+  | 'HOSPITALISATION'
+  | 'SINISTRE'
+  | 'AUTRE';
+
+export type StatutAideSecours = 'DEMANDEE' | 'APPROUVEE' | 'VERSEE' | 'REJETEE';
+
+export interface AideSecoursItem {
+  id: string;
+  groupeId: string;
+  sessionId?: string | null;
+  beneficiaireId: string;
+  beneficiaireNom: string;
+  typeEvenement: TypeEvenementSecours;
+  typeEvenementLibelle: string;
+  description?: string | null;
+  montantDemandeXaf: number;
+  montantAccordeXaf?: number | null;
+  statut: StatutAideSecours;
+  justificatifUrl?: string | null;
+  modeVersement?: string | null;
+  referenceVersement?: string | null;
+  motifDecision?: string | null;
+  dateEvenement?: string | null;
+  dateApprobation?: string | null;
+  dateVersement?: string | null;
+  createdAt?: string;
+}
+
+export interface BilanCaisseSecours {
+  groupeId: string;
+  totalCollecteSecoursXaf: number;
+  totalAidesVerseesXaf: number;
+  totalAidesEnAttenteXaf: number;
+  soldeDisponibleSecoursXaf: number;
+  nombreDemandesEnAttente: number;
+  nombreAidesApprouvees: number;
+  nombreAidesVersees: number;
+  aides: AideSecoursItem[];
+}
+
+export interface DemanderAideSecoursPayload {
+  groupeId: string;
+  sessionId?: string | null;
+  beneficiaireId: string;
+  beneficiaireNom: string;
+  typeEvenement: TypeEvenementSecours;
+  description?: string | null;
+  montantDemandeXaf: number;
+  dateEvenement?: string | null;
+  justificatifUrl?: string | null;
+}
+
+export interface DeciderAideSecoursPayload {
+  approuvee: boolean;
+  montantAccordeXaf?: number | null;
+  motifDecision?: string | null;
+}
+
+export interface VerserAideSecoursPayload {
+  modeVersement: 'CASH' | 'MTN_MOMO' | 'ORANGE_MONEY' | 'CARTE_BANCAIRE';
+  referenceVersement?: string | null;
+  montantVerseXaf?: number | null;
+  commentaire?: string | null;
+}
+
+export const TYPES_EVENEMENT_SECOURS: ReadonlyArray<{
+  code: TypeEvenementSecours;
+  libelleFr: string;
+  libelleEn: string;
+}> = [
+  { code: 'DECES_MEMBRE', libelleFr: 'Décès d’un membre', libelleEn: 'Member bereavement' },
+  { code: 'DECES_PROCHE', libelleFr: 'Décès d’un proche (parent / conjoint / enfant)', libelleEn: 'Close family bereavement' },
+  { code: 'NAISSANCE', libelleFr: 'Naissance / Baptême', libelleEn: 'Birth / Naming ceremony' },
+  { code: 'MARIAGE', libelleFr: 'Mariage', libelleEn: 'Wedding' },
+  { code: 'HOSPITALISATION', libelleFr: 'Hospitalisation / Maladie grave', libelleEn: 'Hospitalization / Serious illness' },
+  { code: 'SINISTRE', libelleFr: 'Sinistre / Accident', libelleEn: 'Accident / Disaster' },
+  { code: 'AUTRE', libelleFr: 'Autre cas de solidarité', libelleEn: 'Other solidarity support' },
+];
+
 export interface OffreEnchereItem {
   id: string;
   enchereId: string;
@@ -525,5 +609,158 @@ export class NjangiV2Service {
     return this.api
       .put<EncherePotItem>(`/cotisations/encheres/${enchereId}/adjuger`, {})
       .pipe(map((res) => res.data));
+  }
+
+  // =========================================================================
+  // F-32 : CAISSE SECOURS / SOLIDARITÉ (DEMANDES & DÉCAISSEMENTS)
+  // =========================================================================
+
+  private readonly demoAidesSecours = signal<AideSecoursItem[]>([
+    {
+      id: 'sec-demo-1',
+      groupeId: 'grp-1',
+      beneficiaireId: 'u2',
+      beneficiaireNom: 'Clarisse Ngo Bika',
+      typeEvenement: 'NAISSANCE',
+      typeEvenementLibelle: 'Naissance / Baptême',
+      description: 'Naissance de la fille de notre sœur Clarisse à Douala.',
+      montantDemandeXaf: 50000,
+      montantAccordeXaf: 50000,
+      statut: 'VERSEE',
+      modeVersement: 'MTN_MOMO',
+      referenceVersement: 'SEC-2026-001',
+      dateEvenement: '2026-11-12',
+      dateVersement: '2026-11-15T14:30:00',
+    },
+    {
+      id: 'sec-demo-2',
+      groupeId: 'grp-1',
+      beneficiaireId: 'u3',
+      beneficiaireNom: 'Patrick Tchoupo',
+      typeEvenement: 'HOSPITALISATION',
+      typeEvenementLibelle: 'Hospitalisation / Maladie grave',
+      description: 'Hospitalisation suite à intervention chirurgicale (certificat médical joint).',
+      montantDemandeXaf: 75000,
+      montantAccordeXaf: null,
+      statut: 'DEMANDEE',
+      dateEvenement: '2026-12-08',
+    },
+  ]);
+
+  chargerBilanSecours(groupeId: string): Observable<BilanCaisseSecours> {
+    if (this.authService.estModeDemo()) {
+      const aides = this.demoAidesSecours().filter((a) => !groupeId || a.groupeId === groupeId || a.groupeId === 'grp-1');
+      const totalCollecte = 325000;
+      const totalVerse = aides
+        .filter((a) => a.statut === 'VERSEE')
+        .reduce((acc, a) => acc + (a.montantAccordeXaf ?? a.montantDemandeXaf), 0);
+      const totalEnAttente = aides
+        .filter((a) => a.statut === 'DEMANDEE' || a.statut === 'APPROUVEE')
+        .reduce((acc, a) => acc + (a.montantAccordeXaf ?? a.montantDemandeXaf), 0);
+      return of({
+        groupeId,
+        totalCollecteSecoursXaf: totalCollecte,
+        totalAidesVerseesXaf: totalVerse,
+        totalAidesEnAttenteXaf: totalEnAttente,
+        soldeDisponibleSecoursXaf: totalCollecte - totalVerse,
+        nombreDemandesEnAttente: aides.filter((a) => a.statut === 'DEMANDEE').length,
+        nombreAidesApprouvees: aides.filter((a) => a.statut === 'APPROUVEE').length,
+        nombreAidesVersees: aides.filter((a) => a.statut === 'VERSEE').length,
+        aides,
+      });
+    }
+    return this.api
+      .get<BilanCaisseSecours>(`/cotisations/secours/groupe/${groupeId}`)
+      .pipe(map((res) => res.data));
+  }
+
+  demanderAideSecours(payload: DemanderAideSecoursPayload): Observable<AideSecoursItem> {
+    if (this.authService.estModeDemo()) {
+      const meta = TYPES_EVENEMENT_SECOURS.find((t) => t.code === payload.typeEvenement);
+      const created: AideSecoursItem = {
+        id: `sec-${Date.now()}`,
+        groupeId: payload.groupeId,
+        sessionId: payload.sessionId,
+        beneficiaireId: payload.beneficiaireId,
+        beneficiaireNom: payload.beneficiaireNom,
+        typeEvenement: payload.typeEvenement,
+        typeEvenementLibelle: meta?.libelleFr || payload.typeEvenement,
+        description: payload.description || null,
+        montantDemandeXaf: Math.round(payload.montantDemandeXaf),
+        montantAccordeXaf: null,
+        statut: 'DEMANDEE',
+        justificatifUrl: payload.justificatifUrl || null,
+        dateEvenement: payload.dateEvenement || new Date().toISOString().substring(0, 10),
+        createdAt: new Date().toISOString(),
+      };
+      this.demoAidesSecours.update((list) => [created, ...list]);
+      return of(created);
+    }
+    return this.api
+      .post<AideSecoursItem>('/cotisations/secours', payload)
+      .pipe(map((res) => res.data));
+  }
+
+  deciderAideSecours(aideId: string, payload: DeciderAideSecoursPayload): Observable<AideSecoursItem> {
+    if (this.authService.estModeDemo()) {
+      const existing = this.demoAidesSecours().find((a) => a.id === aideId);
+      if (!existing) {
+        return throwError(() => new Error('Demande d’aide introuvable'));
+      }
+      const updated: AideSecoursItem = {
+        ...existing,
+        statut: payload.approuvee ? 'APPROUVEE' : 'REJETEE',
+        montantAccordeXaf: payload.approuvee
+          ? Math.round(payload.montantAccordeXaf ?? existing.montantDemandeXaf)
+          : null,
+        motifDecision: payload.motifDecision || null,
+        dateApprobation: new Date().toISOString(),
+      };
+      this.demoAidesSecours.update((list) => list.map((a) => (a.id === aideId ? updated : a)));
+      return of(updated);
+    }
+    return this.api
+      .put<AideSecoursItem>(`/cotisations/secours/${aideId}/decider`, payload)
+      .pipe(map((res) => res.data));
+  }
+
+  verserAideSecours(aideId: string, payload: VerserAideSecoursPayload): Observable<AideSecoursItem> {
+    if (this.authService.estModeDemo()) {
+      const existing = this.demoAidesSecours().find((a) => a.id === aideId);
+      if (!existing) {
+        return throwError(() => new Error('Demande d’aide introuvable'));
+      }
+      const updated: AideSecoursItem = {
+        ...existing,
+        statut: 'VERSEE',
+        montantAccordeXaf: Math.round(
+          payload.montantVerseXaf ?? existing.montantAccordeXaf ?? existing.montantDemandeXaf
+        ),
+        modeVersement: payload.modeVersement,
+        referenceVersement: payload.referenceVersement || `SEC-${Date.now().toString().slice(-6)}`,
+        motifDecision: payload.commentaire || existing.motifDecision,
+        dateVersement: new Date().toISOString(),
+      };
+      this.demoAidesSecours.update((list) => list.map((a) => (a.id === aideId ? updated : a)));
+      return of(updated);
+    }
+    return this.api
+      .put<AideSecoursItem>(`/cotisations/secours/${aideId}/verser`, payload)
+      .pipe(map((res) => res.data));
+  }
+
+  televerserJustificatifSecours(fichier: File): Observable<{ url: string }> {
+    if (this.authService.estModeDemo()) {
+      return of({ url: `demo-justificatif://${fichier.name}` });
+    }
+    const formData = new FormData();
+    formData.append('fichier', fichier);
+    return this.api
+      .postFormData<{ url?: string; pieceJointeUrl?: string }>('/paiements/preuves/upload', formData)
+      .pipe(
+        map((res) => ({
+          url: res?.data?.url || res?.data?.pieceJointeUrl || '',
+        }))
+      );
   }
 }

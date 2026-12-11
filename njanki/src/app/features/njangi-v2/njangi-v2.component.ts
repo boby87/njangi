@@ -24,8 +24,9 @@ import {
 import { TontineStateService } from '@core/services/tontine-state.service';
 import { AmountBadgeComponent } from '@shared/ui/amount-badge/amount-badge.component';
 import { RoleBadgeComponent } from '@shared/ui/role-badge/role-badge.component';
+import { SecoursTabComponent } from './secours-tab/secours-tab.component';
 
-export type OngletNjangiV2 = 'PRETS' | 'PARTS' | 'ENCHERES';
+export type OngletNjangiV2 = 'PRETS' | 'PARTS' | 'ENCHERES' | 'SECOURS';
 
 export interface MembreOption {
   id: string;
@@ -35,7 +36,7 @@ export interface MembreOption {
 @Component({
   selector: 'app-njangi-v2',
   standalone: true,
-  imports: [CommonModule, RouterLink, AmountBadgeComponent, RoleBadgeComponent],
+  imports: [CommonModule, RouterLink, AmountBadgeComponent, RoleBadgeComponent, SecoursTabComponent],
   templateUrl: './njangi-v2.component.html',
   styleUrl: './njangi-v2.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

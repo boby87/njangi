@@ -70,6 +70,18 @@ export class DocumentPdfService {
     );
   }
 
+  telechargerBonSecoursPdf(
+    aideId: string,
+    reference?: string | null
+  ): Observable<{ succes: boolean; message: string }> {
+    const suffix = reference || aideId.substring(0, 8);
+    const filename = `bon-secours-${suffix}.pdf`;
+    return this.telechargerBlob(
+      `${environment.apiUrl}/cotisations/secours/${aideId}/recu-pdf`,
+      filename
+    );
+  }
+
   telechargerBilanPdf(
     groupeId: string,
     sessionId?: string

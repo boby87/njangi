@@ -38,6 +38,10 @@ public class FinancesEventPublisher {
     public static final String EVENT_ENCHERE_ADJUGEE = "ENCHERE_ADJUGEE";
     public static final String EVENT_PARTS_MODIFIEES = "PARTS_MODIFIEES";
     public static final String EVENT_IMPORT_EXCEL_REPRISE = "IMPORT_EXCEL_REPRISE";
+    public static final String EVENT_AIDE_SECOURS_DEMANDEE = "AIDE_SECOURS_DEMANDEE";
+    public static final String EVENT_AIDE_SECOURS_APPROUVEE = "AIDE_SECOURS_APPROUVEE";
+    public static final String EVENT_AIDE_SECOURS_REJETEE = "AIDE_SECOURS_REJETEE";
+    public static final String EVENT_AIDE_SECOURS_VERSEE = "AIDE_SECOURS_VERSEE";
 
     private final KafkaTemplate<String, Object> kafkaTemplate;
 
@@ -300,6 +304,21 @@ public class FinancesEventPublisher {
         payload.put("pretsImportes", pretsImportes);
         payload.put("montant", montantTotalReprisXaf);
         send(groupeId.toString(), DomainEvent.of(EVENT_IMPORT_EXCEL_REPRISE, groupeId, acteurId, Collections.unmodifiableMap(payload)));
+    }
+
+    public void publierAideSecours(String eventType, UUID aideId, UUID groupeId, UUID beneficiaireId,
+                                   String beneficiaireNom, String typeEvenement, BigDecimal montantXaf,
+                                   String reference) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("aideId", aideId.toString());
+        payload.put("membreId", beneficiaireId.toString());
+        payload.put("beneficiaireNom", beneficiaireNom);
+        payload.put("typeEvenement", typeEvenement);
+        payload.put("montant", montantXaf);
+        if (reference != null && !reference.isBlank()) {
+            payload.put("reference", reference);
+        }
+        send(aideId.toString(), DomainEvent.of(eventType, groupeId, beneficiaireId, Collections.unmodifiableMap(payload)));
     }
 
     private void send(String key, DomainEvent event) {

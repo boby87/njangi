@@ -1,0 +1,402 @@
+<div class="space-y-6 animate-fade-in">
+
+  <!-- KPIs Solde Caisse Secours / Solidarité -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+    <div class="p-4 rounded-2xl bg-slate-900/75 border border-emerald-500/30">
+      <p class="text-xs text-slate-400">
+        {{ i18n.isEn() ? 'Available Solidarity Balance' : 'Solde disponible Caisse Secours' }}
+      </p>
+      <p
+        class="text-2xl font-extrabold mt-1"
+        [class.text-emerald-400]="(bilan()?.soldeDisponibleSecoursXaf ?? 0) >= 0"
+        [class.text-rose-400]="(bilan()?.soldeDisponibleSecoursXaf ?? 0) < 0">
+        {{ (bilan()?.soldeDisponibleSecoursXaf ?? 0).toLocaleString('fr-FR') }} XAF
+      </p>
+    </div>
+
+    <div class="p-4 rounded-2xl bg-slate-900/75 border border-slate-800">
+      <p class="text-xs text-slate-400">
+        {{ i18n.isEn() ? 'Total Collected (Secours)' : 'Total cotisé (Caisse Secours)' }}
+      </p>
+      <p class="text-xl font-bold text-white mt-1">
+        {{ (bilan()?.totalCollecteSecoursXaf ?? 0).toLocaleString('fr-FR') }} XAF
+      </p>
+    </div>
+
+    <div class="p-4 rounded-2xl bg-slate-900/75 border border-slate-800">
+      <p class="text-xs text-slate-400">
+        {{ i18n.isEn() ? 'Total Aid Disbursed' : 'Total aides déjà versées' }}
+      </p>
+      <p class="text-xl font-bold text-sky-300 mt-1">
+        {{ (bilan()?.totalAidesVerseesXaf ?? 0).toLocaleString('fr-FR') }} XAF
+      </p>
+      <p class="text-[11px] text-slate-400 mt-0.5">
+        {{ bilan()?.nombreAidesVersees ?? 0 }} {{ i18n.isEn() ? 'disbursement(s)' : 'décaissement(s)' }}
+      </p>
+    </div>
+
+    <div class="p-4 rounded-2xl bg-slate-900/75 border border-amber-500/30">
+      <p class="text-xs text-slate-400">
+        {{ i18n.isEn() ? 'Pending / Approved Requests' : 'Demandes en cours' }}
+      </p>
+      <p class="text-xl font-bold text-amber-300 mt-1">
+        {{ (bilan()?.nombreDemandesEnAttente ?? 0) + (bilan()?.nombreAidesApprouvees ?? 0) }}
+      </p>
+      <p class="text-[11px] text-slate-400 mt-0.5">
+        {{ (bilan()?.totalAidesEnAttenteXaf ?? 0).toLocaleString('fr-FR') }} XAF
+      </p>
+    </div>
+  </div>
+
+  <!-- Feedback inline -->
+  @if (messageSucces()) {
+    <div role="status" class="p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 text-xs font-medium flex items-center justify-between">
+      <span>✓ {{ messageSucces() }}</span>
+      <button type="button" (click)="messageSucces.set('')" class="font-bold px-2">×</button>
+    </div>
+  }
+  @if (messageErreur()) {
+    <div role="alert" class="p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-200 text-xs font-medium flex items-center justify-between">
+      <span>✕ {{ messageErreur() }}</span>
+      <button type="button" (click)="messageErreur.set('')" class="font-bold px-2">×</button>
+    </div>
+  }
+
+  <!-- Action principale : Déclarer un événement / Demander une aide -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-slate-900/70 border border-slate-800">
+    <div>
+      <h2 class="text-base font-bold text-white font-heading">
+        🤝 {{ i18n.isEn() ? 'Solidarity & Assistance Disbursements (F-32)' : 'Demandes & Décaissements Caisse Secours (F-32)' }}
+      </h2>
+      <p class="text-xs text-slate-400 mt-0.5">
+        {{ i18n.isEn()
+          ? 'Declare an event (bereavement, birth, wedding, hospitalization), attach proof, approve as board and disburse with a SHA-256 PDF voucher.'
+          : 'Déclarez un cas social (décès, naissance, mariage, hospitalisation), joignez un justificatif, validez en bureau et décaissez avec bon PDF SHA-256.' }}
+      </p>
+    </div>
+    <button
+      type="button"
+      (click)="basculerFormDemande()"
+      class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors shrink-0">
+      {{ afficherFormDemande()
+        ? (i18n.isEn() ? 'Close form' : 'Fermer le formulaire')
+        : (i18n.isEn() ? '+ Request Solidarity Aid' : '+ Déclarer un cas / Demander une aide') }}
+    </button>
+  </div>
+
+  <!-- Formulaire Signal Form : Nouvelle demande d'aide secours -->
+  @if (afficherFormDemande()) {
+    <section class="p-6 rounded-2xl bg-slate-900/90 border border-emerald-500/40 space-y-4 shadow-xl">
+      <h3 class="text-sm font-bold text-white border-b border-slate-800 pb-2.5">
+        {{ i18n.isEn() ? 'New Solidarity Aid Request' : 'Nouvelle demande d’aide sur la Caisse Secours' }}
+      </h3>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div>
+          <label for="sec-benef" class="block text-xs font-semibold text-slate-300 mb-1">
+            {{ i18n.isEn() ? 'Beneficiary member *' : 'Membre bénéficiaire *' }}
+          </label>
+          <select
+            id="sec-benef"
+            [value]="beneficiaireId()"
+            (change)="onBeneficiaireChange($event)"
+            class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500">
+            @for (m of membres(); track m.id) {
+              <option [value]="m.id">{{ m.nomComplet }}</option>
+            }
+          </select>
+        </div>
+
+        <div>
+          <label for="sec-type" class="block text-xs font-semibold text-slate-300 mb-1">
+            {{ i18n.isEn() ? 'Event type *' : 'Nature de l’événement *' }}
+          </label>
+          <select
+            id="sec-type"
+            [value]="typeEvenement()"
+            (change)="onTypeEvenementChange($event)"
+            class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500">
+            @for (t of typesEvenement; track t.code) {
+              <option [value]="t.code">{{ i18n.isEn() ? t.libelleEn : t.libelleFr }}</option>
+            }
+          </select>
+        </div>
+
+        <div>
+          <label for="sec-montant" class="block text-xs font-semibold text-slate-300 mb-1">
+            {{ i18n.isEn() ? 'Requested amount (XAF) *' : 'Montant demandé (XAF) *' }}
+          </label>
+          <input
+            id="sec-montant"
+            type="number"
+            min="1000"
+            step="500"
+            [value]="montantDemandeStr()"
+            (input)="onMontantDemandeInput($event)"
+            class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+
+        <div>
+          <label for="sec-date" class="block text-xs font-semibold text-slate-300 mb-1">
+            {{ i18n.isEn() ? 'Event date' : 'Date de l’événement' }}
+          </label>
+          <input
+            id="sec-date"
+            type="date"
+            [value]="dateEvenement()"
+            (input)="onDateEvenementInput($event)"
+            class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+      </div>
+
+      <div>
+        <label for="sec-desc" class="block text-xs font-semibold text-slate-300 mb-1">
+          {{ i18n.isEn() ? 'Circumstances / details' : 'Circonstances & précisions' }}
+        </label>
+        <textarea
+          id="sec-desc"
+          rows="3"
+          [value]="description()"
+          (input)="onDescriptionInput($event)"
+          placeholder="Ex. Décès du père du membre, cérémonie prévue samedi à Bafoussam..."
+          class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"></textarea>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 cursor-pointer transition-colors">
+            <span>📎 {{ uploadEnCours()
+              ? (i18n.isEn() ? 'Uploading...' : 'Envoi...')
+              : (i18n.isEn() ? 'Attach proof (JPEG/PNG/PDF ≤ 5 MB)' : 'Joindre un justificatif (Photo/PDF ≤ 5 Mo)') }}</span>
+            <input type="file" accept="image/*,.pdf" (change)="onJustificatifSelected($event)" class="sr-only" />
+          </label>
+          @if (justificatifNom()) {
+            <span class="text-xs text-emerald-300 font-semibold">✓ {{ justificatifNom() }}</span>
+          }
+        </div>
+
+        <button
+          type="button"
+          [disabled]="!formDemandeValide() || actionEnCours() || uploadEnCours()"
+          (click)="soumettreDemande()"
+          class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold transition-colors">
+          {{ actionEnCours()
+            ? (i18n.isEn() ? 'Submitting...' : 'Envoi...')
+            : (i18n.isEn() ? 'Submit Aid Request' : 'Soumettre la demande au bureau') }}
+        </button>
+      </div>
+    </section>
+  }
+
+  <!-- Liste des demandes & décaissements Caisse Secours -->
+  @if (aides().length === 0) {
+    <div class="p-8 rounded-2xl bg-slate-900/70 border border-slate-800 text-center space-y-2">
+      <p class="text-sm font-semibold text-white">
+        {{ i18n.isEn() ? 'No solidarity aid request yet' : 'Aucune demande d’aide secours enregistrée' }}
+      </p>
+      <p class="text-xs text-slate-400">
+        {{ i18n.isEn()
+          ? 'Use the button above whenever a member needs assistance from the Solidarity fund.'
+          : 'Utilisez le bouton ci-dessus lorsqu’un membre a besoin d’une assistance de la Caisse Secours.' }}
+      </p>
+    </div>
+  } @else {
+    <div class="space-y-4">
+      @for (aide of aides(); track aide.id) {
+        <article class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-3">
+          <div class="flex flex-col md:flex-row md:items-start justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span
+                  class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border"
+                  [class.bg-amber-500/20]="aide.statut === 'DEMANDEE'"
+                  [class.text-amber-300]="aide.statut === 'DEMANDEE'"
+                  [class.border-amber-500/40]="aide.statut === 'DEMANDEE'"
+                  [class.bg-sky-500/20]="aide.statut === 'APPROUVEE'"
+                  [class.text-sky-300]="aide.statut === 'APPROUVEE'"
+                  [class.border-sky-500/40]="aide.statut === 'APPROUVEE'"
+                  [class.bg-emerald-500/20]="aide.statut === 'VERSEE'"
+                  [class.text-emerald-300]="aide.statut === 'VERSEE'"
+                  [class.border-emerald-500/40]="aide.statut === 'VERSEE'"
+                  [class.bg-rose-500/20]="aide.statut === 'REJETEE'"
+                  [class.text-rose-300]="aide.statut === 'REJETEE'"
+                  [class.border-rose-500/40]="aide.statut === 'REJETEE'">
+                  {{ aide.statut }}
+                </span>
+                <span class="text-xs font-bold text-emerald-300">{{ aide.typeEvenementLibelle }}</span>
+                @if (aide.dateEvenement) {
+                  <span class="text-xs text-slate-400">· {{ aide.dateEvenement }}</span>
+                }
+              </div>
+
+              <h3 class="text-base font-bold text-white">{{ aide.beneficiaireNom }}</h3>
+
+              @if (aide.description) {
+                <p class="text-xs text-slate-300 leading-relaxed">{{ aide.description }}</p>
+              }
+
+              <div class="flex flex-wrap items-center gap-3 pt-1 text-xs text-slate-400">
+                <span>Demandé : <strong class="text-white">{{ aide.montantDemandeXaf.toLocaleString('fr-FR') }} XAF</strong></span>
+                @if (aide.montantAccordeXaf) {
+                  <span>Accordé / Versé : <strong class="text-emerald-400">{{ aide.montantAccordeXaf.toLocaleString('fr-FR') }} XAF</strong></span>
+                }
+                @if (aide.modeVersement) {
+                  <span>Mode : <strong class="text-slate-200">{{ aide.modeVersement }}</strong></span>
+                }
+                @if (aide.referenceVersement) {
+                  <span class="font-mono text-amber-300">Réf. {{ aide.referenceVersement }}</span>
+                }
+              </div>
+
+              @if (aide.motifDecision) {
+                <p class="text-xs text-amber-200/90 italic pt-0.5">Note bureau : {{ aide.motifDecision }}</p>
+              }
+            </div>
+
+            <!-- Boutons d'action selon statut & rôle -->
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              @if (peutGererBureau() && aide.statut === 'DEMANDEE') {
+                <button
+                  type="button"
+                  (click)="ouvrirDecision(aide, true)"
+                  class="px-3 py-1.5 rounded-xl bg-sky-600/20 hover:bg-sky-600 text-sky-300 hover:text-white border border-sky-500/40 text-xs font-bold transition-colors">
+                  ✓ Approuver
+                </button>
+                <button
+                  type="button"
+                  (click)="ouvrirDecision(aide, false)"
+                  class="px-3 py-1.5 rounded-xl bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/40 text-xs font-bold transition-colors">
+                  ✕ Rejeter
+                </button>
+              }
+
+              @if (peutGererBureau() && (aide.statut === 'DEMANDEE' || aide.statut === 'APPROUVEE')) {
+                <button
+                  type="button"
+                  (click)="ouvrirVersement(aide)"
+                  class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors">
+                  💸 Décaisser l’aide
+                </button>
+              }
+
+              @if (aide.statut === 'VERSEE') {
+                <button
+                  type="button"
+                  [disabled]="pdfEnCoursId() === aide.id"
+                  (click)="telechargerBonPdf(aide)"
+                  class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition-colors">
+                  📄 {{ pdfEnCoursId() === aide.id ? 'PDF...' : 'Bon PDF SHA-256' }}
+                </button>
+              }
+            </div>
+          </div>
+
+          <!-- Panneau inline : Décision Bureau -->
+          @if (aideDecisionId() === aide.id) {
+            <div class="p-4 rounded-xl bg-slate-950/80 border border-sky-500/40 space-y-3">
+              <div class="text-xs font-bold text-white">
+                {{ decisionApprouvee() ? 'Approuver la demande d’aide secours' : 'Rejeter la demande d’aide secours' }}
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                @if (decisionApprouvee()) {
+                  <div>
+                    <label class="block text-[11px] text-slate-400 mb-1">Montant accordé (XAF)</label>
+                    <input
+                      type="number"
+                      min="1000"
+                      step="500"
+                      [value]="decisionMontantStr()"
+                      (input)="onDecisionMontantInput($event)"
+                      class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" />
+                  </div>
+                }
+                <div [class.md:col-span-2]="!decisionApprouvee()">
+                  <label class="block text-[11px] text-slate-400 mb-1">Motif / Note du bureau</label>
+                  <input
+                    type="text"
+                    [value]="decisionMotif()"
+                    (input)="onDecisionMotifInput($event)"
+                    placeholder="Ex. Conforme au barème du règlement intérieur"
+                    class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" />
+                </div>
+              </div>
+              <div class="flex justify-end gap-2">
+                <button type="button" (click)="annulerDecision()" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs text-slate-300">Annuler</button>
+                <button
+                  type="button"
+                  [disabled]="actionEnCours()"
+                  (click)="confirmerDecision(aide)"
+                  [class.bg-sky-600]="decisionApprouvee()"
+                  [class.bg-rose-600]="!decisionApprouvee()"
+                  class="px-4 py-1.5 rounded-lg text-xs font-bold text-white disabled:opacity-50">
+                  {{ decisionApprouvee() ? 'Confirmer l’approbation' : 'Confirmer le rejet' }}
+                </button>
+              </div>
+            </div>
+          }
+
+          <!-- Panneau inline : Décaissement Trésorier -->
+          @if (aideVersementId() === aide.id) {
+            <div class="p-4 rounded-xl bg-slate-950/80 border border-emerald-500/40 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-bold text-emerald-300">💸 Enregistrer le décaissement officiel</span>
+                @if (bilan() && +versementMontantStr() > bilan()!.soldeDisponibleSecoursXaf) {
+                  <span class="text-[11px] font-bold text-amber-300">
+                    ⚠ Dépasse le solde Secours disponible ({{ bilan()!.soldeDisponibleSecoursXaf.toLocaleString('fr-FR') }} XAF)
+                  </span>
+                }
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-[11px] text-slate-400 mb-1">Mode de versement</label>
+                  <select
+                    [value]="versementMode()"
+                    (change)="onVersementModeChange($event)"
+                    class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white">
+                    <option value="CASH">Espèces (Cash)</option>
+                    <option value="MTN_MOMO">MTN Mobile Money</option>
+                    <option value="ORANGE_MONEY">Orange Money</option>
+                    <option value="CARTE_BANCAIRE">Virement / Diaspora</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label class="block text-[11px] text-slate-400 mb-1">Montant décaissé (XAF)</label>
+                  <input
+                    type="number"
+                    min="1000"
+                    step="500"
+                    [value]="versementMontantStr()"
+                    (input)="onVersementMontantInput($event)"
+                    class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" />
+                </div>
+
+                <div>
+                  <label class="block text-[11px] text-slate-400 mb-1">Référence (MoMo / Reçu)</label>
+                  <input
+                    type="text"
+                    [value]="versementReference()"
+                    (input)="onVersementReferenceInput($event)"
+                    placeholder="Auto-générée si vide"
+                    class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" />
+                </div>
+              </div>
+
+              <div class="flex justify-end gap-2">
+                <button type="button" (click)="annulerVersement()" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs text-slate-300">Annuler</button>
+                <button
+                  type="button"
+                  [disabled]="actionEnCours()"
+                  (click)="confirmerVersement(aide)"
+                  class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white disabled:opacity-50">
+                  {{ actionEnCours() ? 'Décaissement...' : 'Confirmer le décaissement' }}
+                </button>
+              </div>
+            </div>
+          }
+        </article>
+      }
+    </div>
+  }
+</div>
