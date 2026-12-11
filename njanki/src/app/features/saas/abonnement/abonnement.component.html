@@ -1,0 +1,358 @@
+<div class="space-y-6 pb-20 animate-fade-in">
+
+  @if (!hasGroupes()) {
+    <div class="p-8 rounded-2xl bg-slate-900/80 border border-slate-800 text-center space-y-3">
+      <h2 class="text-xl font-bold text-white font-heading">
+        {{ i18n.isEn() ? 'No active tontine selected' : 'Aucune tontine active sélectionnée' }}
+      </h2>
+      <p class="text-sm text-slate-300 max-w-lg mx-auto">
+        {{ i18n.isEn()
+          ? 'Create your first tontine to manage its SaaS plan and invoices.'
+          : 'Créez ou rejoignez une tontine pour gérer son forfait SaaS et consulter ses factures.' }}
+      </p>
+      <a
+        routerLink="/groupes/creer"
+        class="inline-block px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors">
+        {{ i18n.t('sidebar.createGroup') }}
+      </a>
+    </div>
+  } @else {
+
+    <!-- En-tête Forfait Actif du Groupe -->
+    <div class="p-6 rounded-2xl bg-gradient-to-r from-emerald-950/75 via-slate-900 to-slate-900 border border-emerald-600/40 shadow-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      <div class="space-y-1.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/40">
+            💎 {{ i18n.isEn() ? 'SaaS Plan' : 'Forfait SaaS' }} — {{ groupe().nom }}
+          </span>
+          @if (abonnement(); as abo) {
+            <span
+              class="px-2.5 py-0.5 rounded-full text-xs font-bold border"
+              [class.bg-emerald-500/20]="abo.statut === 'ACTIF'"
+              [class.text-emerald-300]="abo.statut === 'ACTIF'"
+              [class.border-emerald-500/40]="abo.statut === 'ACTIF'"
+              [class.bg-sky-500/20]="abo.statut === 'ESSAI'"
+              [class.text-sky-300]="abo.statut === 'ESSAI'"
+              [class.border-sky-500/40]="abo.statut === 'ESSAI'"
+              [class.bg-amber-500/20]="abo.statut === 'EN_ATTENTE_PAIEMENT'"
+              [class.text-amber-300]="abo.statut === 'EN_ATTENTE_PAIEMENT'"
+              [class.border-amber-500/40]="abo.statut === 'EN_ATTENTE_PAIEMENT'"
+              [class.bg-rose-500/20]="abo.statut === 'SUSPENDU' || abo.statut === 'EXPIRE'"
+              [class.text-rose-300]="abo.statut === 'SUSPENDU' || abo.statut === 'EXPIRE'"
+              [class.border-rose-500/40]="abo.statut === 'SUSPENDU' || abo.statut === 'EXPIRE'">
+              {{ abo.statut }}
+            </span>
+          }
+        </div>
+        <h1 class="text-2xl font-bold text-white font-heading">
+          {{ abonnement()?.planLibelle || 'Découverte' }}
+          @if (abonnement()?.prixXaf) {
+            <span class="text-base font-normal text-emerald-300">
+              · {{ abonnement()?.prixXaf | number }} XAF / {{ abonnement()?.cycle === 'ANNUEL' ? 'an' : 'mois' }}
+            </span>
+          }
+        </h1>
+        <p class="text-xs text-slate-300">
+          @if (abonnement()?.dateFin) {
+            {{ i18n.isEn() ? 'Valid until:' : 'Échéance :' }}
+            <strong class="text-white">{{ abonnement()?.dateFin | date:'dd/MM/yyyy' }}</strong>
+          } @else {
+            {{ i18n.isEn() ? 'Free plan without time limit (up to 15 members).' : 'Forfait gratuit sans limite de durée (jusqu’à 15 membres).' }}
+          }
+        </p>
+      </div>
+
+      <!-- Quota membres -->
+      <div class="w-full lg:w-72 p-4 rounded-xl bg-slate-950/75 border border-slate-800 space-y-2">
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-slate-400">{{ i18n.isEn() ? 'Active members quota' : 'Quota membres actifs' }}</span>
+          <strong class="text-white">{{ membresCount() }} / {{ abonnement()?.limiteMembres || 15 }}</strong>
+        </div>
+        <div class="h-2 rounded-full bg-slate-800 overflow-hidden">
+          <div
+            class="h-full rounded-full transition-all"
+            [class.bg-emerald-500]="tauxQuotaMembresPct() < 80"
+            [class.bg-amber-500]="tauxQuotaMembresPct() >= 80 && tauxQuotaMembresPct() < 100"
+            [class.bg-rose-500]="tauxQuotaMembresPct() >= 100"
+            [style.width.%]="tauxQuotaMembresPct()">
+          </div>
+        </div>
+        @if (saasService.estSuperAdmin()) {
+          <a
+            routerLink="/super-admin"
+            class="block text-center pt-1 text-xs font-bold text-amber-300 hover:text-amber-200">
+            🛡️ {{ i18n.isEn() ? 'Open Super-Admin Console →' : 'Ouvrir la Console Super-Admin →' }}
+          </a>
+        }
+      </div>
+    </div>
+
+    <!-- Feedback inline -->
+    @if (messageSucces()) {
+      <div role="status" class="p-3.5 rounded-xl bg-emerald-950/70 border border-emerald-500/40 text-emerald-200 text-xs font-medium flex items-center justify-between">
+        <span>✅ {{ messageSucces() }}</span>
+        <button type="button" (click)="messageSucces.set('')" class="font-bold px-2">×</button>
+      </div>
+    }
+    @if (messageErreur()) {
+      <div role="alert" class="p-3.5 rounded-xl bg-rose-950/70 border border-rose-500/40 text-rose-200 text-xs font-medium flex items-center justify-between">
+        <span>⚠ {{ messageErreur() }}</span>
+        <button type="button" (click)="messageErreur.set('')" class="font-bold px-2">×</button>
+      </div>
+    }
+
+    <!-- Sélecteur Mensuel / Annuel (-20%) -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <h2 class="text-lg font-bold text-white font-heading">
+          {{ i18n.isEn() ? 'Choose the right plan for your tontine' : 'Choisissez le forfait adapté à votre tontine' }}
+        </h2>
+        <p class="text-xs text-slate-400">
+          {{ i18n.isEn() ? 'Transparent pricing in FCFA (XAF) & EUR equivalent for Diaspora groups.' : 'Tarifs transparents en FCFA (XAF) avec équivalent EUR pour la Diaspora.' }}
+        </p>
+      </div>
+
+      <div class="inline-flex items-center p-1 rounded-xl bg-slate-900 border border-slate-800 self-start">
+        <button
+          type="button"
+          (click)="choisirCycle('MENSUEL')"
+          [class.bg-emerald-600]="cycleChoisi() === 'MENSUEL'"
+          [class.text-white]="cycleChoisi() === 'MENSUEL'"
+          [class.text-slate-300]="cycleChoisi() !== 'MENSUEL'"
+          class="px-4 py-1.5 rounded-lg text-xs font-bold transition-colors">
+          {{ i18n.isEn() ? 'Monthly' : 'Mensuel' }}
+        </button>
+        <button
+          type="button"
+          (click)="choisirCycle('ANNUEL')"
+          [class.bg-emerald-600]="cycleChoisi() === 'ANNUEL'"
+          [class.text-white]="cycleChoisi() === 'ANNUEL'"
+          [class.text-slate-300]="cycleChoisi() !== 'ANNUEL'"
+          class="px-4 py-1.5 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5">
+          <span>{{ i18n.isEn() ? 'Annual' : 'Annuel' }}</span>
+          <span class="px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 text-[10px] font-black">-20 %</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Grille des 3 forfaits -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      @for (plan of plans(); track plan.code) {
+        <div
+          class="p-6 rounded-2xl border flex flex-col justify-between gap-5 transition-all"
+          [class.bg-gradient-to-b]="plan.populaire"
+          [class.from-emerald-950/60]="plan.populaire"
+          [class.to-slate-900]="plan.populaire"
+          [class.border-emerald-500]="plan.populaire"
+          [class.bg-slate-900/80]="!plan.populaire"
+          [class.border-slate-800]="!plan.populaire">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-lg font-bold text-white font-heading">{{ plan.libelle }}</h3>
+              @if (plan.populaire) {
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950 uppercase">
+                  {{ i18n.isEn() ? 'Recommended' : 'Recommandé' }}
+                </span>
+              }
+              @if (abonnement()?.planCode === plan.code) {
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                  {{ i18n.isEn() ? 'Current' : 'Actif' }}
+                </span>
+              }
+            </div>
+
+            <p class="text-xs text-slate-300">{{ plan.description }}</p>
+
+            <div>
+              <div class="text-3xl font-black text-white">
+                {{ (cycleChoisi() === 'ANNUEL' ? plan.prixAnnuelXaf : plan.prixMensuelXaf) | number }}
+                <span class="text-sm font-semibold text-emerald-400">
+                  XAF / {{ cycleChoisi() === 'ANNUEL' ? (i18n.isEn() ? 'yr' : 'an') : (i18n.isEn() ? 'mo' : 'mois') }}
+                </span>
+              </div>
+              @if (plan.prixMensuelXaf > 0) {
+                <div class="text-xs text-slate-400 mt-0.5">
+                  ≈ {{ cycleChoisi() === 'ANNUEL' ? plan.prixAnnuelEur : plan.prixMensuelEur }} € ({{ i18n.isEn() ? 'Diaspora equivalent' : 'équivalent Diaspora' }})
+                </div>
+              }
+            </div>
+
+            <ul class="space-y-2 text-xs text-slate-200 border-t border-slate-800 pt-4">
+              @for (feat of plan.fonctionnalites; track feat) {
+                <li class="flex items-start gap-2">
+                  <span class="text-emerald-400 font-bold">✓</span>
+                  <span>{{ feat }}</span>
+                </li>
+              }
+            </ul>
+          </div>
+
+          <div class="space-y-2 pt-2">
+            @if (peutGererAbonnement()) {
+              @if (plan.code !== 'GRATUIT') {
+                <button
+                  type="button"
+                  (click)="ouvrirSouscription(plan.code)"
+                  class="w-full py-2.5 rounded-xl text-xs font-bold transition-colors"
+                  [class.bg-emerald-600]="plan.populaire"
+                  [class.hover:bg-emerald-500]="plan.populaire"
+                  [class.text-white]="plan.populaire"
+                  [class.bg-slate-800]="!plan.populaire"
+                  [class.hover:bg-slate-700]="!plan.populaire"
+                  [class.text-slate-100]="!plan.populaire">
+                  {{ i18n.isEn() ? 'Subscribe to ' + plan.libelle : 'Choisir ' + plan.libelle }}
+                </button>
+                <button
+                  type="button"
+                  [disabled]="soumissionEnCours()"
+                  (click)="activerEssaiGratuit(plan.code)"
+                  class="w-full py-2 rounded-xl text-xs font-semibold text-emerald-300 bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-500/30 disabled:opacity-50 transition-colors">
+                  ✨ {{ i18n.isEn() ? 'Start 14-day free trial' : 'Activer un essai gratuit 14 jours' }}
+                </button>
+              } @else if (abonnement()?.planCode !== 'GRATUIT') {
+                <button
+                  type="button"
+                  (click)="ouvrirSouscription('GRATUIT')"
+                  class="w-full py-2.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors">
+                  {{ i18n.isEn() ? 'Switch to Free plan' : 'Revenir au forfait Découverte' }}
+                </button>
+              }
+            } @else {
+              <p class="text-[11px] text-slate-400 text-center">
+                {{ i18n.isEn() ? 'Managed by President or Treasurer' : 'Géré par le Président ou le Trésorier' }}
+              </p>
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- Panneau Signal Form de souscription -->
+    @if (planEnCoursSouscription(); as plan) {
+      <section class="p-6 rounded-2xl bg-slate-900/90 border border-amber-400/50 space-y-4 shadow-2xl">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div>
+            <h3 class="text-base font-bold text-white font-heading">
+              {{ i18n.isEn() ? 'Confirm Subscription' : 'Finaliser la souscription' }} — {{ plan.libelle }}
+            </h3>
+            <p class="text-xs text-slate-300 mt-0.5">
+              {{ groupe().nom }} ·
+              <strong class="text-amber-300">{{ montantSelectionneXaf() | number }} XAF</strong>
+              ({{ cycleChoisi() === 'ANNUEL' ? 'Annuel' : 'Mensuel' }})
+            </p>
+          </div>
+          <button type="button" (click)="fermerSouscription()" class="text-xs text-slate-400 hover:text-white font-semibold">
+            {{ i18n.isEn() ? 'Cancel' : 'Annuler' }}
+          </button>
+        </div>
+
+        @if (plan.code !== 'GRATUIT') {
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label for="saas-mode" class="block text-xs font-semibold text-slate-300 mb-1">
+                {{ i18n.isEn() ? 'Payment method' : 'Mode de règlement' }}
+              </label>
+              <select
+                id="saas-mode"
+                [value]="modePaiement()"
+                (change)="onModePaiementChange($event)"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-500">
+                <option value="MTN_MOMO">MTN Mobile Money (MoMo)</option>
+                <option value="ORANGE_MONEY">Orange Money</option>
+                <option value="CARTE_STRIPE">Carte Bancaire / Virement Diaspora (EUR)</option>
+                <option value="CASH_ADMIN">Règlement direct auprès de l’équipe Njangi</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="saas-ref" class="block text-xs font-semibold text-slate-300 mb-1">
+                {{ i18n.isEn() ? 'Transaction reference (optional)' : 'Référence de transaction (optionnel)' }}
+              </label>
+              <input
+                id="saas-ref"
+                type="text"
+                [value]="referenceExterne()"
+                (input)="onReferenceInput($event)"
+                placeholder="Ex. ID transaction MoMo / OM ou numéro payeur"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+            </div>
+          </div>
+        }
+
+        <div class="flex flex-wrap items-center justify-end gap-3 pt-1">
+          <button
+            type="button"
+            (click)="fermerSouscription()"
+            class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200">
+            {{ i18n.isEn() ? 'Cancel' : 'Annuler' }}
+          </button>
+          <button
+            type="button"
+            [disabled]="soumissionEnCours()"
+            (click)="confirmerSouscription()"
+            class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50">
+            {{ soumissionEnCours()
+              ? (i18n.isEn() ? 'Processing...' : 'Enregistrement...')
+              : (i18n.isEn() ? 'Confirm & Generate Invoice' : 'Confirmer et générer la facture') }}
+          </button>
+        </div>
+      </section>
+    }
+
+    <!-- Historique des factures SaaS du groupe -->
+    <section class="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4">
+      <div class="border-b border-slate-800 pb-3">
+        <h3 class="text-base font-bold text-white font-heading">
+          {{ i18n.isEn() ? 'Billing & Invoice History' : 'Historique des factures SaaS' }}
+        </h3>
+        <p class="text-xs text-slate-400 mt-0.5">
+          {{ i18n.isEn() ? 'All subscription requests and validated payments for this tontine.' : 'Toutes les demandes d’abonnement et factures réglées pour cette tontine.' }}
+        </p>
+      </div>
+
+      @if (factures().length === 0) {
+        <p class="text-xs text-slate-400 py-3">
+          {{ i18n.isEn() ? 'No invoice issued yet.' : 'Aucune facture émise pour le moment.' }}
+        </p>
+      } @else {
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="text-slate-400 uppercase text-[11px] border-b border-slate-800">
+              <tr>
+                <th class="py-2.5 pr-3">Référence</th>
+                <th class="py-2.5 pr-3">Forfait</th>
+                <th class="py-2.5 pr-3">Montant</th>
+                <th class="py-2.5 pr-3">Mode</th>
+                <th class="py-2.5 pr-3">Date</th>
+                <th class="py-2.5">Statut</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800">
+              @for (fac of factures(); track fac.id) {
+                <tr>
+                  <td class="py-3 pr-3 font-mono text-white font-semibold">{{ fac.reference }}</td>
+                  <td class="py-3 pr-3 text-slate-200">{{ fac.planCode }} ({{ fac.cycle }})</td>
+                  <td class="py-3 pr-3 text-emerald-300 font-bold">{{ fac.montantXaf | number }} XAF</td>
+                  <td class="py-3 pr-3 text-slate-300">{{ fac.modePaiement }}</td>
+                  <td class="py-3 pr-3 text-slate-400">{{ fac.dateEmission | date:'dd/MM/yyyy' }}</td>
+                  <td class="py-3">
+                    <span
+                      class="px-2 py-0.5 rounded-full text-[11px] font-bold"
+                      [class.bg-emerald-500/20]="fac.statut === 'PAYEE'"
+                      [class.text-emerald-300]="fac.statut === 'PAYEE'"
+                      [class.bg-amber-500/20]="fac.statut === 'EN_ATTENTE'"
+                      [class.text-amber-300]="fac.statut === 'EN_ATTENTE'"
+                      [class.bg-slate-700]="fac.statut === 'ANNULEE'"
+                      [class.text-slate-300]="fac.statut === 'ANNULEE'">
+                      {{ fac.statut }}
+                    </span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
+</div>

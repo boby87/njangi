@@ -85,6 +85,8 @@ njangi:
     language: ${WHATSAPP_LANGUAGE:fr}
     webhook-verify-token: ${WHATSAPP_WEBHOOK_VERIFY_TOKEN:}
     app-secret: ${WHATSAPP_APP_SECRET:}
+  saas:
+    super-admin-emails: ${NJANGI_SUPER_ADMIN_EMAILS:fokoutghislain@gmail.com}
 
 eureka:
   client:

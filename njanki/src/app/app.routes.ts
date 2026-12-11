@@ -102,6 +102,14 @@ export const routes: Routes = [
       {
         path: 'profil',
         loadComponent: () => import('./features/profil/profil.component').then(m => m.ProfilComponent)
+      },
+      {
+        path: 'abonnements',
+        loadComponent: () => import('./features/saas/abonnement/abonnement.component').then(m => m.AbonnementComponent)
+      },
+      {
+        path: 'super-admin',
+        loadComponent: () => import('./features/saas/super-admin/super-admin.component').then(m => m.SuperAdminComponent)
       }
     ]
   },
