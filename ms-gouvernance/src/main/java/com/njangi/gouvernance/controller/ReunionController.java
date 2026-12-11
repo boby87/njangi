@@ -192,4 +192,32 @@ public class ReunionController {
         List<PresenceDto> list = presenceService.enregistrerPresencesBatch(id, request);
         return ResponseEntity.ok(ApiResponse.ok("Émargement par lot enregistré", list));
     }
+
+    @PostMapping("/{id}/procuration")
+    @Operation(summary = "Désigner un mandataire par procuration pour une séance (membre absent/diaspora ou bureau) (F-34)")
+    public ResponseEntity<ApiResponse<PresenceDto>> declarerProcuration(
+            @PathVariable UUID id,
+            @Valid @RequestBody DeclarerProcurationRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        UUID membreCible = request.membreId() != null ? request.membreId() : acteurId;
+        if (acteurId != null && membreCible != null && !acteurId.equals(membreCible)) {
+            rbacService.verifierRoleParReunion(id, acteurId, RoleMembre.SECRETAIRE, RoleMembre.PRESIDENT, RoleMembre.CREATEUR);
+        }
+        PresenceDto dto = presenceService.declarerProcuration(id, membreCible, request);
+        return ResponseEntity.ok(ApiResponse.ok("Procuration enregistrée avec succès", dto));
+    }
+
+    @DeleteMapping("/{id}/procuration")
+    @Operation(summary = "Annuler une procuration enregistrée avant la clôture de la séance (F-34)")
+    public ResponseEntity<ApiResponse<PresenceDto>> annulerProcuration(
+            @PathVariable UUID id,
+            @RequestParam(required = false) UUID membreId,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        UUID cible = membreId != null ? membreId : acteurId;
+        if (acteurId != null && cible != null && !acteurId.equals(cible)) {
+            rbacService.verifierRoleParReunion(id, acteurId, RoleMembre.SECRETAIRE, RoleMembre.PRESIDENT, RoleMembre.CREATEUR);
+        }
+        PresenceDto dto = presenceService.annulerProcuration(id, cible);
+        return ResponseEntity.ok(ApiResponse.ok("Procuration annulée", dto));
+    }
 }

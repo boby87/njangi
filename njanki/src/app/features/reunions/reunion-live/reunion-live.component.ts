@@ -29,6 +29,9 @@ export interface LignePresenceEmargement {
   statut: StatutPresence | 'NON_POINTE';
   heureArrivee?: string;
   motifAbsence?: string;
+  procuration?: boolean;
+  mandataireId?: string;
+  mandataireNom?: string;
 }
 
 export interface QuorumCalcul {
@@ -36,6 +39,7 @@ export interface QuorumCalcul {
   retards: number;
   excuses: number;
   absents: number;
+  procurations: number;
   nonPointes: number;
   totalMembres: number;
   effectifPresent: number;
@@ -143,43 +147,73 @@ export class ReunionLiveComponent {
         statut: statutNormalise,
         heureArrivee: p.heureArrivee,
         motifAbsence: p.motifAbsence,
+        procuration: Boolean(p.procuration),
+        mandataireId: p.mandataireId,
+        mandataireNom: p.mandataireNom,
       });
     }
     return Array.from(parMembre.values());
   });
 
-  // Calcul temps réel du quorum (>= 50 % présents ou en retard)
+  // Calcul temps réel du quorum (>= 50 % présents, en retard ou représentés par procuration)
   readonly quorumStats = computed<QuorumCalcul>(() => {
     const lignes = this.lignesPresence();
     let presents = 0;
     let retards = 0;
     let excuses = 0;
     let absents = 0;
+    let procurations = 0;
     let nonPointes = 0;
 
     for (const l of lignes) {
       if (l.statut === 'PRESENT') presents++;
       else if (l.statut === 'RETARD') retards++;
-      else if (l.statut === 'EXCUSE' || l.statut === 'ABSENT_JUSTIFIE') excuses++;
-      else if (l.statut === 'ABSENT' || l.statut === 'ABSENT_NON_JUSTIFIE') absents++;
+      else if (l.statut === 'EXCUSE' || l.statut === 'ABSENT_JUSTIFIE') {
+        excuses++;
+        if (l.procuration && l.mandataireId) {
+          procurations++;
+        }
+      } else if (l.statut === 'ABSENT' || l.statut === 'ABSENT_NON_JUSTIFIE') absents++;
       else nonPointes++;
     }
 
     const totalMembres = lignes.length;
-    const effectifPresent = presents + retards;
-    const pourcentage = totalMembres > 0 ? Math.round((effectifPresent / totalMembres) * 100) : 0;
+    const effectifPresent = presents + retards + procurations;
+    const pourcentage =
+      totalMembres > 0 ? Math.min(100, Math.round((effectifPresent / totalMembres) * 100)) : 0;
 
     return {
       presents,
       retards,
       excuses,
       absents,
+      procurations,
       nonPointes,
       totalMembres,
       effectifPresent,
       pourcentage,
       quorumAtteint: totalMembres > 0 && pourcentage >= 50,
     };
+  });
+
+  // F-34 : Procurations & Représentation (Signal Form)
+  readonly utilisateurId = computed<string>(() => this.authService.utilisateur().id);
+  readonly procurationMembreCibleId = signal<string | null>(null);
+  readonly procurationMandataireId = signal<string>('');
+  readonly procurationMotif = signal<string>('');
+  readonly procurationEnCours = signal<boolean>(false);
+
+  readonly maProcurationActive = computed<LignePresenceEmargement | undefined>(() => {
+    const uid = this.utilisateurId();
+    if (!uid) {
+      return undefined;
+    }
+    return this.lignesPresence().find((l) => l.membreId === uid && l.procuration && l.mandataireId);
+  });
+
+  readonly mandatairesDisponibles = computed(() => {
+    const cibleId = this.procurationMembreCibleId();
+    return this.membres().filter((m) => m.id !== cibleId);
   });
 
   // Formulaire Signal Form : Planifier une nouvelle séance
@@ -388,6 +422,77 @@ export class ReunionLiveComponent {
     this.tontineService.mettreAJourPresence(r.id, membreId, statut);
   }
 
+  // ---- F-34 : Gestion des Procurations & Représentation (Diaspora / Absents excusés) ----
+
+  ouvrirFormProcuration(membreId: string): void {
+    this.procurationMembreCibleId.set(membreId);
+    const existante = this.lignesPresence().find((l) => l.membreId === membreId);
+    const candidats = this.membres().filter((m) => m.id !== membreId);
+    this.procurationMandataireId.set(existante?.mandataireId || candidats[0]?.id || '');
+    this.procurationMotif.set(
+      existante?.motifAbsence || (this.i18n.isEn() ? 'Represented by proxy (Diaspora / Travel)' : 'Représenté par procuration (Diaspora / Déplacement)')
+    );
+    this.reinitialiserFeedback();
+  }
+
+  fermerFormProcuration(): void {
+    this.procurationMembreCibleId.set(null);
+  }
+
+  onProcurationMandataireChange(event: Event): void {
+    this.procurationMandataireId.set((event.target as HTMLSelectElement).value);
+  }
+
+  onProcurationMotifInput(event: Event): void {
+    this.procurationMotif.set((event.target as HTMLInputElement).value);
+  }
+
+  validerProcuration(): void {
+    const r = this.reunion();
+    const membreId = this.procurationMembreCibleId();
+    const mandataireId = this.procurationMandataireId();
+    if (!r || !membreId || !mandataireId || this.procurationEnCours()) {
+      return;
+    }
+
+    this.procurationEnCours.set(true);
+    this.reinitialiserFeedback();
+
+    this.tontineService
+      .enregistrerProcuration(r.id, membreId, mandataireId, this.procurationMotif())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((res) => {
+        this.procurationEnCours.set(false);
+        if (res.succes) {
+          this.procurationMembreCibleId.set(null);
+          this.messageSucces.set(res.message);
+        } else {
+          this.messageErreur.set(res.message);
+        }
+      });
+  }
+
+  revoquerProcuration(membreId: string): void {
+    const r = this.reunion();
+    if (!r || this.procurationEnCours()) {
+      return;
+    }
+    this.procurationEnCours.set(true);
+    this.reinitialiserFeedback();
+
+    this.tontineService
+      .annulerProcuration(r.id, membreId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((res) => {
+        this.procurationEnCours.set(false);
+        if (res.succes) {
+          this.messageSucces.set(res.message);
+        } else {
+          this.messageErreur.set(res.message);
+        }
+      });
+  }
+
   // Ordre du jour interactif
   basculerPointCoche(index: number): void {
     const copie = new Set(this.pointsCoches());
@@ -457,6 +562,10 @@ export class ReunionLiveComponent {
       return;
     }
     const q = this.quorumStats();
+    const procurationsListe = this.lignesPresence()
+      .filter((l) => l.procuration && l.mandataireId)
+      .map((l) => `- ${l.membreNom} représenté(e) par ${l.mandataireNom || 'Mandataire'}`)
+      .join('\n');
     const points = this.pointsOrdreEdition();
     const pointsTexte =
       points.length > 0
@@ -487,7 +596,8 @@ export class ReunionLiveComponent {
           `Séance : ${r.titre}`,
           `Date et heure : ${r.dateReunion || 'N/A'} à ${r.heureDebut || '17:30'}`,
           `Lieu / Siège : ${r.lieuAdresse}`,
-          `Présences & Quorum : ${q.presents} présent(s), ${q.retards} retard(s), ${q.excuses} excusé(s), ${q.absents} absent(s) (${q.pourcentage} % — ${q.quorumAtteint ? 'Quorum atteint' : 'Quorum non atteint'}).`,
+          `Présences & Quorum : ${q.presents} présent(s), ${q.retards} retard(s), ${q.procurations} procuration(s), ${q.excuses} excusé(s), ${q.absents} absent(s) (${q.pourcentage} % — ${q.quorumAtteint ? 'Quorum atteint' : 'Quorum non atteint'}).`,
+          ...(procurationsListe ? ['', 'PROCURATIONS ENREGISTRÉES :', procurationsListe] : []),
           '',
           '1. DÉLIBÉRATIONS & RÉSOLUTIONS',
           pointsTexte,

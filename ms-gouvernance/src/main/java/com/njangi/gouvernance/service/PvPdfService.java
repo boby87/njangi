@@ -134,7 +134,18 @@ public class PvPdfService {
                     ajouterCelluleTableau(pTable, safe(p.membreId()));
                     ajouterCelluleTableau(pTable, safe(p.statut()));
                     ajouterCelluleTableau(pTable, p.heureArrivee() != null ? p.heureArrivee().format(DATE_FMT) : "—");
-                    String note = Boolean.TRUE.equals(p.procuration()) ? "Procuration" : safe(p.justification());
+                    String note;
+                    if (Boolean.TRUE.equals(p.procuration())) {
+                        String mandataireShort = p.mandataireId() != null
+                                ? p.mandataireId().toString().substring(0, 8)
+                                : "désigné";
+                        String justif = p.justification() != null && !p.justification().isBlank()
+                                ? " (" + p.justification() + ")"
+                                : "";
+                        note = "Procuration -> " + mandataireShort + justif;
+                    } else {
+                        note = safe(p.justification());
+                    }
                     ajouterCelluleTableau(pTable, note);
                 }
                 document.add(pTable);

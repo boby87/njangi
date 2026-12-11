@@ -479,6 +479,9 @@
             <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
               <span><strong class="text-emerald-400">{{ quorumStats().presents }}</strong> {{ i18n.isEn() ? 'Present' : 'Présent(s)' }}</span>
               <span><strong class="text-orange-400">{{ quorumStats().retards }}</strong> {{ i18n.isEn() ? 'Late' : 'Retard(s)' }}</span>
+              @if (quorumStats().procurations > 0) {
+                <span><strong class="text-purple-300">{{ quorumStats().procurations }}</strong> {{ i18n.isEn() ? 'By proxy' : 'Procuration(s)' }}</span>
+              }
               <span><strong class="text-amber-400">{{ quorumStats().excuses }}</strong> {{ i18n.isEn() ? 'Excused' : 'Excusé(s)' }}</span>
               <span><strong class="text-rose-400">{{ quorumStats().absents }}</strong> {{ i18n.isEn() ? 'Absent' : 'Absent(s)' }}</span>
               @if (quorumStats().nonPointes > 0) {
@@ -486,6 +489,90 @@
               }
             </div>
           </div>
+
+          <!-- Bandeau Auto-Procuration Diaspora / Membre absent (F-34) -->
+          @if (!estCloturee() && utilisateurId()) {
+            <div class="p-3.5 rounded-xl bg-purple-950/35 border border-purple-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              @if (maProcurationActive(); as maProc) {
+                <div class="text-xs text-purple-200">
+                  🤝 {{ i18n.isEn() ? 'Your proxy is active:' : 'Votre procuration est active :' }}
+                  <strong class="text-white">{{ maProc.mandataireNom || 'Mandataire désigné' }}</strong>
+                  @if (maProc.motifAbsence) {
+                    <span class="text-purple-300/80"> ({{ maProc.motifAbsence }})</span>
+                  }
+                </div>
+                <button
+                  type="button"
+                  [disabled]="procurationEnCours()"
+                  (click)="revoquerProcuration(utilisateurId())"
+                  class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-200 hover:text-white text-[11px] font-bold transition-colors shrink-0">
+                  {{ i18n.isEn() ? 'Revoke proxy' : 'Annuler ma procuration' }}
+                </button>
+              } @else {
+                <div class="text-xs text-purple-200">
+                  🌍 {{ i18n.isEn()
+                    ? 'In the Diaspora or unable to attend? Designate a member to represent you (counts toward quorum).'
+                    : 'Absent(e) ou en Diaspora ? Désignez un membre mandataire pour vous représenter en séance (compte au quorum).' }}
+                </div>
+                <button
+                  type="button"
+                  (click)="ouvrirFormProcuration(utilisateurId())"
+                  class="px-3.5 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition-colors shrink-0">
+                  🤝 {{ i18n.isEn() ? 'Give my proxy' : 'Donner ma procuration' }}
+                </button>
+              }
+            </div>
+          }
+
+          <!-- Formulaire Signal Form inline : Désigner un mandataire (F-34) -->
+          @if (procurationMembreCibleId(); as cibleId) {
+            <div class="p-4 rounded-xl bg-slate-950/90 border border-purple-500/50 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-purple-200">
+                  🤝 {{ i18n.isEn() ? 'Assign Proxy / Representative (max 2 per proxy)' : 'Désigner un mandataire par procuration (max 2 par représentant)' }}
+                </span>
+                <button type="button" (click)="fermerFormProcuration()" class="text-xs text-slate-400 hover:text-white">×</button>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="proc-mandataire" class="block text-[11px] text-slate-400 mb-1">
+                    {{ i18n.isEn() ? 'Representative member *' : 'Membre mandataire *' }}
+                  </label>
+                  <select
+                    id="proc-mandataire"
+                    [value]="procurationMandataireId()"
+                    (change)="onProcurationMandataireChange($event)"
+                    class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-purple-400">
+                    @for (cand of mandatairesDisponibles(); track cand.id) {
+                      <option [value]="cand.id">{{ cand.prenom }} {{ cand.nom }}</option>
+                    }
+                  </select>
+                </div>
+                <div>
+                  <label for="proc-motif" class="block text-[11px] text-slate-400 mb-1">
+                    {{ i18n.isEn() ? 'Reason / Note' : 'Motif / Note' }}
+                  </label>
+                  <input
+                    id="proc-motif"
+                    type="text"
+                    [value]="procurationMotif()"
+                    (input)="onProcurationMotifInput($event)"
+                    placeholder="Ex. Membre en Diaspora (Paris)"
+                    class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-purple-400" />
+                </div>
+              </div>
+              <div class="flex justify-end gap-2">
+                <button type="button" (click)="fermerFormProcuration()" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs text-slate-300">Annuler</button>
+                <button
+                  type="button"
+                  [disabled]="!procurationMandataireId() || procurationEnCours()"
+                  (click)="validerProcuration()"
+                  class="px-4 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-xs font-bold text-white disabled:opacity-50">
+                  {{ procurationEnCours() ? 'Enregistrement...' : 'Valider la procuration' }}
+                </button>
+              </div>
+            </div>
+          }
 
           @if (lignesPresence().length === 0) {
             <p class="text-xs text-slate-400 py-4 text-center">
@@ -506,9 +593,14 @@
                         </span>
                       }
                     </div>
-                    <div class="text-xs text-slate-400 mt-1 flex items-center gap-2">
+                    <div class="text-xs text-slate-400 mt-1 flex flex-wrap items-center gap-2">
                       @if (pres.heureArrivee) {
                         <span>{{ i18n.isEn() ? 'Checked in at:' : 'Pointé à :' }} <strong>{{ pres.heureArrivee }}</strong></span>
+                      }
+                      @if (pres.procuration && pres.mandataireId) {
+                        <span class="px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-200 border border-purple-500/40 text-[11px] font-semibold">
+                          🤝 {{ i18n.isEn() ? 'Proxy:' : 'Représenté par' }} {{ pres.mandataireNom || 'Mandataire' }}
+                        </span>
                       }
                       @if (pres.motifAbsence) {
                         <span class="text-amber-400/90 italic">{{ pres.motifAbsence }}</span>
@@ -560,6 +652,17 @@
                         [class.text-slate-300]="pres.statut !== 'ABSENT'"
                         class="px-2.5 py-1.5 text-xs font-semibold rounded-lg hover:bg-rose-500 hover:text-white transition-colors">
                         {{ i18n.isEn() ? 'Absent' : 'Absent' }}
+                      </button>
+
+                      <button
+                        type="button"
+                        (click)="ouvrirFormProcuration(pres.membreId)"
+                        [class.bg-purple-600]="pres.procuration"
+                        [class.text-white]="pres.procuration"
+                        [class.bg-slate-800]="!pres.procuration"
+                        [class.text-purple-300]="!pres.procuration"
+                        class="px-2.5 py-1.5 text-xs font-semibold rounded-lg hover:bg-purple-500 hover:text-white transition-colors">
+                        🤝 {{ i18n.isEn() ? 'Proxy' : 'Procuration' }}
                       </button>
                     </div>
                   }

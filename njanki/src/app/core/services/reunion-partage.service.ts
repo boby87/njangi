@@ -8,6 +8,7 @@ export interface QuorumResumePartage {
   retards: number;
   excuses: number;
   absents: number;
+  procurations?: number;
   totalMembres: number;
   pourcentage: number;
   quorumAtteint: boolean;
@@ -95,10 +96,17 @@ export class ReunionPartageService {
     const collecteFmt = collecte.toLocaleString('fr-FR').replace(/\u202f/g, ' ');
     const extraitPv = this.extraireResumePv(params.compteRendu ?? reunion.compteRenduRedige ?? '');
 
+    const procSuffix =
+      quorum && (quorum.procurations ?? 0) > 0
+        ? isEn
+          ? `, ${quorum.procurations} by proxy`
+          : `, ${quorum.procurations} par procuration`
+        : '';
+
     const lignesQuorum = quorum
       ? isEn
-        ? `👥 *Attendance & Quorum:* ${quorum.presents} present, ${quorum.retards} late, ${quorum.excuses} excused, ${quorum.absents} absent (*${quorum.pourcentage}%* — ${quorum.quorumAtteint ? 'Quorum reached ✅' : 'Pending'})`
-        : `👥 *Présences & Quorum :* ${quorum.presents} présent(s), ${quorum.retards} retard(s), ${quorum.excuses} excusé(s), ${quorum.absents} absent(s) (*${quorum.pourcentage} %* — ${quorum.quorumAtteint ? 'Quorum atteint ✅' : 'Non atteint'})`
+        ? `👥 *Attendance & Quorum:* ${quorum.presents} present, ${quorum.retards} late${procSuffix}, ${quorum.excuses} excused, ${quorum.absents} absent (*${quorum.pourcentage}%* — ${quorum.quorumAtteint ? 'Quorum reached ✅' : 'Pending'})`
+        : `👥 *Présences & Quorum :* ${quorum.presents} présent(s), ${quorum.retards} retard(s)${procSuffix}, ${quorum.excuses} excusé(s), ${quorum.absents} absent(s) (*${quorum.pourcentage} %* — ${quorum.quorumAtteint ? 'Quorum atteint ✅' : 'Non atteint'})`
       : null;
 
     const lignePot = params.beneficiairePotNom

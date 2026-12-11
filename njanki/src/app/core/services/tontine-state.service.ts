@@ -160,6 +160,8 @@ interface BackendPresenceDto {
   statut: StatutPresence;
   heureArrivee?: string;
   justification?: string;
+  procuration?: boolean;
+  mandataireId?: string;
 }
 
 export interface PlanifierReunionPayload {
@@ -1703,10 +1705,10 @@ export class TontineStateService {
             list.map((g) =>
               g.id === groupeId
                 ? {
-                    ...g,
-                    statutsTexte: res?.data?.statutsTexte || undefined,
-                    reglementInterieur: res?.data?.reglementInterieur || undefined,
-                  }
+                  ...g,
+                  statutsTexte: res?.data?.statutsTexte || undefined,
+                  reglementInterieur: res?.data?.reglementInterieur || undefined,
+                }
                 : g
             )
           );
@@ -1862,23 +1864,23 @@ export class TontineStateService {
               const existe = s.adhesions.some((a) => a.groupeId === groupeId);
               const adhesions = existe
                 ? s.adhesions.map((a) =>
-                    a.groupeId === groupeId ? { ...a, role: monAdhesionGroupe.role } : a
-                  )
+                  a.groupeId === groupeId ? { ...a, role: monAdhesionGroupe.role } : a
+                )
                 : [
-                    ...s.adhesions,
-                    {
-                      id: `adh-${groupeId}`,
-                      groupeId,
-                      groupeNom: this.groupeActif().nom,
-                      membreId: utilisateurCourant.id,
-                      role: monAdhesionGroupe.role,
-                      statut: 'ACTIF' as const,
-                      totalCotiseXaf: 0,
-                      totalPenalitesXaf: 0,
-                      aRecuPot: false,
-                      dateAdhesion: monAdhesionGroupe.dateAdhesion || '',
-                    },
-                  ];
+                  ...s.adhesions,
+                  {
+                    id: `adh-${groupeId}`,
+                    groupeId,
+                    groupeNom: this.groupeActif().nom,
+                    membreId: utilisateurCourant.id,
+                    role: monAdhesionGroupe.role,
+                    statut: 'ACTIF' as const,
+                    totalCotiseXaf: 0,
+                    totalPenalitesXaf: 0,
+                    aRecuPot: false,
+                    dateAdhesion: monAdhesionGroupe.dateAdhesion || '',
+                  },
+                ];
               return { ...s, adhesions };
             });
           }
@@ -2114,23 +2116,23 @@ export class TontineStateService {
     const payload =
       req.modePaiement === 'CASH'
         ? {
-            cotisationId: cotisationAssociee?.id ?? null,
-            membreId: req.membreId,
-            groupeId: req.groupeId,
-            montant: req.montantXaf,
-            cleIdempotence,
-            pieceJointeUrl: preuveUrl,
-            commentaire: req.commentaire ?? null,
-          }
+          cotisationId: cotisationAssociee?.id ?? null,
+          membreId: req.membreId,
+          groupeId: req.groupeId,
+          montant: req.montantXaf,
+          cleIdempotence,
+          pieceJointeUrl: preuveUrl,
+          commentaire: req.commentaire ?? null,
+        }
         : {
-            cotisationId: cotisationAssociee?.id ?? null,
-            membreId: req.membreId,
-            groupeId: req.groupeId,
-            montant: req.montantXaf,
-            cleIdempotence,
-            numeroTelephone: membre?.telephone || this.authService.utilisateur().telephone,
-            modePaiement: req.modePaiement,
-          };
+          cotisationId: cotisationAssociee?.id ?? null,
+          membreId: req.membreId,
+          groupeId: req.groupeId,
+          montant: req.montantXaf,
+          cleIdempotence,
+          numeroTelephone: membre?.telephone || this.authService.utilisateur().telephone,
+          modePaiement: req.modePaiement,
+        };
 
     this.apiService
       .post<BackendPaiementDto>(endpoint, payload)
@@ -2265,6 +2267,9 @@ export class TontineStateService {
           statut: p.statut,
           heureArrivee: p.heureArrivee ? p.heureArrivee.substring(11, 16) : undefined,
           motifAbsence: p.justification,
+          procuration: Boolean(p.procuration),
+          mandataireId: p.mandataireId,
+          mandataireNom: p.mandataireId ? this.nomCompletMembre(p.mandataireId) : undefined,
         }));
         this.reunions.update((items) =>
           items.map((r) => (r.id === reunionId ? { ...r, presences: mapped } : r))
@@ -2476,24 +2481,24 @@ export class TontineStateService {
         const existe = r.presences.some((p) => p.membreId === membreId);
         const presencesMaj: PresenceMembre[] = existe
           ? r.presences.map((p) =>
-              p.membreId === membreId
-                ? {
-                    ...p,
-                    statut: statutNormalise,
-                    heureArrivee: heureAffichage,
-                  }
-                : p
-            )
-          : [
-              ...r.presences,
-              {
-                reunionId,
-                membreId,
-                membreNom,
+            p.membreId === membreId
+              ? {
+                ...p,
                 statut: statutNormalise,
                 heureArrivee: heureAffichage,
-              },
-            ];
+              }
+              : p
+          )
+          : [
+            ...r.presences,
+            {
+              reunionId,
+              membreId,
+              membreNom,
+              statut: statutNormalise,
+              heureArrivee: heureAffichage,
+            },
+          ];
         return {
           ...r,
           presences: presencesMaj,
@@ -2521,6 +2526,144 @@ export class TontineStateService {
           this.syncError.set(err.message);
         },
       });
+  }
+
+  // Enregistrer une procuration / représentation en séance (F-34 : Diaspora & Absents excusés)
+  enregistrerProcuration(
+    reunionId: string,
+    membreId: string,
+    mandataireId: string,
+    justification?: string
+  ): Observable<{ succes: boolean; message: string }> {
+    if (!reunionId || !membreId || !mandataireId) {
+      return of({ succes: false, message: 'Veuillez sélectionner un mandataire valide.' });
+    }
+    if (membreId === mandataireId) {
+      return of({ succes: false, message: 'Un membre ne peut pas se donner procuration à lui-même.' });
+    }
+
+    const reunionCourante = this.reunions().find((r) => r.id === reunionId);
+    const nbProcurationsMandataire = (reunionCourante?.presences || []).filter(
+      (p) => p.procuration && p.mandataireId === mandataireId && p.membreId !== membreId
+    ).length;
+    if (nbProcurationsMandataire >= 2) {
+      return of({
+        succes: false,
+        message: 'Un même mandataire ne peut détenir plus de 2 procurations dans une même séance.',
+      });
+    }
+
+    const membreNom = this.nomCompletMembre(membreId);
+    const mandataireNom = this.nomCompletMembre(mandataireId);
+    const motifPropre = justification?.trim() || 'Représenté par procuration';
+
+    const appliquerLocal = (): void => {
+      this.reunions.update((list) =>
+        list.map((r) => {
+          if (r.id !== reunionId) {
+            return r;
+          }
+          const existe = r.presences.some((p) => p.membreId === membreId);
+          const entree: PresenceMembre = {
+            reunionId,
+            membreId,
+            membreNom,
+            statut: 'EXCUSE',
+            motifAbsence: motifPropre,
+            procuration: true,
+            mandataireId,
+            mandataireNom,
+          };
+          const presencesMaj = existe
+            ? r.presences.map((p) => (p.membreId === membreId ? { ...p, ...entree } : p))
+            : [...r.presences, entree];
+          return { ...r, presences: presencesMaj };
+        })
+      );
+    };
+
+    if (this.authService.estModeDemo()) {
+      appliquerLocal();
+      return of({
+        succes: true,
+        message: `Procuration enregistrée : ${membreNom} est représenté(e) par ${mandataireNom} (mode démo).`,
+      });
+    }
+
+    return this.apiService
+      .post<BackendPresenceDto>(`/reunions/${reunionId}/procuration`, {
+        membreId,
+        mandataireId,
+        justification: motifPropre,
+      })
+      .pipe(
+        map((res) => {
+          appliquerLocal();
+          this.syncError.set(null);
+          this.lastSyncedAt.set(new Date().toISOString());
+          return {
+            succes: true,
+            message:
+              res?.message ||
+              `Procuration enregistrée : ${membreNom} représenté(e) par ${mandataireNom}.`,
+          };
+        }),
+        catchError((err: Error) =>
+          of({
+            succes: false,
+            message: err.message || 'Impossible d’enregistrer cette procuration.',
+          })
+        )
+      );
+  }
+
+  // Annuler une procuration enregistrée avant la clôture de séance
+  annulerProcuration(
+    reunionId: string,
+    membreId: string
+  ): Observable<{ succes: boolean; message: string }> {
+    const retirerLocal = (): void => {
+      this.reunions.update((list) =>
+        list.map((r) => {
+          if (r.id !== reunionId) {
+            return r;
+          }
+          return {
+            ...r,
+            presences: r.presences.map((p) =>
+              p.membreId === membreId
+                ? { ...p, procuration: false, mandataireId: undefined, mandataireNom: undefined }
+                : p
+            ),
+          };
+        })
+      );
+    };
+
+    if (this.authService.estModeDemo()) {
+      retirerLocal();
+      return of({ succes: true, message: 'Procuration annulée (mode démo).' });
+    }
+
+    return this.apiService
+      .delete<BackendPresenceDto>(`/reunions/${reunionId}/procuration?membreId=${encodeURIComponent(membreId)}`)
+      .pipe(
+        map((res) => {
+          retirerLocal();
+          this.syncError.set(null);
+          this.lastSyncedAt.set(new Date().toISOString());
+          return {
+            succes: true,
+            message: res?.message || 'Procuration annulée avec succès.',
+          };
+        }),
+        catchError((err: Error) =>
+          of({
+            succes: false,
+            message: err.message || 'Impossible d’annuler cette procuration.',
+          })
+        )
+      );
   }
 
   // Enregistrer le rapport / procès-verbal du Secrétaire (brouillon ou clôture définitive)
@@ -2567,10 +2710,10 @@ export class TontineStateService {
             list.map((r) =>
               r.id === reunionId
                 ? {
-                    ...r,
-                    compteRenduRedige: dto.compteRendu ?? contenu,
-                    statut: dto.statut || (cloturer ? 'TERMINEE' : r.statut),
-                  }
+                  ...r,
+                  compteRenduRedige: dto.compteRendu ?? contenu,
+                  statut: dto.statut || (cloturer ? 'TERMINEE' : r.statut),
+                }
                 : r
             )
           );
@@ -2821,13 +2964,13 @@ export class TontineStateService {
         list.map((t) =>
           t.id === tourPotId
             ? {
-                ...t,
-                statut: 'VERSE',
-                fraisGestionXaf: frais,
-                montantReelVerseXaf: montantNet,
-                dateVersementEffective: new Date().toISOString().substring(0, 10),
-                modeVersement: mode,
-              }
+              ...t,
+              statut: 'VERSE',
+              fraisGestionXaf: frais,
+              montantReelVerseXaf: montantNet,
+              dateVersementEffective: new Date().toISOString().substring(0, 10),
+              modeVersement: mode,
+            }
             : t
         )
       );
@@ -2851,13 +2994,13 @@ export class TontineStateService {
                 ? updated
                   ? this.mapperBackendPot(updated, idx)
                   : {
-                      ...t,
-                      statut: 'VERSE',
-                      fraisGestionXaf: frais,
-                      montantReelVerseXaf: montantNet,
-                      dateVersementEffective: new Date().toISOString().substring(0, 10),
-                      modeVersement: mode,
-                    }
+                    ...t,
+                    statut: 'VERSE',
+                    fraisGestionXaf: frais,
+                    montantReelVerseXaf: montantNet,
+                    dateVersementEffective: new Date().toISOString().substring(0, 10),
+                    modeVersement: mode,
+                  }
                 : t
             )
           );
@@ -2882,11 +3025,11 @@ export class TontineStateService {
         list.map((t) =>
           t.id === tourPotId
             ? {
-                ...t,
-                accuseReceptionConfirme: true,
-                dateAccuseReception: new Date().toISOString().substring(0, 10),
-                commentaireReception: commentaire,
-              }
+              ...t,
+              accuseReceptionConfirme: true,
+              dateAccuseReception: new Date().toISOString().substring(0, 10),
+              commentaireReception: commentaire,
+            }
             : t
         )
       );
@@ -2904,11 +3047,11 @@ export class TontineStateService {
                 ? updated
                   ? this.mapperBackendPot(updated, idx)
                   : {
-                      ...t,
-                      accuseReceptionConfirme: true,
-                      dateAccuseReception: new Date().toISOString().substring(0, 10),
-                      commentaireReception: commentaire,
-                    }
+                    ...t,
+                    accuseReceptionConfirme: true,
+                    dateAccuseReception: new Date().toISOString().substring(0, 10),
+                    commentaireReception: commentaire,
+                  }
                 : t
             )
           );
@@ -3085,10 +3228,10 @@ export class TontineStateService {
       list.map((g) =>
         g.id === groupeId
           ? {
-              ...g,
-              soldeCaisseCashXaf: soldeCash,
-              soldeCaisseMobileMoneyXaf: soldeMoMo,
-            }
+            ...g,
+            soldeCaisseCashXaf: soldeCash,
+            soldeCaisseMobileMoneyXaf: soldeMoMo,
+          }
           : g
       )
     );
@@ -3358,21 +3501,21 @@ export class TontineStateService {
         list.map((g) =>
           g.id === groupeId
             ? {
-                ...g,
-                nom: server?.nom ?? payload.nom.trim(),
-                description: server?.description ?? payload.description.trim(),
-                typeSiege: server?.typeSiege ?? payload.typeSiege,
-                adresseSiegeFixe:
-                  payload.typeSiege === 'FIXE'
-                    ? (server?.adresseSiege ?? payload.adresseSiegeFixe?.trim())
-                    : undefined,
-                frequenceReunion: server?.frequenceReunion ?? payload.frequenceReunion,
-                montantCotisationBaseXaf: server?.montantCotisationPrincipale
-                  ? Number(server.montantCotisationPrincipale)
-                  : payload.montantCotisationBaseXaf,
-                nombreMembresMax: server?.nombreMembresMax ?? payload.nombreMembresMax,
-                approbationManuelle: Boolean(server?.approbationManuelle ?? payload.approbationManuelle),
-              }
+              ...g,
+              nom: server?.nom ?? payload.nom.trim(),
+              description: server?.description ?? payload.description.trim(),
+              typeSiege: server?.typeSiege ?? payload.typeSiege,
+              adresseSiegeFixe:
+                payload.typeSiege === 'FIXE'
+                  ? (server?.adresseSiege ?? payload.adresseSiegeFixe?.trim())
+                  : undefined,
+              frequenceReunion: server?.frequenceReunion ?? payload.frequenceReunion,
+              montantCotisationBaseXaf: server?.montantCotisationPrincipale
+                ? Number(server.montantCotisationPrincipale)
+                : payload.montantCotisationBaseXaf,
+              nombreMembresMax: server?.nombreMembresMax ?? payload.nombreMembresMax,
+              approbationManuelle: Boolean(server?.approbationManuelle ?? payload.approbationManuelle),
+            }
             : g
         )
       );

@@ -1,13 +1,16 @@
 package com.njangi.gouvernance.service;
 
 import com.njangi.gouvernance.dto.BatchPresencesRequest;
+import com.njangi.gouvernance.dto.DeclarerProcurationRequest;
 import com.njangi.gouvernance.dto.EnregistrerPresenceRequest;
 import com.njangi.gouvernance.dto.PresenceDto;
 import com.njangi.gouvernance.dto.QuorumDto;
 import com.njangi.gouvernance.entity.Presence;
 import com.njangi.gouvernance.entity.Reunion;
 import com.njangi.gouvernance.entity.StatutPresence;
+import com.njangi.gouvernance.entity.StatutReunion;
 import com.njangi.gouvernance.event.GouvernanceEventPublisher;
+import com.njangi.gouvernance.exception.BusinessException;
 import com.njangi.gouvernance.exception.NotFoundException;
 import com.njangi.gouvernance.repository.PresenceRepository;
 import com.njangi.gouvernance.repository.ReunionRepository;
@@ -66,18 +69,83 @@ public class PresenceService {
         return results;
     }
 
+    @Transactional
+    public PresenceDto declarerProcuration(UUID reunionId, UUID membreId, DeclarerProcurationRequest req) {
+        Reunion reunion = reunionRepository.findById(reunionId)
+                .orElseThrow(() -> new NotFoundException("Reunion", reunionId));
+
+        if (reunion.getStatut() == StatutReunion.TERMINEE || reunion.getStatut() == StatutReunion.ANNULEE) {
+            throw new BusinessException("Impossible de donner procuration pour une séance déjà clôturée ou annulée.");
+        }
+
+        UUID cibleMembreId = membreId != null ? membreId : req.membreId();
+        if (cibleMembreId == null) {
+            throw new BusinessException("Identifiant du membre mandant obligatoire.");
+        }
+
+        String motif = (req.justification() != null && !req.justification().isBlank())
+                ? req.justification().trim()
+                : "Représenté par procuration";
+
+        EnregistrerPresenceRequest presenceReq = new EnregistrerPresenceRequest(
+                cibleMembreId,
+                StatutPresence.EXCUSE,
+                null,
+                motif,
+                true,
+                req.mandataireId()
+        );
+        return upsertPresence(reunion, presenceReq);
+    }
+
+    @Transactional
+    public PresenceDto annulerProcuration(UUID reunionId, UUID membreId) {
+        Reunion reunion = reunionRepository.findById(reunionId)
+                .orElseThrow(() -> new NotFoundException("Reunion", reunionId));
+
+        if (reunion.getStatut() == StatutReunion.TERMINEE || reunion.getStatut() == StatutReunion.ANNULEE) {
+            throw new BusinessException("Impossible de modifier une procuration après clôture de la séance.");
+        }
+
+        Presence presence = presenceRepository.findByReunionIdAndMembreId(reunionId, membreId)
+                .orElseThrow(() -> new NotFoundException("Procuration / Présence", membreId));
+
+        presence.setProcuration(false);
+        presence.setMandataireId(null);
+        Presence saved = presenceRepository.save(presence);
+        log.info("[PROCURATION] Procuration annulée : reunionId={}, membreId={}", reunionId, membreId);
+        return toDto(saved);
+    }
+
     public QuorumDto calculerQuorum(UUID reunionId) {
         verifierExistenceReunion(reunionId);
 
-        long total = presenceRepository.countByReunionId(reunionId);
-        long presents = presenceRepository.countByReunionIdAndStatut(reunionId, StatutPresence.PRESENT);
-        long retards = presenceRepository.countByReunionIdAndStatut(reunionId, StatutPresence.RETARD);
-        long excuses = presenceRepository.countByReunionIdAndStatut(reunionId, StatutPresence.EXCUSE);
-        long absents = presenceRepository.countByReunionIdAndStatut(reunionId, StatutPresence.ABSENT);
+        List<Presence> toutes = presenceRepository.findByReunionId(reunionId);
+        long total = toutes.size();
+        long presents = 0;
+        long retards = 0;
+        long excuses = 0;
+        long absents = 0;
+        long representesParProcuration = 0;
 
-        long effectifsPresents = presents + retards;
-        double taux = total > 0 ? ((double) effectifsPresents / total) * 100.0 : 0.0;
-        // Quorum statutaire standard tontine : majorité simple (>= 50%)
+        for (Presence p : toutes) {
+            if (p.getStatut() == StatutPresence.PRESENT) {
+                presents++;
+            } else if (p.getStatut() == StatutPresence.RETARD) {
+                retards++;
+            } else if (p.getStatut() == StatutPresence.EXCUSE) {
+                excuses++;
+                if (Boolean.TRUE.equals(p.getProcuration()) && p.getMandataireId() != null) {
+                    representesParProcuration++;
+                }
+            } else if (p.getStatut() == StatutPresence.ABSENT) {
+                absents++;
+            }
+        }
+
+        // Un membre représenté par procuration compte dans le quorum statutaire (Diaspora / excusé représenté)
+        long effectifsPresents = presents + retards + representesParProcuration;
+        double taux = total > 0 ? Math.min(100.0, ((double) effectifsPresents / total) * 100.0) : 0.0;
         boolean quorumAtteint = total > 0 && taux >= 50.0;
 
         return new QuorumDto(
@@ -94,6 +162,24 @@ public class PresenceService {
 
     private PresenceDto upsertPresence(Reunion reunion, EnregistrerPresenceRequest req) {
         UUID reunionId = reunion.getId();
+        boolean estProcuration = Boolean.TRUE.equals(req.procuration());
+        if (estProcuration) {
+            if (req.mandataireId() == null) {
+                throw new BusinessException("Veuillez désigner le membre mandataire pour enregistrer une procuration.");
+            }
+            if (req.mandataireId().equals(req.membreId())) {
+                throw new BusinessException("Un membre ne peut pas se donner procuration à lui-même.");
+            }
+            long procurationsDejaDetenues = presenceRepository.findByReunionId(reunionId).stream()
+                    .filter(p -> Boolean.TRUE.equals(p.getProcuration())
+                            && req.mandataireId().equals(p.getMandataireId())
+                            && !req.membreId().equals(p.getMembreId()))
+                    .count();
+            if (procurationsDejaDetenues >= 2) {
+                throw new BusinessException("Un même mandataire ne peut détenir plus de 2 procurations lors d'une même séance.");
+            }
+        }
+
         Presence presence = presenceRepository.findByReunionIdAndMembreId(reunionId, req.membreId())
                 .orElseGet(() -> {
                     Presence p = new Presence();
@@ -106,12 +192,12 @@ public class PresenceService {
         presence.setStatut(req.statut());
         presence.setHeureArrivee(req.heureArrivee() != null ? req.heureArrivee() : LocalDateTime.now());
         presence.setJustification(req.justification());
-        presence.setProcuration(req.procuration() != null ? req.procuration() : false);
-        presence.setMandataireId(req.mandataireId());
+        presence.setProcuration(estProcuration);
+        presence.setMandataireId(estProcuration ? req.mandataireId() : null);
 
         Presence saved = presenceRepository.save(presence);
-        log.info("Présence enregistrée : reunionId={}, membreId={}, statut={}",
-                reunionId, req.membreId(), req.statut());
+        log.info("Présence enregistrée : reunionId={}, membreId={}, statut={}, procuration={}",
+                reunionId, req.membreId(), req.statut(), estProcuration);
 
         eventPublisher.publierPresenceEnregistree(reunionId, reunion.getGroupeId(), req.membreId(), req.statut().name());
 

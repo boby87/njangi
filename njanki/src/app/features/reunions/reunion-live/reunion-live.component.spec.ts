@@ -83,4 +83,64 @@ describe('ReunionLiveComponent', () => {
     fixture.detectChanges();
     expect(comp.estCloturee()).toBe(true);
   });
+
+  it('permet de designer et revoquer une procuration Diaspora, met a jour le quorum et refuse l auto-procuration (F-34)', () => {
+    const authService = TestBed.inject(AuthService);
+    authService.connexionDemo();
+    const tontineService = TestBed.inject(TontineStateService);
+    authService.changerRoleActifDansGroupe(tontineService.groupeActif().id, 'SECRETAIRE');
+
+    const fixture = TestBed.createComponent(ReunionLiveComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+
+    // Planifier une séance dédiée pour tester les procurations sur une feuille vierge
+    comp.ouvrirFormPlanifier();
+    comp.planTitre.set('Séance test Procurations F-34');
+    comp.planDate.set('2026-12-22');
+    comp.planHeure.set('17:30');
+    comp.planLieu.set('Siège Yaoundé Bastos');
+    comp.soumettrePlanification();
+    fixture.detectChanges();
+
+    const lignes = comp.lignesPresence();
+    expect(lignes.length).toBeGreaterThanOrEqual(2);
+    const mandant = lignes[0];
+    const mandataire = lignes[1];
+
+    // Auto-procuration refusée
+    comp.ouvrirFormProcuration(mandant.membreId);
+    comp.procurationMandataireId.set(mandant.membreId);
+    comp.validerProcuration();
+    fixture.detectChanges();
+    expect(comp.messageErreur()).toContain('lui-même');
+    expect(comp.quorumStats().procurations).toBe(0);
+
+    // Désignation d'un mandataire valide -> statut EXCUSE + procuration comptée dans le quorum
+    comp.procurationMandataireId.set(mandataire.membreId);
+    comp.procurationMotif.set('Diaspora Paris — vol retardé');
+    comp.validerProcuration();
+    fixture.detectChanges();
+
+    expect(comp.procurationMembreCibleId()).toBeNull();
+    expect(comp.quorumStats().procurations).toBe(1);
+    expect(comp.quorumStats().pourcentage).toBeGreaterThan(0);
+
+    const ligneMaj = comp.lignesPresence().find((l) => l.membreId === mandant.membreId);
+    expect(ligneMaj?.procuration).toBe(true);
+    expect(ligneMaj?.mandataireId).toBe(mandataire.membreId);
+    expect(ligneMaj?.statut).toBe('EXCUSE');
+
+    // Le pré-remplissage PV inclut bien la section procurations
+    comp.preremplirModelePv();
+    expect(comp.compteRenduTexte()).toContain('Procurations');
+    expect(comp.compteRenduTexte()).toContain(mandataire.membreNom);
+
+    // Révocation de la procuration -> compteur remis à 0
+    comp.revoquerProcuration(mandant.membreId);
+    fixture.detectChanges();
+    expect(comp.quorumStats().procurations).toBe(0);
+    const ligneRevoquee = comp.lignesPresence().find((l) => l.membreId === mandant.membreId);
+    expect(ligneRevoquee?.procuration).toBe(false);
+  });
 });

@@ -18,6 +18,9 @@ export interface PresenceMembre {
   statut: StatutPresence;
   heureArrivee?: string;
   motifAbsence?: string;
+  procuration?: boolean;
+  mandataireId?: string;
+  mandataireNom?: string;
   sanctionAppliquee?: boolean;
 }
 
