@@ -84,6 +84,12 @@
             class="px-3 py-2 text-xs font-semibold text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl transition-colors">
             {{ lienVitrineCopie() ? (i18n.isEn() ? '✓ Page link copied!' : '✓ Lien page copié !') : (i18n.isEn() ? '📋 Copy page link' : '📋 Copier lien page') }}
           </button>
+          <button
+            type="button"
+            (click)="basculerQrCodes()"
+            class="px-3.5 py-2 text-xs font-bold text-amber-200 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 rounded-xl transition-colors cursor-pointer">
+            📱 {{ afficherQrCodes() ? (i18n.isEn() ? 'Hide QR Codes' : 'Masquer QR Codes') : (i18n.isEn() ? 'Official QR Codes' : 'QR Codes Officiels') }}
+          </button>
         }
         @if (peutGererGroupe()) {
           <button
@@ -146,6 +152,47 @@
         </div>
       }
     </div>
+
+    <!-- F-37 : Panneau QR Codes Officiels (Invitation & Vitrine téléchargeables PNG) -->
+    @if (afficherQrCodes()) {
+      <div class="mt-4 pt-4 border-t border-slate-800 space-y-3 animate-fade-in">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-bold text-amber-300 uppercase tracking-wider">
+              📱 {{ i18n.isEn() ? 'Official Printable QR Codes' : 'QR Codes Officiels à Projeter ou Imprimer' }}
+            </h3>
+            <p class="text-xs text-slate-300 mt-0.5">
+              {{ i18n.isEn() ? 'Download high-resolution PNG cards for flyers, WhatsApp groups or live meeting projection.' : 'Téléchargez les QR en PNG haute résolution pour vos flyers, groupes WhatsApp ou projection en salle.' }}
+            </p>
+          </div>
+          <button
+            type="button"
+            (click)="afficherQrCodes.set(false)"
+            class="text-xs text-slate-400 hover:text-white px-2 py-1">
+            ✕
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          @if (urlInvitationQr()) {
+            <app-qr-code-card
+              [value]="urlInvitationQr()"
+              [titre]="i18n.isEn() ? ('Join ' + groupe().nom) : ('Rejoindre ' + groupe().nom)"
+              [sousTitre]="(i18n.isEn() ? 'Invitation Code: ' : 'Code d’invitation : ') + groupe().codeInvitation"
+              [fileName]="'qr-invitation-' + (groupe().codeInvitation || 'njangi') + '.png'"
+              [taillePx]="190" />
+          }
+          @if (urlVitrineQr()) {
+            <app-qr-code-card
+              [value]="urlVitrineQr()"
+              [titre]="i18n.isEn() ? 'Public Tontine Showcase' : 'Page Vitrine & Activités'"
+              [sousTitre]="i18n.isEn() ? 'Events, photos & videos of the group' : 'Événements, photos & vidéos de la tontine'"
+              [fileName]="'qr-vitrine-' + slugVitrine() + '.png'"
+              [taillePx]="190" />
+          }
+        </div>
+      </div>
+    }
 
     <!-- Formulaire d'édition des paramètres de la réunion (Président / Créateur) -->
     @if (showEditGroupeForm() && peutGererGroupe()) {

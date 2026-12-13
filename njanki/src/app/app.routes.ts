@@ -35,6 +35,13 @@ export const routes: Routes = [
       )
   },
   {
+    path: 'reunions/emarger/:reunionId',
+    loadComponent: () =>
+      import('./features/reunions/emargement-qr/emargement-qr.component').then(
+        m => m.EmargementQrComponent
+      )
+  },
+  {
     path: '',
     canActivate: [authGuard],
     loadComponent: () => import('./layout/main-layout/main-layout.component').then(m => m.MainLayoutComponent),

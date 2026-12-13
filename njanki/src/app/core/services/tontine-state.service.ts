@@ -2666,6 +2666,136 @@ export class TontineStateService {
       );
   }
 
+  // F-37 : Générer un jeton signé temporaire pour le QR Code d'émargement express en séance
+  genererTokenQrEmargement(
+    reunionId: string,
+    dureeMinutes = 240
+  ): Observable<{
+    succes: boolean;
+    token?: string;
+    expireLe?: string;
+    urlRelative?: string;
+    message: string;
+  }> {
+    if (!reunionId) {
+      return of({ succes: false, message: 'Séance introuvable.' });
+    }
+    if (this.authService.estModeDemo()) {
+      const expireLe = new Date(Date.now() + dureeMinutes * 60000).toISOString();
+      const demoToken = `demo-${reunionId.slice(0, 8)}.signed`;
+      return of({
+        succes: true,
+        token: demoToken,
+        expireLe,
+        urlRelative: `/reunions/emarger/${reunionId}?token=${demoToken}`,
+        message: 'QR Code d’émargement généré (mode démo).',
+      });
+    }
+
+    return this.apiService
+      .post<{ reunionId: string; token: string; expireLe: string; urlRelative: string }>(
+        `/reunions/${reunionId}/emargement-qr/token?dureeMinutes=${dureeMinutes}`,
+        {}
+      )
+      .pipe(
+        map((res) => {
+          const data = res?.data;
+          if (!data?.token) {
+            return { succes: false, message: 'Réponse invalide lors de la génération du QR Code.' };
+          }
+          return {
+            succes: true,
+            token: data.token,
+            expireLe: data.expireLe,
+            urlRelative: data.urlRelative,
+            message: res?.message || 'QR Code d’émargement généré.',
+          };
+        }),
+        catchError((err: Error) =>
+          of({
+            succes: false,
+            message: err.message || 'Impossible de générer le QR Code d’émargement.',
+          })
+        )
+      );
+  }
+
+  // F-37 : Valider sa présence PRESENT en scannant le QR Code signé de la séance
+  validerEmargementQr(
+    reunionId: string,
+    token: string
+  ): Observable<{ succes: boolean; message: string; heureArrivee?: string }> {
+    if (!reunionId || !token.trim()) {
+      return of({ succes: false, message: 'QR Code d’émargement incomplet ou invalide.' });
+    }
+
+    const uid = this.authService.utilisateur().id;
+    const maintenant = new Date();
+    const heureStr = `${String(maintenant.getHours()).padStart(2, '0')}:${String(maintenant.getMinutes()).padStart(2, '0')}`;
+
+    const appliquerPresenceLocale = (): void => {
+      if (!uid) {
+        return;
+      }
+      const nom = this.nomCompletMembre(uid);
+      this.reunions.update((list) =>
+        list.map((r) => {
+          if (r.id !== reunionId) {
+            return r;
+          }
+          const existe = r.presences.some((p) => p.membreId === uid);
+          const entree: PresenceMembre = {
+            reunionId,
+            membreId: uid,
+            membreNom: nom,
+            statut: 'PRESENT',
+            heureArrivee: heureStr,
+            motifAbsence: 'Émargement express QR Code',
+            procuration: false,
+          };
+          return {
+            ...r,
+            presences: existe
+              ? r.presences.map((p) => (p.membreId === uid ? { ...p, ...entree } : p))
+              : [...r.presences, entree],
+          };
+        })
+      );
+    };
+
+    if (this.authService.estModeDemo()) {
+      appliquerPresenceLocale();
+      return of({
+        succes: true,
+        message: 'Présence confirmée par QR Code (mode démo) !',
+        heureArrivee: heureStr,
+      });
+    }
+
+    return this.apiService
+      .post<BackendPresenceDto>(`/reunions/${reunionId}/emargement-qr/valider`, {
+        token: token.trim(),
+      })
+      .pipe(
+        map((res) => {
+          appliquerPresenceLocale();
+          this.syncError.set(null);
+          this.lastSyncedAt.set(new Date().toISOString());
+          return {
+            succes: true,
+            message: res?.message || 'Présence confirmée par QR Code !',
+            heureArrivee: heureStr,
+          };
+        }),
+        catchError((err: Error) =>
+          of({
+            succes: false,
+            message: err.message || 'Impossible de valider cet émargement par QR Code.',
+          })
+        )
+      );
+  }
+
   // Enregistrer le rapport / procès-verbal du Secrétaire (brouillon ou clôture définitive)
   enregistrerRapportReunion(
     reunionId: string,

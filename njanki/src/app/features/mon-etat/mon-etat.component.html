@@ -57,6 +57,12 @@
         }
         <button
           type="button"
+          (click)="basculerCarteMembre()"
+          class="px-3.5 py-2.5 rounded-xl text-xs font-semibold text-amber-200 bg-amber-500/15 border border-amber-500/35 hover:bg-amber-500/25 transition-colors cursor-pointer">
+          🪪 {{ afficherCarteMembre() ? (i18n.isEn() ? 'Hide Member Card' : 'Masquer ma carte') : (i18n.isEn() ? 'My Member Card' : 'Ma Carte de Membre') }}
+        </button>
+        <button
+          type="button"
           (click)="exporterCsv()"
           class="px-3.5 py-2.5 rounded-xl text-xs font-semibold text-emerald-200 bg-emerald-500/15 border border-emerald-500/30 hover:bg-emerald-500/25 transition-colors cursor-pointer">
           {{ i18n.isEn() ? 'Export Excel / CSV' : 'Exporter Excel / CSV' }}
@@ -73,6 +79,22 @@
     @if (messageAction()) {
       <div class="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 text-xs no-print">
         {{ messageAction() }}
+      </div>
+    }
+
+    <!-- F-37 : Carte de Membre Numérique Officielle (téléchargeable PNG HD) -->
+    @if (afficherCarteMembre()) {
+      <div class="animate-fade-in">
+        <app-carte-membre
+          [groupeNom]="groupe().nom"
+          [groupeCode]="groupe().codeInvitation || ''"
+          [membreId]="utilisateur().id"
+          [membreNom]="utilisateur().prenom + ' ' + utilisateur().nom"
+          [roleLibelle]="roleActif()"
+          [telephone]="utilisateur().telephone || ''"
+          [ville]="utilisateur().ville || ''"
+          [scoreFiabilite]="monScoreFiabilite().score"
+          [qrUrl]="urlVerificationCarte()" />
       </div>
     }
 

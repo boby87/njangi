@@ -24,6 +24,7 @@ import { DroitsForfaitGroupe, SaasService } from '@core/services/saas.service';
 import { SondageItem, SondageService } from '@core/services/sondage.service';
 import { FrequenceReunion, TypeSiege } from '@shared/models/groupe.model';
 import { FiabiliteBadgeComponent } from '@shared/ui/fiabilite-badge/fiabilite-badge.component';
+import { QrCodeCardComponent } from '@shared/ui/qr-code-card/qr-code-card.component';
 import { RoleBadgeComponent } from '@shared/ui/role-badge/role-badge.component';
 import { SaasUpgradeBannerComponent } from '@shared/ui/saas-upgrade-banner/saas-upgrade-banner.component';
 import { ImportExcelTabComponent } from './import-excel-tab/import-excel-tab.component';
@@ -31,7 +32,7 @@ import { ImportExcelTabComponent } from './import-excel-tab/import-excel-tab.com
 @Component({
   selector: 'app-groupe-detail',
   standalone: true,
-  imports: [CommonModule, RouterLink, FiabiliteBadgeComponent, RoleBadgeComponent, SaasUpgradeBannerComponent, ImportExcelTabComponent],
+  imports: [CommonModule, RouterLink, FiabiliteBadgeComponent, QrCodeCardComponent, RoleBadgeComponent, SaasUpgradeBannerComponent, ImportExcelTabComponent],
   templateUrl: './groupe-detail.component.html',
   styleUrl: './groupe-detail.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -144,6 +145,31 @@ export class GroupeDetailComponent {
   readonly slugVitrine = computed<string>(
     () => this.groupe().slug || this.groupe().codeInvitation || ''
   );
+
+  // F-37 : Panneau QR Codes officiels (Invitation & Page Vitrine)
+  readonly afficherQrCodes = signal<boolean>(false);
+
+  readonly urlInvitationQr = computed<string>(() => {
+    const code = this.groupe().codeInvitation;
+    if (!code) {
+      return '';
+    }
+    const origin = isPlatformBrowser(this.platformId) ? window.location.origin : 'https://njangi.kopsdev.com';
+    return `${origin}/rejoindre/${encodeURIComponent(code)}`;
+  });
+
+  readonly urlVitrineQr = computed<string>(() => {
+    const slug = this.slugVitrine();
+    if (!slug) {
+      return '';
+    }
+    const origin = isPlatformBrowser(this.platformId) ? window.location.origin : 'https://njangi.kopsdev.com';
+    return `${origin}/tontine/${encodeURIComponent(slug)}`;
+  });
+
+  basculerQrCodes(): void {
+    this.afficherQrCodes.update((v) => !v);
+  }
 
   // Édition des paramètres de la réunion (PUT /api/v1/groupes/{id})
   readonly showEditGroupeForm = signal<boolean>(false);

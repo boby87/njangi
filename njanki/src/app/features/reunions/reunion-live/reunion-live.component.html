@@ -310,6 +310,21 @@
             </button>
           }
 
+          @if (!estCloturee() && peutConduireSeance()) {
+            <button
+              type="button"
+              [disabled]="qrEmargementEnCours()"
+              (click)="afficherQrEmargement() ? fermerQrEmargement() : ouvrirQrEmargement()"
+              class="px-4 py-2.5 rounded-xl text-xs font-bold text-amber-200 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 disabled:opacity-50 transition-colors flex items-center gap-1.5 cursor-pointer">
+              <span>📲</span>
+              <span>{{ qrEmargementEnCours()
+                ? (i18n.isEn() ? 'Generating QR...' : 'Génération QR...')
+                : afficherQrEmargement()
+                  ? (i18n.isEn() ? 'Hide Check-In QR' : 'Masquer QR Émargement')
+                  : (i18n.isEn() ? 'QR Roll Call' : 'QR Émargement en salle') }}</span>
+            </button>
+          }
+
           @if (reunion()?.statut === 'EN_COURS' && peutSanctionner()) {
             <button
               type="button"
@@ -343,6 +358,48 @@
               : 'Cette séance est encore au statut Planifiée. Cliquez sur « Ouvrir la séance en direct » le jour de la réunion pour lancer la séance et générer automatiquement les cotisations des membres.' }}
           </span>
         </div>
+      }
+
+      <!-- F-37 : Panneau de projection QR Code d'émargement express signé HMAC-SHA256 -->
+      @if (afficherQrEmargement() && qrEmargementUrl()) {
+        <section class="p-5 rounded-2xl bg-slate-900/90 border border-amber-500/40 shadow-2xl space-y-4 animate-fade-in">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold uppercase tracking-wider text-amber-300">
+                📲 {{ i18n.isEn() ? 'Live Express QR Check-In (Signed)' : 'Émargement Express en Salle par QR Code (Signé)' }}
+              </h3>
+              <p class="text-xs text-slate-300 mt-0.5">
+                {{ i18n.isEn()
+                  ? 'Project or show this QR code to members arriving in the room. Scanning automatically records them as PRESENT.'
+                  : 'Projetez ou montrez ce QR Code aux membres présents en salle : un simple scan les marque automatiquement PRÉSENT.' }}
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                (click)="ouvrirQrEmargement()"
+                [disabled]="qrEmargementEnCours()"
+                class="px-3 py-1.5 rounded-xl text-xs font-semibold text-emerald-200 bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 cursor-pointer">
+                🔄 {{ i18n.isEn() ? 'Refresh QR' : 'Rafraîchir' }}
+              </button>
+              <button
+                type="button"
+                (click)="fermerQrEmargement()"
+                class="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-300 bg-slate-800 hover:bg-slate-700 cursor-pointer">
+                ✕
+              </button>
+            </div>
+          </div>
+
+          <div class="max-w-sm mx-auto">
+            <app-qr-code-card
+              [value]="qrEmargementUrl()"
+              [titre]="reunion()?.titre || (i18n.isEn() ? 'Meeting Check-In' : 'Émargement Séance')"
+              [sousTitre]="i18n.isEn() ? 'Signed temporary QR · Valid 4 hours' : 'QR temporaire signé HMAC · Valide 4 heures'"
+              [fileName]="'qr-emargement-' + (reunion()?.id?.slice(0, 8) || 'seance') + '.png'"
+              [taillePx]="230" />
+          </div>
+        </section>
       }
 
       <!-- Barre Partage WhatsApp 1-clic & Calendrier .ics (F-33) -->

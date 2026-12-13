@@ -2,13 +2,14 @@ import {
   Component,
   ChangeDetectionStrategy,
   DestroyRef,
+  PLATFORM_ID,
   computed,
   effect,
   inject,
   signal,
   untracked,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '@core/services/auth.service';
@@ -20,6 +21,7 @@ import {
 } from '@core/services/reunion-partage.service';
 import { TontineStateService } from '@core/services/tontine-state.service';
 import { Reunion, StatutPresence } from '@shared/models/reunion.model';
+import { QrCodeCardComponent } from '@shared/ui/qr-code-card/qr-code-card.component';
 import { StatusBadgeComponent } from '@shared/ui/status-badge/status-badge.component';
 import { PenaltyModalComponent, SanctionFormValue } from '@shared/ui/penalty-modal/penalty-modal.component';
 
@@ -66,7 +68,7 @@ const DEFAULT_ORDRE_JOUR_EN = [
 @Component({
   selector: 'app-reunion-live',
   standalone: true,
-  imports: [CommonModule, RouterLink, StatusBadgeComponent, PenaltyModalComponent],
+  imports: [CommonModule, RouterLink, QrCodeCardComponent, StatusBadgeComponent, PenaltyModalComponent],
   templateUrl: './reunion-live.component.html',
   styleUrl: './reunion-live.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -77,7 +79,14 @@ export class ReunionLiveComponent {
   private readonly authService = inject(AuthService);
   private readonly documentPdfService = inject(DocumentPdfService);
   private readonly partageService = inject(ReunionPartageService);
+  private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);
+
+  // F-37 : QR Code d'émargement express en salle (signé HMAC-SHA256)
+  readonly afficherQrEmargement = signal<boolean>(false);
+  readonly qrEmargementEnCours = signal<boolean>(false);
+  readonly qrEmargementUrl = signal<string>('');
+  readonly qrEmargementExpireLe = signal<string>('');
 
   readonly hasGroupes = this.tontineService.hasGroupes;
   readonly groupe = this.tontineService.groupeActif;
@@ -412,6 +421,36 @@ export class ReunionLiveComponent {
           this.messageErreur.set(res.message);
         }
       });
+  }
+
+  ouvrirQrEmargement(): void {
+    const r = this.reunion();
+    if (!r || !this.peutConduireSeance() || this.estCloturee() || this.qrEmargementEnCours()) {
+      return;
+    }
+    this.qrEmargementEnCours.set(true);
+    this.reinitialiserFeedback();
+
+    this.tontineService
+      .genererTokenQrEmargement(r.id, 240)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((res) => {
+        this.qrEmargementEnCours.set(false);
+        if (res.succes && res.urlRelative) {
+          const origin = isPlatformBrowser(this.platformId)
+            ? window.location.origin
+            : 'https://njangi.kopsdev.com';
+          this.qrEmargementUrl.set(`${origin}${res.urlRelative}`);
+          this.qrEmargementExpireLe.set(res.expireLe || '');
+          this.afficherQrEmargement.set(true);
+        } else {
+          this.messageErreur.set(res.message);
+        }
+      });
+  }
+
+  fermerQrEmargement(): void {
+    this.afficherQrEmargement.set(false);
   }
 
   marquerPresence(membreId: string, statut: StatutPresence): void {

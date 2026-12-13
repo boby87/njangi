@@ -1,11 +1,14 @@
 package com.njangi.gouvernance.controller;
 
 import com.njangi.gouvernance.dto.*;
+import com.njangi.gouvernance.dto.QrEmargementDtos.QrEmargementTokenDto;
+import com.njangi.gouvernance.dto.QrEmargementDtos.ValiderQrEmargementRequest;
 import com.njangi.gouvernance.entity.RoleMembre;
 import com.njangi.gouvernance.entity.StatutReunion;
 import com.njangi.gouvernance.service.GroupeService;
 import com.njangi.gouvernance.service.PresenceService;
 import com.njangi.gouvernance.service.PvPdfService;
+import com.njangi.gouvernance.service.QrEmargementService;
 import com.njangi.gouvernance.service.RbacGouvernanceService;
 import com.njangi.gouvernance.service.ReunionService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -30,17 +33,20 @@ public class ReunionController {
     private final RbacGouvernanceService rbacService;
     private final GroupeService groupeService;
     private final PvPdfService pvPdfService;
+    private final QrEmargementService qrEmargementService;
 
     public ReunionController(ReunionService reunionService,
                              PresenceService presenceService,
                              RbacGouvernanceService rbacService,
                              GroupeService groupeService,
-                             PvPdfService pvPdfService) {
+                             PvPdfService pvPdfService,
+                             QrEmargementService qrEmargementService) {
         this.reunionService = reunionService;
         this.presenceService = presenceService;
         this.rbacService = rbacService;
         this.groupeService = groupeService;
         this.pvPdfService = pvPdfService;
+        this.qrEmargementService = qrEmargementService;
     }
 
     @GetMapping
@@ -219,5 +225,26 @@ public class ReunionController {
         }
         PresenceDto dto = presenceService.annulerProcuration(id, cible);
         return ResponseEntity.ok(ApiResponse.ok("Procuration annulée", dto));
+    }
+
+    @PostMapping("/{id}/emargement-qr/token")
+    @Operation(summary = "Générer un QR Code signé temporaire pour l'émargement express en salle (Président / Secrétaire / Créateur) (F-37)")
+    public ResponseEntity<ApiResponse<QrEmargementTokenDto>> genererTokenQrEmargement(
+            @PathVariable UUID id,
+            @RequestParam(value = "dureeMinutes", required = false) Integer dureeMinutes,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        rbacService.verifierRoleParReunion(id, acteurId, RoleMembre.PRESIDENT, RoleMembre.SECRETAIRE, RoleMembre.CREATEUR);
+        QrEmargementTokenDto dto = qrEmargementService.genererToken(id, dureeMinutes);
+        return ResponseEntity.ok(ApiResponse.ok("QR Code d'émargement généré", dto));
+    }
+
+    @PostMapping("/{id}/emargement-qr/valider")
+    @Operation(summary = "Valider sa présence PRESENT en scannant le QR Code signé de la séance (F-37)")
+    public ResponseEntity<ApiResponse<PresenceDto>> validerQrEmargement(
+            @PathVariable UUID id,
+            @Valid @RequestBody ValiderQrEmargementRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        PresenceDto dto = qrEmargementService.validerEmargement(id, acteurId, request.token());
+        return ResponseEntity.ok(ApiResponse.ok("Présence confirmée par QR Code !", dto));
     }
 }

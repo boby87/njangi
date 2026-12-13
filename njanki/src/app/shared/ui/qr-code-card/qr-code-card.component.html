@@ -1,0 +1,42 @@
+<div class="p-4 sm:p-5 rounded-2xl bg-slate-950/75 border border-slate-800 flex flex-col items-center text-center gap-3 qr-card">
+  <div class="space-y-0.5">
+    <h4 class="text-sm font-bold text-white">{{ titre() }}</h4>
+    @if (sousTitre()) {
+      <p class="text-[11px] text-slate-300">{{ sousTitre() }}</p>
+    }
+  </div>
+
+  @if (matrix(); as mat) {
+    <div class="p-3 rounded-2xl bg-white shadow-lg border-2 border-emerald-500/40">
+      <svg
+        [attr.width]="taillePx()"
+        [attr.height]="taillePx()"
+        [attr.viewBox]="'0 0 ' + mat.viewBoxSize + ' ' + mat.viewBoxSize"
+        shape-rendering="crispEdges"
+        role="img"
+        [attr.aria-label]="titre()">
+        <rect width="100%" height="100%" fill="#ffffff"></rect>
+        <path [attr.d]="mat.pathD" fill="#0f172a"></path>
+      </svg>
+    </div>
+  } @else {
+    <div class="p-6 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-400">
+      {{ i18n.isEn() ? 'QR code unavailable' : 'QR Code indisponible' }}
+    </div>
+  }
+
+  <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+    <button
+      type="button"
+      (click)="telechargerPng()"
+      class="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-950 bg-amber-400 hover:bg-amber-300 transition-colors cursor-pointer">
+      ⬇️ {{ i18n.isEn() ? 'Download PNG' : 'Télécharger PNG' }}
+    </button>
+    <button
+      type="button"
+      (click)="copierLien()"
+      class="px-3.5 py-2 rounded-xl text-xs font-semibold text-emerald-200 bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 transition-colors cursor-pointer">
+      {{ lienCopie() ? (i18n.isEn() ? '✓ Link copied!' : '✓ Lien copié !') : (i18n.isEn() ? '📋 Copy link' : '📋 Copier lien') }}
+    </button>
+  </div>
+</div>

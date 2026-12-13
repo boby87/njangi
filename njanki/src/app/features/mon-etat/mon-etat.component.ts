@@ -29,6 +29,7 @@ import { Cotisation, TypeCotisation } from '@shared/models/cotisation.model';
 import { ModePaiement } from '@shared/models/paiement.model';
 import { StatutPresence } from '@shared/models/reunion.model';
 import { AmountBadgeComponent } from '@shared/ui/amount-badge/amount-badge.component';
+import { CarteMembreComponent } from '@shared/ui/carte-membre/carte-membre.component';
 import { FiabiliteBadgeComponent } from '@shared/ui/fiabilite-badge/fiabilite-badge.component';
 import { RoleBadgeComponent } from '@shared/ui/role-badge/role-badge.component';
 import { StatusBadgeComponent } from '@shared/ui/status-badge/status-badge.component';
@@ -43,6 +44,7 @@ type FiltreCotisation = 'TOUTES' | 'A_PAYER' | 'PAYEES';
     CommonModule,
     RouterLink,
     AmountBadgeComponent,
+    CarteMembreComponent,
     FiabiliteBadgeComponent,
     RoleBadgeComponent,
     StatusBadgeComponent,
@@ -77,6 +79,17 @@ export class MonEtatComponent {
 
   readonly ongletActif = signal<OngletMonEtat>('COTISATIONS');
   readonly filtreCotisation = signal<FiltreCotisation>('TOUTES');
+  readonly afficherCarteMembre = signal<boolean>(false);
+
+  readonly urlVerificationCarte = computed<string>(() => {
+    const slug = this.groupe().slug || this.groupe().codeInvitation || this.groupe().id;
+    const origin = isPlatformBrowser(this.platformId) ? window.location.origin : 'https://njangi.kopsdev.com';
+    return `${origin}/tontine/${encodeURIComponent(slug)}?membre=${encodeURIComponent(this.utilisateur().id.slice(0, 8))}`;
+  });
+
+  basculerCarteMembre(): void {
+    this.afficherCarteMembre.update((v) => !v);
+  }
   readonly telechargementRecuId = signal<string | null>(null);
   readonly messageAction = signal<string>('');
   readonly dateEdition = new Date().toLocaleDateString('fr-FR', {
