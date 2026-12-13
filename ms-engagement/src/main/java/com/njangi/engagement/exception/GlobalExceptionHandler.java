@@ -46,7 +46,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ForbiddenAccessException.class)
     public ProblemDetail handleForbidden(ForbiddenAccessException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());
-        problem.setTitle("Accès réservé Super-Admin");
+        problem.setTitle("Accès refusé (RBAC)");
         problem.setType(URI.create("https://njangi.app/errors/forbidden"));
         problem.setProperty("timestamp", Instant.now());
         return problem;

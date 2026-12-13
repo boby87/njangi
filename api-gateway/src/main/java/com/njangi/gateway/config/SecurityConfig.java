@@ -40,7 +40,9 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/paiements/preuves/**", "/api/v1/groupes/*/blason", "/api/v1/groupes/vitrine/**").permitAll()
+                // Seuls les blasons de groupe et les vitrines publiques sont consultables sans JWT ;
+                // les preuves de reçus Cash (/api/v1/paiements/preuves/**) exigent désormais un JWT valide (F-23e).
+                .requestMatchers(HttpMethod.GET, "/api/v1/groupes/*/blason", "/api/v1/groupes/vitrine/**").permitAll()
                 .requestMatchers(
                     "/api/v1/auth/inscrire",
                     "/api/v1/auth/login",

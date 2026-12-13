@@ -1,6 +1,7 @@
 package com.njangi.engagement.notification.service;
 
 import com.njangi.engagement.event.EngagementEventPublisher;
+import com.njangi.engagement.exception.ForbiddenAccessException;
 import com.njangi.engagement.exception.NotificationNotFoundException;
 import com.njangi.engagement.notification.dto.EnvoyerNotificationRequest;
 import com.njangi.engagement.notification.dto.NotificationDto;
@@ -112,6 +113,19 @@ public class NotificationService {
     @Transactional(readOnly = true)
     public long countNonLues(UUID destinataireId) {
         return notificationRepository.countByDestinataireIdAndLueFalse(destinataireId);
+    }
+
+    @Transactional(readOnly = true)
+    public void verifierProprietaire(UUID id, UUID acteurId) {
+        if (acteurId == null) {
+            return;
+        }
+        Notification notification = notificationRepository.findById(id)
+                .orElseThrow(() -> new NotificationNotFoundException(id));
+        if (!acteurId.equals(notification.getDestinataireId())) {
+            throw new ForbiddenAccessException(
+                    "Accès refusé : cette notification appartient à un autre membre.");
+        }
     }
 
     public NotificationDto marquerLue(UUID id) {

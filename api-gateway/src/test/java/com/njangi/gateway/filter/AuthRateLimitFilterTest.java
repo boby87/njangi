@@ -60,4 +60,26 @@ class AuthRateLimitFilterTest {
 
         verify(chain, times(3)).doFilter(any(), any());
     }
+
+    @Test
+    @DisplayName("Priorise X-Real-IP (Caddy) pour empêcher le contournement par spoofing X-Forwarded-For (F-23e)")
+    void prioriseXRealIpContreSpoofingXForwardedFor() throws Exception {
+        AuthRateLimitFilter filter = new AuthRateLimitFilter(true, 1, 5, 300);
+        FilterChain chain = mock(FilterChain.class);
+
+        MockHttpServletRequest req1 = new MockHttpServletRequest("POST", "/api/v1/auth/otp/demander");
+        req1.addHeader("X-Real-IP", "41.202.219.99");
+        req1.addHeader("X-Forwarded-For", "1.1.1.1");
+        MockHttpServletResponse res1 = new MockHttpServletResponse();
+        filter.doFilter(req1, res1, chain);
+        assertEquals(200, res1.getStatus());
+
+        // Tentative de contournement avec un X-Forwarded-For forgé différent, mais même X-Real-IP Caddy
+        MockHttpServletRequest req2 = new MockHttpServletRequest("POST", "/api/v1/auth/otp/demander");
+        req2.addHeader("X-Real-IP", "41.202.219.99");
+        req2.addHeader("X-Forwarded-For", "8.8.8.8");
+        MockHttpServletResponse res2 = new MockHttpServletResponse();
+        filter.doFilter(req2, res2, chain);
+        assertEquals(429, res2.getStatus());
+    }
 }

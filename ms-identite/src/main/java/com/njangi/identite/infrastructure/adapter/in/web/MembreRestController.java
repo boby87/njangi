@@ -2,6 +2,7 @@ package com.njangi.identite.infrastructure.adapter.in.web;
 
 import com.njangi.identite.application.dto.AdhesionGroupeDto;
 import com.njangi.identite.application.dto.MembreDto;
+import com.njangi.identite.domain.exception.ForbiddenException;
 import com.njangi.identite.domain.exception.NotFoundException;
 import com.njangi.identite.domain.model.AdhesionGroupe;
 import com.njangi.identite.domain.model.Membre;
@@ -153,40 +154,69 @@ public class MembreRestController {
         return ResponseEntity.status(HttpStatus.CREATED).body(MembreDto.fromDomain(nouveau));
     }
 
-    @Operation(summary = "Adhérer à un groupe", description = "Inscrit un membre dans un groupe de tontine avec un rôle spécifique.")
+    @Operation(summary = "Adhérer à un groupe", description = "Inscrit un membre dans un groupe de tontine (RBAC : Bureau pour ajouter autrui ou rôle privilégié).")
     @ApiResponses({
-            @ApiResponse(responseCode = "201", description = "Adhésion enregistrée")
+            @ApiResponse(responseCode = "201", description = "Adhésion enregistrée"),
+            @ApiResponse(responseCode = "403", description = "Accès refusé (élévation de privilèges bloquée)")
     })
     @PostMapping("/adhesions")
-    public ResponseEntity<AdhesionGroupeDto> adherer(@Valid @RequestBody AdhererGroupeHttpRequest request) {
+    public ResponseEntity<AdhesionGroupeDto> adherer(
+            @Valid @RequestBody AdhererGroupeHttpRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId
+    ) {
+        RoleMembre roleDemande = request.role() != null ? request.role() : RoleMembre.MEMBRE;
+        if (acteurId != null) {
+            boolean acteurEstBureau = estBureauDansGroupe(acteurId, request.groupeId());
+            boolean autoAdhesionSimpleMembre = acteurId.equals(request.utilisateurId())
+                    && roleDemande == RoleMembre.MEMBRE;
+            if (!acteurEstBureau && !autoAdhesionSimpleMembre) {
+                throw new ForbiddenException(
+                        "Accès refusé : seul le Président ou le Créateur du groupe peut ajouter un membre ou attribuer un rôle privilégié.");
+            }
+        }
         AdhesionGroupe adhesion = gererAdhesionGroupeUseCase.adhererAuGroupe(
                 request.utilisateurId(),
                 request.groupeId(),
-                request.role() != null ? request.role() : RoleMembre.MEMBRE
+                roleDemande
         );
         return ResponseEntity.status(HttpStatus.CREATED).body(AdhesionGroupeDto.fromDomain(adhesion));
     }
 
-    @Operation(summary = "Modifier le rôle dans un groupe", description = "Change le rôle d'un membre (Président, Trésorier, Secrétaire, Membre, Auditeur) et émet un événement Kafka sur identite.events.")
+    @Operation(summary = "Modifier le rôle dans un groupe", description = "Change le rôle d'un membre (Président / Créateur uniquement) et émet un événement Kafka sur identite.events.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Rôle mis à jour et diffusé via Kafka"),
+            @ApiResponse(responseCode = "403", description = "Accès refusé (Président ou Créateur requis)"),
             @ApiResponse(responseCode = "404", description = "Adhésion introuvable", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
     @PutMapping("/adhesions/role")
-    public ResponseEntity<AdhesionGroupeDto> changerRole(@Valid @RequestBody AssignerRoleHttpRequest request) {
+    public ResponseEntity<AdhesionGroupeDto> changerRole(
+            @Valid @RequestBody AssignerRoleHttpRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId
+    ) {
+        if (acteurId != null && !peutModifierAdhesion(acteurId, request.adhesionId())) {
+            throw new ForbiddenException(
+                    "Accès refusé : seul le Président ou le Créateur de la tontine peut modifier les rôles des membres.");
+        }
         AdhesionGroupe maj = gererAdhesionGroupeUseCase.changerRole(request.adhesionId(), request.role());
         return ResponseEntity.ok(AdhesionGroupeDto.fromDomain(maj));
     }
 
     @Operation(summary = "Lister les membres d'un groupe", description = "Retourne la liste des adhésions et rôles associés à un groupe de tontine.")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Liste des adhésions du groupe")
+            @ApiResponse(responseCode = "200", description = "Liste des adhésions du groupe"),
+            @ApiResponse(responseCode = "403", description = "Accès refusé (non membre du groupe)")
     })
     @GetMapping("/groupes/{groupeId}/adhesions")
     public ResponseEntity<List<AdhesionGroupeDto>> getAdhesionsGroupe(
-            @Parameter(description = "UUID du groupe", required = true) @PathVariable UUID groupeId
+            @Parameter(description = "UUID du groupe", required = true) @PathVariable UUID groupeId,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId
     ) {
-        List<AdhesionGroupeDto> adhesions = gererAdhesionGroupeUseCase.listerMembresGroupe(groupeId).stream()
+        List<AdhesionGroupe> membresGroupe = gererAdhesionGroupeUseCase.listerMembresGroupe(groupeId);
+        if (acteurId != null && !membresGroupe.isEmpty()
+                && membresGroupe.stream().noneMatch(a -> acteurId.equals(a.getUtilisateurId()))) {
+            throw new ForbiddenException("Accès refusé : vous n'êtes pas membre de cette tontine.");
+        }
+        List<AdhesionGroupeDto> adhesions = membresGroupe.stream()
                 .map(AdhesionGroupeDto::fromDomain)
                 .toList();
         return ResponseEntity.ok(adhesions);
@@ -194,15 +224,35 @@ public class MembreRestController {
 
     @Operation(summary = "Lister les groupes d'un utilisateur", description = "Retourne toutes les adhésions et rôles d'un utilisateur à travers ses tontines.")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Liste des adhésions de l'utilisateur")
+            @ApiResponse(responseCode = "200", description = "Liste des adhésions de l'utilisateur"),
+            @ApiResponse(responseCode = "403", description = "Accès refusé (anti-IDOR)")
     })
     @GetMapping("/utilisateurs/{utilisateurId}/adhesions")
     public ResponseEntity<List<AdhesionGroupeDto>> getAdhesionsUtilisateur(
-            @Parameter(description = "UUID de l'utilisateur", required = true) @PathVariable UUID utilisateurId
+            @Parameter(description = "UUID de l'utilisateur", required = true) @PathVariable UUID utilisateurId,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId
     ) {
+        if (acteurId != null && !acteurId.equals(utilisateurId)) {
+            throw new ForbiddenException("Accès refusé : vous ne pouvez consulter que vos propres adhésions.");
+        }
         List<AdhesionGroupeDto> adhesions = gererAdhesionGroupeUseCase.listerGroupesUtilisateur(utilisateurId).stream()
                 .map(AdhesionGroupeDto::fromDomain)
                 .toList();
         return ResponseEntity.ok(adhesions);
+    }
+
+    private boolean estBureauDansGroupe(UUID acteurId, UUID groupeId) {
+        return gererAdhesionGroupeUseCase.listerMembresGroupe(groupeId).stream()
+                .anyMatch(a -> acteurId.equals(a.getUtilisateurId())
+                        && (a.getRole() == RoleMembre.PRESIDENT || a.getRole() == RoleMembre.CREATEUR));
+    }
+
+    private boolean peutModifierAdhesion(UUID acteurId, UUID adhesionId) {
+        return gererAdhesionGroupeUseCase.listerGroupesUtilisateur(acteurId).stream()
+                .filter(a -> a.getRole() == RoleMembre.PRESIDENT || a.getRole() == RoleMembre.CREATEUR)
+                .map(AdhesionGroupe::getGroupeId)
+                .distinct()
+                .anyMatch(gid -> gererAdhesionGroupeUseCase.listerMembresGroupe(gid).stream()
+                        .anyMatch(m -> adhesionId.equals(m.getId())));
     }
 }

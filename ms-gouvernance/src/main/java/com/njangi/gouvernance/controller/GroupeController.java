@@ -51,11 +51,12 @@ public class GroupeController {
     }
 
     @GetMapping
-    @Operation(summary = "Lister les tontines de l'utilisateur connecté (ou toutes si tous=true)")
+    @Operation(summary = "Lister les tontines de l'utilisateur connecté (tous=true réservé aux appels internes)")
     public ResponseEntity<ApiResponse<List<GroupeDto>>> getAll(
             @RequestHeader(value = "X-User-Id", required = false) UUID userId,
             @RequestParam(value = "tous", defaultValue = "false") boolean tous) {
-        if (userId != null && !tous) {
+        // Un utilisateur authentifié via la Gateway ne voit que SES tontines (anti-énumération)
+        if (userId != null) {
             return ResponseEntity.ok(ApiResponse.ok(groupeService.findByMembre(userId)));
         }
         return ResponseEntity.ok(ApiResponse.ok(groupeService.findAll()));
@@ -119,10 +120,12 @@ public class GroupeController {
     }
 
     @PostMapping("/{id}/membres")
-    @Operation(summary = "Ajouter manuellement un membre à une tontine")
+    @Operation(summary = "Ajouter manuellement un membre à une tontine (Président / Créateur / Secrétaire)")
     public ResponseEntity<ApiResponse<GroupeMembreDto>> ajouterMembre(
             @PathVariable UUID id,
-            @Valid @RequestBody AjouterMembreRequest request) {
+            @Valid @RequestBody AjouterMembreRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        rbacService.verifierRole(id, acteurId, RoleMembre.PRESIDENT, RoleMembre.CREATEUR, RoleMembre.SECRETAIRE);
         long effectifActuel = groupeService.compterMembresActifs(id);
         saasQuotaService.verifierQuotaMembres(id, effectifActuel + 1);
         GroupeMembreDto dto = groupeService.ajouterMembre(id, request);

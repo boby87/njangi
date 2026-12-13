@@ -2,6 +2,7 @@ package com.njangi.engagement.notification.controller;
 
 import com.njangi.engagement.common.ApiResponse;
 import com.njangi.engagement.notification.service.WhatsAppCloudService;
+import com.njangi.engagement.security.EngagementRbacService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.slf4j.Logger;
@@ -27,6 +28,7 @@ public class WhatsAppController {
     private static final Logger log = LoggerFactory.getLogger(WhatsAppController.class);
 
     private final WhatsAppCloudService whatsAppCloudService;
+    private final EngagementRbacService rbacService;
     private final String webhookVerifyToken;
     private final String appSecret;
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -34,10 +36,12 @@ public class WhatsAppController {
     @Autowired
     public WhatsAppController(
             WhatsAppCloudService whatsAppCloudService,
+            EngagementRbacService rbacService,
             @Value("${njangi.whatsapp.webhook-verify-token:}") String webhookVerifyToken,
             @Value("${njangi.whatsapp.app-secret:}") String appSecret
     ) {
         this.whatsAppCloudService = whatsAppCloudService;
+        this.rbacService = rbacService;
         this.webhookVerifyToken = webhookVerifyToken != null ? webhookVerifyToken.trim() : "";
         this.appSecret = appSecret != null ? appSecret.trim() : "";
     }
@@ -168,10 +172,12 @@ public class WhatsAppController {
     }
 
     @PostMapping("/test")
-    @Operation(summary = "Envoyer un message WhatsApp de test (template hello_world ou texte libre)")
+    @Operation(summary = "Envoyer un message WhatsApp de test (Super-Admin uniquement)")
     public ResponseEntity<ApiResponse<Map<String, Object>>> testerEnvoi(
-            @RequestBody TestWhatsAppRequest request
+            @RequestBody TestWhatsAppRequest request,
+            @RequestHeader(value = "X-User-Email", required = false) String userEmail
     ) {
+        rbacService.verifierSuperAdmin(userEmail);
         if (request == null || request.telephone() == null || request.telephone().isBlank()) {
             return ResponseEntity.badRequest()
                     .body(ApiResponse.error("Le numéro de téléphone destinataire est obligatoire.", "WHATSAPP_PHONE_REQUIRED"));

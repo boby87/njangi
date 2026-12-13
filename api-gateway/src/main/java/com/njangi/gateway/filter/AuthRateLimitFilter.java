@@ -144,16 +144,17 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     }
 
     static String extraireIpClient(HttpServletRequest request) {
+        // Priorité à X-Real-IP injecté par Caddy ({remote_host}) afin d'empêcher tout spoofing via X-Forwarded-For (F-23e)
+        String realIp = request.getHeader("X-Real-IP");
+        if (realIp != null && !realIp.isBlank()) {
+            return realIp.trim();
+        }
         String forwarded = request.getHeader("X-Forwarded-For");
         if (forwarded != null && !forwarded.isBlank()) {
             String first = forwarded.split(",", 2)[0].trim();
             if (!first.isBlank()) {
                 return first;
             }
-        }
-        String realIp = request.getHeader("X-Real-IP");
-        if (realIp != null && !realIp.isBlank()) {
-            return realIp.trim();
         }
         String remote = request.getRemoteAddr();
         return remote != null && !remote.isBlank() ? remote : "unknown";

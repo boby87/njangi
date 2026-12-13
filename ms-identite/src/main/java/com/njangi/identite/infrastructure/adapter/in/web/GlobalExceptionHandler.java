@@ -1,6 +1,7 @@
 package com.njangi.identite.infrastructure.adapter.in.web;
 
 import com.njangi.identite.domain.exception.BusinessException;
+import com.njangi.identite.domain.exception.ForbiddenException;
 import com.njangi.identite.domain.exception.NotFoundException;
 import com.njangi.identite.domain.exception.TooManyRequestsException;
 import org.springframework.http.HttpHeaders;
@@ -25,6 +26,15 @@ public class GlobalExceptionHandler {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
         pd.setTitle("Ressource introuvable");
         pd.setType(URI.create("https://api.njangi.cm/errors/not-found"));
+        pd.setProperty("timestamp", Instant.now());
+        return pd;
+    }
+
+    @ExceptionHandler(ForbiddenException.class)
+    public ProblemDetail handleForbidden(ForbiddenException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());
+        pd.setTitle("Accès refusé (RBAC)");
+        pd.setType(URI.create("https://api.njangi.cm/errors/forbidden"));
         pd.setProperty("timestamp", Instant.now());
         return pd;
     }

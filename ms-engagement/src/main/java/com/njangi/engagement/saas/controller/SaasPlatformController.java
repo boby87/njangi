@@ -3,6 +3,7 @@ package com.njangi.engagement.saas.controller;
 import com.njangi.engagement.common.ApiResponse;
 import com.njangi.engagement.saas.dto.SaasDtos.*;
 import com.njangi.engagement.saas.service.SaasPlatformService;
+import com.njangi.engagement.security.EngagementRbacService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -18,9 +19,14 @@ import java.util.UUID;
 public class SaasPlatformController {
 
     private final SaasPlatformService saasService;
+    private final EngagementRbacService rbacService;
 
-    public SaasPlatformController(SaasPlatformService saasService) {
+    public SaasPlatformController(
+            SaasPlatformService saasService,
+            EngagementRbacService rbacService
+    ) {
         this.saasService = saasService;
+        this.rbacService = rbacService;
     }
 
     @GetMapping("/plans")
@@ -47,12 +53,17 @@ public class SaasPlatformController {
     }
 
     @PostMapping("/groupe/{groupeId}/souscrire")
-    @Operation(summary = "Souscrire ou changer le forfait SaaS d'une tontine (essai 14j ou demande de facturation)")
+    @Operation(summary = "Souscrire ou changer le forfait SaaS d'une tontine (Président / Trésorier / Créateur ou Super-Admin)")
     public ResponseEntity<ApiResponse<EtatAbonnementGroupeResponse>> souscrireForfait(
             @PathVariable UUID groupeId,
             @Valid @RequestBody SouscrireForfaitRequest request,
-            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId
+            @RequestHeader(value = "X-User-Id", required = false) UUID acteurId,
+            @RequestHeader(value = "X-User-Email", required = false) String acteurEmail
     ) {
+        rbacService.verifierRoleDansGroupe(
+                groupeId, acteurId, acteurEmail,
+                "PRESIDENT", "TRESORIER", "CREATEUR"
+        );
         EtatAbonnementGroupeResponse res = saasService.souscrireForfait(groupeId, request, acteurId);
         String msg = request.essaiGratuit()
                 ? "Essai gratuit de 14 jours activé avec succès !"

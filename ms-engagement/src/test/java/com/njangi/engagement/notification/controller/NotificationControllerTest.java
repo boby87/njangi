@@ -3,6 +3,7 @@ package com.njangi.engagement.notification.controller;
 import tools.jackson.databind.ObjectMapper;
 import com.njangi.engagement.EngagementApplication;
 import com.njangi.engagement.config.SecurityConfig;
+import com.njangi.engagement.exception.ForbiddenAccessException;
 import com.njangi.engagement.exception.GlobalExceptionHandler;
 import com.njangi.engagement.exception.NotificationNotFoundException;
 import com.njangi.engagement.notification.dto.EnvoyerNotificationRequest;
@@ -10,6 +11,7 @@ import com.njangi.engagement.notification.dto.NotificationDto;
 import com.njangi.engagement.notification.entity.Canal;
 import com.njangi.engagement.notification.entity.StatutNotification;
 import com.njangi.engagement.notification.service.NotificationService;
+import com.njangi.engagement.security.EngagementRbacService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,6 +45,9 @@ class NotificationControllerTest {
 
     @MockitoBean
     private NotificationService notificationService;
+
+    @MockitoBean
+    private EngagementRbacService rbacService;
 
     @Test
     @DisplayName("POST /api/v1/notifications -> 201 Created")
@@ -195,5 +200,18 @@ class NotificationControllerTest {
                 .andExpect(jsonPath("$.success").value(true));
 
         verify(notificationService).supprimer(notifId);
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/notifications/destinataire/{autreId} avec X-User-Id différent -> 403 Forbidden (anti-IDOR)")
+    void testFindByDestinataireAutreMembreBloque403() throws Exception {
+        UUID cibleId = UUID.randomUUID();
+        UUID attaquantId = UUID.randomUUID();
+        org.mockito.Mockito.doThrow(new ForbiddenAccessException("Accès refusé"))
+                .when(rbacService).verifierProprietaireOuSuperAdmin(cibleId, attaquantId, null);
+
+        mockMvc.perform(get("/api/v1/notifications/destinataire/" + cibleId)
+                        .header("X-User-Id", attaquantId.toString()))
+                .andExpect(status().isForbidden());
     }
 }
