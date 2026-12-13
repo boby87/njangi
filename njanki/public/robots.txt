@@ -1,0 +1,27 @@
+# Plateforme Njangi — Gestion de Tontine Camerounaise & Diaspora
+User-agent: *
+Allow: /
+Allow: /aide
+Allow: /legal
+Allow: /tontine/
+
+# Espaces authentifiés, administration & API privés
+Disallow: /dashboard
+Disallow: /mon-etat
+Disallow: /groupes
+Disallow: /membres
+Disallow: /reunions
+Disallow: /cotisations
+Disallow: /njangi-avance
+Disallow: /paiements
+Disallow: /penalites
+Disallow: /statistiques
+Disallow: /chat
+Disallow: /profil
+Disallow: /abonnements
+Disallow: /super-admin
+Disallow: /login
+Disallow: /rejoindre/
+Disallow: /api/
+
+Sitemap: https://njangi.kopsdev.com/sitemap.xml

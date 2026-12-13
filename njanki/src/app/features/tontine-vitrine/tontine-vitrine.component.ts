@@ -12,6 +12,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '@core/services/auth.service';
 import { I18nService } from '@core/services/i18n.service';
+import { SeoService } from '@core/services/seo.service';
 import {
   ActiviteGroupeItem,
   CategorieActivite,
@@ -39,6 +40,7 @@ export class TontineVitrineComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly vitrineService = inject(VitrineService);
+  private readonly seoService = inject(SeoService);
   readonly authService = inject(AuthService);
   readonly i18n = inject(I18nService);
   private readonly platformId = inject(PLATFORM_ID);
@@ -112,6 +114,22 @@ export class TontineVitrineComponent {
         next: (data) => {
           this.vitrine.set(data);
           this.chargement.set(false);
+          this.seoService.mettreAJour({
+            title: `${data.nom} — Tontine & Activités sur Njangi`,
+            description:
+              data.description ||
+              `Découvrez la page vitrine officielle de ${data.nom} (${data.nombreMembresActifs} membres actifs) : événements, sorties, photos et vidéos sur Njangi.`,
+            path: `/tontine/${data.slug || slug}`,
+            image: data.logoUrl || undefined,
+            robots: 'index, follow',
+            jsonLd: {
+              '@context': 'https://schema.org',
+              '@type': 'Organization',
+              name: data.nom,
+              description: data.description || `Tontine communautaire gérée sur Njangi.`,
+              url: `https://njangi.kopsdev.com/tontine/${data.slug || slug}`,
+            },
+          });
         },
         error: (err: Error) => {
           this.vitrine.set(null);

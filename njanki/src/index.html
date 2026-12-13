@@ -2,19 +2,37 @@
 <html lang="fr" class="dark h-full">
 <head>
   <meta charset="utf-8">
-  <title>Njangi — Plateforme de Gestion de Tontine Camerounaise</title>
+  <title>Njangi — Application de Gestion de Tontine Camerounaise &amp; Diaspora (FCFA)</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Digitalisation de la gouvernance communautaire et de l'épargne rotative camerounaise : réunions, sanctions, ordre de passage, multi-cotisations">
+  <meta name="description" content="Digitalisez votre tontine camerounaise (Njangi) au Cameroun et dans la Diaspora : séances live, QR Code d'émargement, prêts &amp; cassation, caisse secours, procurations, reçus PDF certifiés SHA-256 et import Excel. Gratuit jusqu'à 15 membres.">
+  <meta name="keywords" content="tontine camerounaise, gestion tontine, njangi, application tontine Cameroun, tontine diaspora, caisse secours, cassation tontine, logiciel association FCFA, XAF, épargne rotative">
+  <meta name="robots" content="index, follow">
+  <meta name="author" content="Plateforme Njangi">
   <meta name="theme-color" content="#064e3b">
+  <link rel="canonical" href="https://njangi.kopsdev.com/">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Njangi">
+
+  <!-- OpenGraph (WhatsApp, Facebook, LinkedIn) -->
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Njangi — Plateforme de Gestion de Tontine Camerounaise">
-  <meta property="og:description" content="Gouvernance communautaire, épargne rotative, séances live, multi-cotisations et traçabilité financière certifiée en XAF.">
-  <meta property="og:image" content="/icon-512.png">
+  <meta property="og:site_name" content="Njangi">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:url" content="https://njangi.kopsdev.com/">
+  <meta property="og:title" content="Njangi — Digitalisez votre Tontine Camerounaise &amp; Diaspora en toute confiance">
+  <meta property="og:description" content="Séances live, QR Code d'émargement, Indice de Fiabilité 0-100, prêts &amp; cassation, procurations Diaspora, reçus PDF SHA-256 et import Excel. Gratuit jusqu'à 15 membres.">
+  <meta property="og:image" content="https://njangi.kopsdev.com/og-cover.jpg">
+  <meta property="og:image:alt" content="Njangi — Plateforme de Gestion de Tontine Camerounaise et Diaspora">
+
+  <!-- Twitter / X Cards -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Njangi — Application de Gestion de Tontine Camerounaise &amp; Diaspora">
+  <meta name="twitter:description" content="Fini les cahiers perdus : QR d'émargement, prêts &amp; cassation, caisse secours, procurations Diaspora et reçus PDF certifiés SHA-256.">
+  <meta name="twitter:image" content="https://njangi.kopsdev.com/og-cover.jpg">
+
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="icon" type="image/x-icon" href="favicon.ico" sizes="any">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
@@ -22,6 +40,52 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Données structurées JSON-LD (Google Rich Results : Organization + WebSite + SoftwareApplication) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "name": "Njangi",
+        "url": "https://njangi.kopsdev.com",
+        "logo": "https://njangi.kopsdev.com/icon-512.png",
+        "description": "Plateforme digitale de gestion de tontine camerounaise (Njangi) et d'associations de la Diaspora.",
+        "areaServed": ["CM", "FR", "CA", "BE", "DE", "US", "GB"]
+      },
+      {
+        "@type": "WebSite",
+        "name": "Njangi",
+        "url": "https://njangi.kopsdev.com",
+        "inLanguage": ["fr", "en"]
+      },
+      {
+        "@type": "SoftwareApplication",
+        "name": "Njangi — Gestion de Tontine",
+        "applicationCategory": "FinanceApplication",
+        "operatingSystem": "Web, Android (PWA), iOS (PWA)",
+        "url": "https://njangi.kopsdev.com",
+        "image": "https://njangi.kopsdev.com/og-cover.jpg",
+        "description": "Plateforme tout-en-un de gestion de tontine au Cameroun et dans la Diaspora : réunions live, QR Code d'émargement, prêts et cassation, parts multiples, enchères, caisse secours, procurations et reçus PDF certifiés SHA-256.",
+        "offers": [
+          {
+            "@type": "Offer",
+            "name": "Forfait Découverte (jusqu'à 15 membres)",
+            "price": "0",
+            "priceCurrency": "XAF"
+          },
+          {
+            "@type": "Offer",
+            "name": "Forfait Association Pro (jusqu'à 60 membres)",
+            "price": "5000",
+            "priceCurrency": "XAF"
+          }
+        ]
+      }
+    ]
+  }
+  </script>
 </head>
 <body class="h-full bg-slate-950 text-slate-100 font-sans antialiased selection:bg-emerald-500 selection:text-white">
   <app-root></app-root>
