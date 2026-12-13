@@ -22,8 +22,10 @@ import {
   PretCaisseItem,
 } from '@core/services/njangi-v2.service';
 import { TontineStateService } from '@core/services/tontine-state.service';
+import { FiabiliteMembreService, ScoreFiabiliteMembre } from '@core/services/fiabilite-membre.service';
 import { DroitsForfaitGroupe, SaasService } from '@core/services/saas.service';
 import { AmountBadgeComponent } from '@shared/ui/amount-badge/amount-badge.component';
+import { FiabiliteBadgeComponent } from '@shared/ui/fiabilite-badge/fiabilite-badge.component';
 import { RoleBadgeComponent } from '@shared/ui/role-badge/role-badge.component';
 import { SaasUpgradeBannerComponent } from '@shared/ui/saas-upgrade-banner/saas-upgrade-banner.component';
 import { SecoursTabComponent } from './secours-tab/secours-tab.component';
@@ -38,13 +40,14 @@ export interface MembreOption {
 @Component({
   selector: 'app-njangi-v2',
   standalone: true,
-  imports: [CommonModule, RouterLink, AmountBadgeComponent, RoleBadgeComponent, SaasUpgradeBannerComponent, SecoursTabComponent],
+  imports: [CommonModule, RouterLink, AmountBadgeComponent, FiabiliteBadgeComponent, RoleBadgeComponent, SaasUpgradeBannerComponent, SecoursTabComponent],
   templateUrl: './njangi-v2.component.html',
   styleUrl: './njangi-v2.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NjangiV2Component {
   private readonly njangiV2Service = inject(NjangiV2Service);
+  private readonly fiabiliteService = inject(FiabiliteMembreService);
   readonly saasService = inject(SaasService);
   readonly tontineService = inject(TontineStateService);
   readonly authService = inject(AuthService);
@@ -154,6 +157,21 @@ export class NjangiV2Component {
       this.pretDuree() >= 1 &&
       this.pretDuree() <= 24
   );
+
+  // F-38 : Fiche de fiabilité en direct de l'emprunteur sélectionné (aide à la décision Bureau)
+  readonly fiabiliteEmprunteurSelectionne = computed<ScoreFiabiliteMembre | null>(() => {
+    const empId = this.pretEmprunteurId().trim();
+    const gid = this.groupe().id;
+    if (!empId || !gid) {
+      return null;
+    }
+    return this.fiabiliteService.calculerScoreMembre(empId, {
+      cotisations: this.tontineService.cotisations().filter((c) => c.groupeId === gid),
+      penalites: this.tontineService.penalites().filter((p) => p.groupeId === gid),
+      reunions: this.tontineService.reunionsDuGroupe(),
+      prets: this.prets(),
+    });
+  });
 
   // Remboursement inline d'un prêt sélectionné
   readonly pretRemboursementId = signal<string | null>(null);

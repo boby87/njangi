@@ -18,10 +18,12 @@ import {
   TontineStateService,
 } from '@core/services/tontine-state.service';
 import { DocumentPdfService } from '@core/services/document-pdf.service';
+import { FiabiliteMembreService, ScoreFiabiliteMembre } from '@core/services/fiabilite-membre.service';
 import { I18nService } from '@core/services/i18n.service';
 import { DroitsForfaitGroupe, SaasService } from '@core/services/saas.service';
 import { SondageItem, SondageService } from '@core/services/sondage.service';
 import { FrequenceReunion, TypeSiege } from '@shared/models/groupe.model';
+import { FiabiliteBadgeComponent } from '@shared/ui/fiabilite-badge/fiabilite-badge.component';
 import { RoleBadgeComponent } from '@shared/ui/role-badge/role-badge.component';
 import { SaasUpgradeBannerComponent } from '@shared/ui/saas-upgrade-banner/saas-upgrade-banner.component';
 import { ImportExcelTabComponent } from './import-excel-tab/import-excel-tab.component';
@@ -29,7 +31,7 @@ import { ImportExcelTabComponent } from './import-excel-tab/import-excel-tab.com
 @Component({
   selector: 'app-groupe-detail',
   standalone: true,
-  imports: [CommonModule, RouterLink, RoleBadgeComponent, SaasUpgradeBannerComponent, ImportExcelTabComponent],
+  imports: [CommonModule, RouterLink, FiabiliteBadgeComponent, RoleBadgeComponent, SaasUpgradeBannerComponent, ImportExcelTabComponent],
   templateUrl: './groupe-detail.component.html',
   styleUrl: './groupe-detail.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,6 +42,7 @@ export class GroupeDetailComponent {
   readonly authService = inject(AuthService);
   readonly i18n = inject(I18nService);
   private readonly sondageService = inject(SondageService);
+  private readonly fiabiliteService = inject(FiabiliteMembreService);
   private readonly documentPdfService = inject(DocumentPdfService);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);
@@ -96,6 +99,41 @@ export class GroupeDetailComponent {
   readonly forfaitEstExpire = computed<boolean>(() => {
     const d = this.droitsForfait() ?? this.saasService.droitsGroupeActif();
     return Boolean(d?.estExpire);
+  });
+
+  // F-38 : Indice Njangi (Score de fiabilité 0–100) par membre & tri rapide Bureau
+  readonly triMembres = signal<'NOM' | 'SCORE_DESC' | 'SCORE_ASC'>('NOM');
+
+  readonly scoresMembresMap = computed<Record<string, ScoreFiabiliteMembre>>(() => {
+    const gid = this.groupe().id;
+    const ids = this.membres().map((m) => m.id);
+    if (!gid || ids.length === 0) {
+      return {};
+    }
+    return this.fiabiliteService.calculerScoresMap(ids, {
+      cotisations: this.tontineService.cotisations().filter((c) => c.groupeId === gid),
+      penalites: this.tontineService.penalites().filter((p) => p.groupeId === gid),
+      reunions: this.tontineService.reunionsDuGroupe(),
+    });
+  });
+
+  readonly scoreMoyenGroupe = computed<number>(() =>
+    this.fiabiliteService.calculerMoyenneGroupe(Object.values(this.scoresMembresMap()))
+  );
+
+  readonly membresTries = computed(() => {
+    const list = [...this.membres()];
+    const mode = this.triMembres();
+    const scores = this.scoresMembresMap();
+    if (mode === 'SCORE_DESC') {
+      return list.sort((a, b) => (scores[b.id]?.score ?? 0) - (scores[a.id]?.score ?? 0));
+    }
+    if (mode === 'SCORE_ASC') {
+      return list.sort((a, b) => (scores[a.id]?.score ?? 0) - (scores[b.id]?.score ?? 0));
+    }
+    return list.sort((a, b) =>
+      `${a.prenom} ${a.nom}`.localeCompare(`${b.prenom} ${b.nom}`, 'fr', { sensitivity: 'base' })
+    );
   });
 
   readonly ongletActif = signal<'MANDAT' | 'SESSION' | 'MEMBRES' | 'DOCUMENTS' | 'SONDAGES' | 'IMPORT'>('MANDAT');

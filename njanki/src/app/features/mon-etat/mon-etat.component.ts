@@ -15,6 +15,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, forkJoin, of } from 'rxjs';
 import { AuthService } from '@core/services/auth.service';
 import { DocumentPdfService } from '@core/services/document-pdf.service';
+import { FiabiliteMembreService, ScoreFiabiliteMembre } from '@core/services/fiabilite-membre.service';
 import { I18nService } from '@core/services/i18n.service';
 import {
   BilanCassation,
@@ -28,6 +29,7 @@ import { Cotisation, TypeCotisation } from '@shared/models/cotisation.model';
 import { ModePaiement } from '@shared/models/paiement.model';
 import { StatutPresence } from '@shared/models/reunion.model';
 import { AmountBadgeComponent } from '@shared/ui/amount-badge/amount-badge.component';
+import { FiabiliteBadgeComponent } from '@shared/ui/fiabilite-badge/fiabilite-badge.component';
 import { RoleBadgeComponent } from '@shared/ui/role-badge/role-badge.component';
 import { StatusBadgeComponent } from '@shared/ui/status-badge/status-badge.component';
 
@@ -41,6 +43,7 @@ type FiltreCotisation = 'TOUTES' | 'A_PAYER' | 'PAYEES';
     CommonModule,
     RouterLink,
     AmountBadgeComponent,
+    FiabiliteBadgeComponent,
     RoleBadgeComponent,
     StatusBadgeComponent,
   ],
@@ -53,6 +56,7 @@ export class MonEtatComponent {
   readonly authService = inject(AuthService);
   readonly i18n = inject(I18nService);
   private readonly njangiV2Service = inject(NjangiV2Service);
+  private readonly fiabiliteService = inject(FiabiliteMembreService);
   private readonly documentPdfService = inject(DocumentPdfService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly platformId = inject(PLATFORM_ID);
@@ -128,6 +132,18 @@ export class MonEtatComponent {
       .filter((p) => p.statut === 'ACTIF' || p.statut === 'EN_RETARD')
       .reduce((sum, p) => sum + p.resteAPayerXaf, 0)
   );
+
+  // F-38 : Indice Njangi (Score de Fiabilité & Discipline 0–100)
+  readonly monScoreFiabilite = computed<ScoreFiabiliteMembre>(() => {
+    const uid = this.utilisateur().id;
+    const gid = this.groupe().id;
+    return this.fiabiliteService.calculerScoreMembre(uid, {
+      cotisations: this.tontineService.cotisations().filter((c) => c.groupeId === gid),
+      penalites: this.tontineService.penalites().filter((p) => p.groupeId === gid),
+      reunions: this.tontineService.reunionsDuGroupe(),
+      prets: this.pretsGroupe(),
+    });
+  });
 
   constructor() {
     effect(() => {

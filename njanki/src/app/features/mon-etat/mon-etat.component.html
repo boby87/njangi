@@ -178,6 +178,122 @@
 
     </div>
 
+    <!-- F-38 : Indice Njangi — Score de Fiabilité & Discipline (0–100) -->
+    @if (monScoreFiabilite(); as fiab) {
+      <section class="p-5 sm:p-6 rounded-2xl bg-slate-900/85 border border-slate-800 shadow-lg space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                {{ i18n.isEn() ? 'Njangi Reliability Index' : 'Indice Njangi · Discipline' }}
+              </span>
+              <app-fiabilite-badge [score]="fiab.score" [niveau]="fiab.niveau" />
+              @if (fiab.serieCotisationsAJour >= 2) {
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                  🔥 {{ i18n.isEn() ? (fiab.serieCotisationsAJour + '-streak on time') : ('Série ' + fiab.serieCotisationsAJour + ' à jour') }}
+                </span>
+              }
+            </div>
+            <h2 class="text-base sm:text-lg font-bold text-white font-heading">
+              {{ i18n.isEn() ? 'My Reliability & Trust Score' : 'Mon Score de Fiabilité & Confiance' }}
+            </h2>
+            <p class="text-xs text-slate-300 max-w-2xl">
+              {{ i18n.isEn() ? fiab.conseilEn : fiab.conseilFr }}
+            </p>
+          </div>
+
+          <div class="flex items-center gap-3 shrink-0">
+            <div class="px-4 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-center min-w-[104px]">
+              <p class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                {{ i18n.isEn() ? 'Index' : 'Score' }}
+              </p>
+              <p
+                class="text-2xl font-extrabold font-heading"
+                [class]="fiab.niveau === 'EXEMPLAIRE' ? 'text-emerald-400' : fiab.niveau === 'FIABLE' ? 'text-sky-400' : fiab.niveau === 'VIGILANCE' ? 'text-amber-300' : 'text-rose-400'">
+                {{ fiab.score }}<span class="text-xs text-slate-400 font-medium">/100</span>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4 piliers transparents -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+          <div class="p-3 rounded-xl bg-slate-950/60 border border-slate-800/90 space-y-1.5">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="text-slate-300 font-semibold">{{ i18n.isEn() ? 'Punctuality' : 'Ponctualité' }}</span>
+              <span class="font-bold text-emerald-300">{{ fiab.scorePonctualite }}/45</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+              <div class="h-full rounded-full bg-emerald-500" [style.width.%]="(fiab.scorePonctualite / 45) * 100"></div>
+            </div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-950/60 border border-slate-800/90 space-y-1.5">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="text-slate-300 font-semibold">{{ i18n.isEn() ? 'Attendance' : 'Assiduité' }}</span>
+              <span class="font-bold text-sky-300">{{ fiab.scoreAssiduite }}/25</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+              <div class="h-full rounded-full bg-sky-500" [style.width.%]="(fiab.scoreAssiduite / 25) * 100"></div>
+            </div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-950/60 border border-slate-800/90 space-y-1.5">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="text-slate-300 font-semibold">{{ i18n.isEn() ? 'Discipline' : 'Discipline' }}</span>
+              <span class="font-bold text-amber-300">{{ fiab.scoreDiscipline }}/15</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+              <div class="h-full rounded-full bg-amber-400" [style.width.%]="(fiab.scoreDiscipline / 15) * 100"></div>
+            </div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-950/60 border border-slate-800/90 space-y-1.5">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="text-slate-300 font-semibold">{{ i18n.isEn() ? 'Loans Trust' : 'Crédits / Prêts' }}</span>
+              <span class="font-bold text-violet-300">{{ fiab.scoreCredits }}/15</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+              <div class="h-full rounded-full bg-violet-400" [style.width.%]="(fiab.scoreCredits / 15) * 100"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Badges obtenus & éligibilité prêt -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800/80">
+          <div class="flex flex-wrap items-center gap-2">
+            @for (b of fiab.badges; track b.code) {
+              <span
+                class="px-2.5 py-1 rounded-full text-[11px] font-semibold border"
+                [class]="b.ton === 'emerald'
+                  ? 'bg-emerald-500/10 text-emerald-200 border-emerald-500/30'
+                  : b.ton === 'amber'
+                    ? 'bg-amber-500/10 text-amber-200 border-amber-500/30'
+                    : b.ton === 'violet'
+                      ? 'bg-violet-500/10 text-violet-200 border-violet-500/30'
+                      : 'bg-sky-500/10 text-sky-200 border-sky-500/30'">
+                {{ b.icone }} {{ i18n.isEn() ? b.libelleEn : b.libelleFr }}
+              </span>
+            } @empty {
+              <span class="text-[11px] text-slate-400">
+                {{ i18n.isEn() ? 'Pay your next contributions on time to unlock your first trust badges.' : 'Payez vos prochaines cotisations à temps pour débloquer vos premiers badges de confiance.' }}
+              </span>
+            }
+          </div>
+
+          <span
+            class="text-[11px] font-semibold px-2.5 py-1 rounded-lg border"
+            [class]="fiab.avisPret === 'RECOMMANDE'
+              ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
+              : fiab.avisPret === 'AVEC_GARANT'
+                ? 'bg-amber-500/10 text-amber-200 border-amber-500/30'
+                : 'bg-rose-500/10 text-rose-200 border-rose-500/30'">
+            🏦 {{ i18n.isEn() ? fiab.avisPretEn : fiab.avisPretFr }}
+          </span>
+        </div>
+      </section>
+    }
+
     <!-- Barre d'onglets (masquée à l'impression) -->
     <div class="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-3 no-print">
       <button

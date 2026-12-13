@@ -1,0 +1,10 @@
+<span
+  class="inline-flex items-center gap-1 rounded-full border font-bold tracking-tight whitespace-nowrap fiabilite-pill"
+  [class]="badgeClasses() + (compact() ? ' px-2 py-0.5 text-[11px]' : ' px-2.5 py-1 text-xs')"
+  [title]="(i18n.isEn() ? 'Njangi Reliability Index: ' : 'Indice Njangi de fiabilité : ') + score() + '/100 (' + libelle() + ')'">
+  <span aria-hidden="true">{{ icone() }}</span>
+  <span>{{ score() }}/100</span>
+  @if (!compact()) {
+    <span class="opacity-85">· {{ libelle() }}</span>
+  }
+</span>
