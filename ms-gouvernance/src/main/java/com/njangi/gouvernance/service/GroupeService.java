@@ -75,6 +75,10 @@ public class GroupeService {
         return groupeRepository.findByCreateurMembreId(createurId).stream().map(this::toDto).toList();
     }
 
+    public long compterMembresActifs(UUID groupeId) {
+        return groupeMembreRepository.countByGroupeIdAndStatut(groupeId, StatutMembreGroupe.ACTIF);
+    }
+
     @Transactional
     public GroupeDto create(CreerGroupeRequest request) {
         String code = genererCodeInvitation(request.nom());

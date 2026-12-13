@@ -3,6 +3,7 @@ package com.njangi.finances.njangiv2.controller;
 import com.njangi.finances.common.ApiResponse;
 import com.njangi.finances.njangiv2.dto.NjangiV2Dtos.*;
 import com.njangi.finances.njangiv2.service.NjangiV2Service;
+import com.njangi.finances.security.SaasQuotaFinancesService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -19,9 +20,14 @@ import java.util.UUID;
 public class NjangiV2Controller {
 
     private final NjangiV2Service njangiV2Service;
+    private final SaasQuotaFinancesService saasQuotaService;
 
-    public NjangiV2Controller(NjangiV2Service njangiV2Service) {
+    public NjangiV2Controller(
+            NjangiV2Service njangiV2Service,
+            SaasQuotaFinancesService saasQuotaService
+    ) {
         this.njangiV2Service = njangiV2Service;
+        this.saasQuotaService = saasQuotaService;
     }
 
     // ---- F-27 : Parts multiples & Demi-parts ----
@@ -39,6 +45,7 @@ public class NjangiV2Controller {
             @RequestHeader(value = "X-User-Id", required = false) UUID acteurId,
             @Valid @RequestBody DefinirPartMembreRequest request
     ) {
+        saasQuotaService.verifierFonctionnalite(groupeId, "NJANGI_V2", "Parts multiples & Demi-parts (Njangi V2)");
         PartMembreDto saved = njangiV2Service.definirPartMembre(groupeId, request, acteurId);
         return ResponseEntity.ok(ApiResponse.success(saved, "Parts du membre enregistrées"));
     }
@@ -57,6 +64,7 @@ public class NjangiV2Controller {
             @RequestHeader(value = "X-User-Id", required = false) UUID acteurId,
             @Valid @RequestBody AccorderPretRequest request
     ) {
+        saasQuotaService.verifierFonctionnalite(request.groupeId(), "NJANGI_V2", "Prêts sur caisse & Cassation (Njangi V2)");
         PretCaisseDto created = njangiV2Service.accorderPret(request, acteurId);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success(created, "Prêt sur caisse accordé avec succès"));
@@ -93,6 +101,7 @@ public class NjangiV2Controller {
             @RequestHeader(value = "X-User-Id", required = false) UUID acteurId,
             @Valid @RequestBody OuvrirEnchereRequest request
     ) {
+        saasQuotaService.verifierFonctionnalite(request.groupeId(), "NJANGI_V2", "Vente de la bouffe / Enchères (Njangi V2)");
         EncherePotDto created = njangiV2Service.ouvrirEnchere(request, acteurId);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success(created, "Enchère ouverte sur le pot du jour"));

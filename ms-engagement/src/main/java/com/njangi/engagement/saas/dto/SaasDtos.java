@@ -50,6 +50,22 @@ public final class SaasDtos {
             String notesAdmin
     ) {}
 
+    public record DroitsForfaitDto(
+            UUID groupeId,
+            CodeForfait planCode,
+            CodeForfait planEffectif,
+            String planLibelle,
+            StatutAbonnement statut,
+            boolean actif,
+            boolean estExpire,
+            int limiteMembres,
+            boolean accesNjangiV2,
+            boolean accesVitrine,
+            boolean accesImportExcel,
+            boolean accesSondages,
+            LocalDateTime dateFin
+    ) {}
+
     public record FactureSaasDto(
             UUID id,
             UUID abonnementId,

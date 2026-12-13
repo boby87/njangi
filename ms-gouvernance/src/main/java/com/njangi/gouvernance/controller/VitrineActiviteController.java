@@ -4,6 +4,7 @@ import com.njangi.gouvernance.dto.ApiResponse;
 import com.njangi.gouvernance.dto.VitrineDtos.*;
 import com.njangi.gouvernance.exception.BusinessException;
 import com.njangi.gouvernance.service.ActiviteMediaStorageService;
+import com.njangi.gouvernance.service.SaasQuotaGouvernanceService;
 import com.njangi.gouvernance.service.VitrineActiviteService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -25,9 +26,14 @@ import java.util.UUID;
 public class VitrineActiviteController {
 
     private final VitrineActiviteService vitrineService;
+    private final SaasQuotaGouvernanceService saasQuotaService;
 
-    public VitrineActiviteController(VitrineActiviteService vitrineService) {
+    public VitrineActiviteController(
+            VitrineActiviteService vitrineService,
+            SaasQuotaGouvernanceService saasQuotaService
+    ) {
         this.vitrineService = vitrineService;
+        this.saasQuotaService = saasQuotaService;
     }
 
     @GetMapping("/vitrine/{slug}")
@@ -56,6 +62,7 @@ public class VitrineActiviteController {
             @PathVariable UUID groupeId,
             @Valid @RequestBody CreerActiviteRequest request,
             @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        saasQuotaService.verifierFonctionnalite(groupeId, "VITRINE", "Page Vitrine & Galerie Photos/Vidéos");
         ActiviteGroupeDto created = vitrineService.creerActivite(groupeId, request, acteurId);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.ok("Activité publiée sur la page de la tontine", created));
@@ -68,6 +75,8 @@ public class VitrineActiviteController {
             @RequestParam("fichier") MultipartFile fichier,
             @RequestParam(value = "legende", required = false) String legende,
             @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        UUID groupeId = vitrineService.trouverGroupeIdParActivite(activiteId);
+        saasQuotaService.verifierFonctionnalite(groupeId, "VITRINE", "Page Vitrine & Galerie Photos/Vidéos");
         try {
             MediaActiviteDto saved = vitrineService.ajouterMedia(
                     activiteId,

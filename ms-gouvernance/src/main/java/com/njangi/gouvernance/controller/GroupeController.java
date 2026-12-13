@@ -8,6 +8,7 @@ import com.njangi.gouvernance.service.BlasonStorageService;
 import com.njangi.gouvernance.service.GroupeDocumentStorageService;
 import com.njangi.gouvernance.service.GroupeService;
 import com.njangi.gouvernance.service.RbacGouvernanceService;
+import com.njangi.gouvernance.service.SaasQuotaGouvernanceService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -33,17 +34,20 @@ public class GroupeController {
     private final RbacGouvernanceService rbacService;
     private final BlasonStorageService blasonStorageService;
     private final GroupeDocumentStorageService documentStorageService;
+    private final SaasQuotaGouvernanceService saasQuotaService;
 
     public GroupeController(
             GroupeService groupeService,
             RbacGouvernanceService rbacService,
             BlasonStorageService blasonStorageService,
-            GroupeDocumentStorageService documentStorageService
+            GroupeDocumentStorageService documentStorageService,
+            SaasQuotaGouvernanceService saasQuotaService
     ) {
         this.groupeService = groupeService;
         this.rbacService = rbacService;
         this.blasonStorageService = blasonStorageService;
         this.documentStorageService = documentStorageService;
+        this.saasQuotaService = saasQuotaService;
     }
 
     @GetMapping
@@ -119,6 +123,8 @@ public class GroupeController {
     public ResponseEntity<ApiResponse<GroupeMembreDto>> ajouterMembre(
             @PathVariable UUID id,
             @Valid @RequestBody AjouterMembreRequest request) {
+        long effectifActuel = groupeService.compterMembresActifs(id);
+        saasQuotaService.verifierQuotaMembres(id, effectifActuel + 1);
         GroupeMembreDto dto = groupeService.ajouterMembre(id, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok("Membre ajouté avec succès", dto));
     }
@@ -130,6 +136,10 @@ public class GroupeController {
             @Valid @RequestBody ImportMembresGroupeRequest request,
             @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
         rbacService.verifierRole(id, acteurId, RoleMembre.PRESIDENT, RoleMembre.CREATEUR, RoleMembre.SECRETAIRE);
+        saasQuotaService.verifierFonctionnalite(id, "IMPORT_EXCEL", "Assistant d'Import Excel / CSV");
+        long effectifActuel = groupeService.compterMembresActifs(id);
+        long ajoutsEstimes = request.membres() != null ? request.membres().size() : 0L;
+        saasQuotaService.verifierQuotaMembres(id, Math.max(effectifActuel, ajoutsEstimes));
         ImportMembresGroupeResponse bilan = groupeService.importerMembresBatch(id, request.membres());
         String msg = String.format(
                 "%d membre(s) ajouté(s), %d mis à jour, %d déjà à jour.",
@@ -169,6 +179,11 @@ public class GroupeController {
         if (effectiveMembreId == null) {
             throw new IllegalArgumentException("Identifiant membre manquant (X-User-Id ou membreId requis)");
         }
+        GroupeDto cible = groupeService.findByCodeInvitation(codeInvitation.trim());
+        if (!cible.approbationManuelle()) {
+            long effectifActuel = groupeService.compterMembresActifs(cible.id());
+            saasQuotaService.verifierQuotaMembres(cible.id(), effectifActuel + 1);
+        }
         GroupeMembreDto dto = groupeService.rejoindreParCode(codeInvitation.trim(), effectiveMembreId);
         String msg = dto.statut() == StatutMembreGroupe.EN_ATTENTE
                 ? "Demande d'adhésion transmise au Président pour approbation."
@@ -193,6 +208,10 @@ public class GroupeController {
             @RequestBody ApprobationMembreRequest request,
             @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
         rbacService.verifierRole(id, acteurId, RoleMembre.PRESIDENT, RoleMembre.CREATEUR, RoleMembre.SECRETAIRE);
+        if (request.approuve()) {
+            long effectifActuel = groupeService.compterMembresActifs(id);
+            saasQuotaService.verifierQuotaMembres(id, effectifActuel + 1);
+        }
         GroupeMembreDto dto = groupeService.traiterDemandeAdhesion(id, membreId, request.approuve());
         String msg = request.approuve() ? "Demande d'adhésion approuvée" : "Demande d'adhésion refusée";
         return ResponseEntity.ok(ApiResponse.ok(msg, dto));

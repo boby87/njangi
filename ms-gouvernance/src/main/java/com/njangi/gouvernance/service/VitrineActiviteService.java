@@ -154,6 +154,13 @@ public class VitrineActiviteService {
         return toMediaDto(saved);
     }
 
+    @Transactional(readOnly = true)
+    public UUID trouverGroupeIdParActivite(UUID activiteId) {
+        return activiteRepository.findById(activiteId)
+                .map(ActiviteGroupe::getGroupeId)
+                .orElseThrow(() -> new NotFoundException("Activité", activiteId));
+    }
+
     @Transactional
     public void supprimerActivite(UUID activiteId, UUID acteurId) {
         ActiviteGroupe activite = activiteRepository.findById(activiteId)

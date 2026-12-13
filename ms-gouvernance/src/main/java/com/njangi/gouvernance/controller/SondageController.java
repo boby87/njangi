@@ -2,6 +2,7 @@ package com.njangi.gouvernance.controller;
 
 import com.njangi.gouvernance.dto.ApiResponse;
 import com.njangi.gouvernance.dto.SondageDtos.*;
+import com.njangi.gouvernance.service.SaasQuotaGouvernanceService;
 import com.njangi.gouvernance.service.SondageService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -19,9 +20,14 @@ import java.util.UUID;
 public class SondageController {
 
     private final SondageService sondageService;
+    private final SaasQuotaGouvernanceService saasQuotaService;
 
-    public SondageController(SondageService sondageService) {
+    public SondageController(
+            SondageService sondageService,
+            SaasQuotaGouvernanceService saasQuotaService
+    ) {
         this.sondageService = sondageService;
+        this.saasQuotaService = saasQuotaService;
     }
 
     @GetMapping("/{groupeId}/sondages")
@@ -38,6 +44,7 @@ public class SondageController {
             @PathVariable UUID groupeId,
             @Valid @RequestBody CreerSondageRequest request,
             @RequestHeader(value = "X-User-Id", required = false) UUID acteurId) {
+        saasQuotaService.verifierFonctionnalite(groupeId, "SONDAGES", "Votes & Sondages communautaires");
         SondageDto created = sondageService.creerSondage(groupeId, request, acteurId);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok("Vote communautaire ouvert", created));
     }

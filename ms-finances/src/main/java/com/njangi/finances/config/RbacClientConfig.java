@@ -42,4 +42,11 @@ public class RbacClientConfig {
     ) {
         return builder.build();
     }
+
+    @Bean("engagementRestClient")
+    public RestClient engagementRestClient(
+            @Qualifier("loadBalancedRestClientBuilder") RestClient.Builder builder
+    ) {
+        return builder.build();
+    }
 }

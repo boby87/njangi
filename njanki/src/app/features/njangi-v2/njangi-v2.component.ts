@@ -22,8 +22,10 @@ import {
   PretCaisseItem,
 } from '@core/services/njangi-v2.service';
 import { TontineStateService } from '@core/services/tontine-state.service';
+import { DroitsForfaitGroupe, SaasService } from '@core/services/saas.service';
 import { AmountBadgeComponent } from '@shared/ui/amount-badge/amount-badge.component';
 import { RoleBadgeComponent } from '@shared/ui/role-badge/role-badge.component';
+import { SaasUpgradeBannerComponent } from '@shared/ui/saas-upgrade-banner/saas-upgrade-banner.component';
 import { SecoursTabComponent } from './secours-tab/secours-tab.component';
 
 export type OngletNjangiV2 = 'PRETS' | 'PARTS' | 'ENCHERES' | 'SECOURS';
@@ -36,13 +38,14 @@ export interface MembreOption {
 @Component({
   selector: 'app-njangi-v2',
   standalone: true,
-  imports: [CommonModule, RouterLink, AmountBadgeComponent, RoleBadgeComponent, SecoursTabComponent],
+  imports: [CommonModule, RouterLink, AmountBadgeComponent, RoleBadgeComponent, SaasUpgradeBannerComponent, SecoursTabComponent],
   templateUrl: './njangi-v2.component.html',
   styleUrl: './njangi-v2.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NjangiV2Component {
   private readonly njangiV2Service = inject(NjangiV2Service);
+  readonly saasService = inject(SaasService);
   readonly tontineService = inject(TontineStateService);
   readonly authService = inject(AuthService);
   readonly i18n = inject(I18nService);
@@ -58,6 +61,24 @@ export class NjangiV2Component {
     const role = this.roleActif();
     return role === 'PRESIDENT' || role === 'TRESORIER' || role === 'CREATEUR';
   });
+
+  // Droits SaaS effectifs du groupe actif (F-35b)
+  readonly droitsForfait = signal<DroitsForfaitGroupe | null>(null);
+  readonly accesNjangiV2 = computed<boolean>(() => {
+    const d = this.droitsForfait() ?? this.saasService.droitsGroupeActif();
+    return d ? d.accesNjangiV2 : true;
+  });
+  readonly planLibelleActuel = computed<string>(() => {
+    const d = this.droitsForfait() ?? this.saasService.droitsGroupeActif();
+    return d?.planLibelle || 'Découverte';
+  });
+  readonly forfaitEstExpire = computed<boolean>(() => {
+    const d = this.droitsForfait() ?? this.saasService.droitsGroupeActif();
+    return Boolean(d?.estExpire);
+  });
+  readonly peutCreerNjangiV2 = computed<boolean>(
+    () => this.peutGererBureau() && this.accesNjangiV2()
+  );
 
   readonly membresDisponibles = computed<MembreOption[]>(() => {
     const duGroupe = this.tontineService.membresGroupeActif();
@@ -203,6 +224,10 @@ export class NjangiV2Component {
         }
         if (grp.id) {
           this.chargerDonnees(grp.id);
+          this.saasService
+            .chargerDroitsGroupe(grp.id)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((d) => this.droitsForfait.set(d));
         }
       });
     });

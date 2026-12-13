@@ -19,21 +19,24 @@ import {
 } from '@core/services/tontine-state.service';
 import { DocumentPdfService } from '@core/services/document-pdf.service';
 import { I18nService } from '@core/services/i18n.service';
+import { DroitsForfaitGroupe, SaasService } from '@core/services/saas.service';
 import { SondageItem, SondageService } from '@core/services/sondage.service';
 import { FrequenceReunion, TypeSiege } from '@shared/models/groupe.model';
 import { RoleBadgeComponent } from '@shared/ui/role-badge/role-badge.component';
+import { SaasUpgradeBannerComponent } from '@shared/ui/saas-upgrade-banner/saas-upgrade-banner.component';
 import { ImportExcelTabComponent } from './import-excel-tab/import-excel-tab.component';
 
 @Component({
   selector: 'app-groupe-detail',
   standalone: true,
-  imports: [CommonModule, RouterLink, RoleBadgeComponent, ImportExcelTabComponent],
+  imports: [CommonModule, RouterLink, RoleBadgeComponent, SaasUpgradeBannerComponent, ImportExcelTabComponent],
   templateUrl: './groupe-detail.component.html',
   styleUrl: './groupe-detail.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GroupeDetailComponent {
   readonly tontineService = inject(TontineStateService);
+  readonly saasService = inject(SaasService);
   readonly authService = inject(AuthService);
   readonly i18n = inject(I18nService);
   private readonly sondageService = inject(SondageService);
@@ -60,6 +63,39 @@ export class GroupeDetailComponent {
   readonly peutGererSession = computed<boolean>(() => {
     const r = this.roleActif();
     return r === 'PRESIDENT' || r === 'TRESORIER' || r === 'CREATEUR';
+  });
+
+  // Droits & quotas SaaS du groupe actif (F-35b)
+  readonly droitsForfait = signal<DroitsForfaitGroupe | null>(null);
+  readonly limiteMembresForfait = computed<number>(() => {
+    const d = this.droitsForfait() ?? this.saasService.droitsGroupeActif();
+    return d?.limiteMembres || 15;
+  });
+  readonly effectifActuelGroupe = computed<number>(
+    () => this.membres().length || this.groupe().nombreMembresActuels || 0
+  );
+  readonly quotaMembresAtteint = computed<boolean>(
+    () => this.effectifActuelGroupe() >= this.limiteMembresForfait()
+  );
+  readonly quotaMembresProche = computed<boolean>(() => {
+    const lim = this.limiteMembresForfait();
+    return lim > 0 && this.effectifActuelGroupe() / lim >= 0.85;
+  });
+  readonly accesImportExcel = computed<boolean>(() => {
+    const d = this.droitsForfait() ?? this.saasService.droitsGroupeActif();
+    return d ? d.accesImportExcel : true;
+  });
+  readonly accesSondages = computed<boolean>(() => {
+    const d = this.droitsForfait() ?? this.saasService.droitsGroupeActif();
+    return d ? d.accesSondages : true;
+  });
+  readonly planLibelleActuel = computed<string>(() => {
+    const d = this.droitsForfait() ?? this.saasService.droitsGroupeActif();
+    return d?.planLibelle || 'Découverte';
+  });
+  readonly forfaitEstExpire = computed<boolean>(() => {
+    const d = this.droitsForfait() ?? this.saasService.droitsGroupeActif();
+    return Boolean(d?.estExpire);
   });
 
   readonly ongletActif = signal<'MANDAT' | 'SESSION' | 'MEMBRES' | 'DOCUMENTS' | 'SONDAGES' | 'IMPORT'>('MANDAT');
@@ -182,8 +218,13 @@ export class GroupeDetailComponent {
       untracked(() => {
         if (grpId) {
           this.chargerSondages(grpId);
+          this.saasService
+            .chargerDroitsGroupe(grpId)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((d) => this.droitsForfait.set(d));
         } else {
           this.sondages.set([]);
+          this.droitsForfait.set(null);
         }
         if (!isPlatformBrowser(this.platformId) || !grpId || grpId.startsWith('grp-') || !peutApprouver) {
           this.demandesEnAttente.set([]);

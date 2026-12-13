@@ -61,6 +61,22 @@ export interface EtatAbonnementGroupe {
   plansDisponibles: PlanSaas[];
 }
 
+export interface DroitsForfaitGroupe {
+  groupeId: string;
+  planCode: CodeForfait;
+  planEffectif: CodeForfait;
+  planLibelle: string;
+  statut: StatutAbonnement;
+  actif: boolean;
+  estExpire: boolean;
+  limiteMembres: number;
+  accesNjangiV2: boolean;
+  accesVitrine: boolean;
+  accesImportExcel: boolean;
+  accesSondages: boolean;
+  dateFin?: string | null;
+}
+
 export interface TontineSuperAdminItem {
   groupeId: string;
   nom: string;
@@ -180,6 +196,7 @@ export class SaasService {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly estSuperAdmin = signal<boolean>(false);
+  readonly droitsGroupeActif = signal<DroitsForfaitGroupe | null>(null);
 
   // État local démo pour démonstration fluide sans backend
   private readonly demoAbonnement = signal<AbonnementGroupe>({
@@ -260,6 +277,7 @@ export class SaasService {
   chargerAbonnementGroupe(groupeId: string, groupeNom?: string): Observable<EtatAbonnementGroupe> {
     if (!groupeId || this.authService.estModeDemo()) {
       const abo = { ...this.demoAbonnement(), groupeId: groupeId || 'grp-1', groupeNom: groupeNom || this.demoAbonnement().groupeNom };
+      this.droitsGroupeActif.set(this.calculerDroitsDepuisAbonnement(abo));
       return of({
         abonnement: abo,
         factures: this.demoFactures(),
@@ -273,12 +291,82 @@ export class SaasService {
       .pipe(
         map((res) => {
           if (res?.data) {
+            this.droitsGroupeActif.set(this.calculerDroitsDepuisAbonnement(res.data.abonnement));
             return res.data;
           }
-          return this.fallbackGratuit(groupeId, groupeNom || 'Tontine');
+          const fb = this.fallbackGratuit(groupeId, groupeNom || 'Tontine');
+          this.droitsGroupeActif.set(this.calculerDroitsDepuisAbonnement(fb.abonnement));
+          return fb;
         }),
-        catchError(() => of(this.fallbackGratuit(groupeId, groupeNom || 'Tontine')))
+        catchError(() => {
+          const fb = this.fallbackGratuit(groupeId, groupeNom || 'Tontine');
+          this.droitsGroupeActif.set(this.calculerDroitsDepuisAbonnement(fb.abonnement));
+          return of(fb);
+        })
       );
+  }
+
+  chargerDroitsGroupe(groupeId: string): Observable<DroitsForfaitGroupe> {
+    if (!groupeId || this.authService.estModeDemo()) {
+      const abo = { ...this.demoAbonnement(), groupeId: groupeId || 'grp-1' };
+      const droits = this.calculerDroitsDepuisAbonnement(abo);
+      this.droitsGroupeActif.set(droits);
+      return of(droits);
+    }
+
+    return this.apiService
+      .get<DroitsForfaitGroupe>(`/statistiques/saas/groupe/${groupeId}/droits`)
+      .pipe(
+        map((res) => {
+          const droits = res?.data ?? this.calculerDroitsDepuisAbonnement(this.fallbackGratuit(groupeId, 'Tontine').abonnement);
+          this.droitsGroupeActif.set(droits);
+          return droits;
+        }),
+        catchError(() => {
+          const droits = this.calculerDroitsDepuisAbonnement(this.fallbackGratuit(groupeId, 'Tontine').abonnement);
+          this.droitsGroupeActif.set(droits);
+          return of(droits);
+        })
+      );
+  }
+
+  calculerDroitsDepuisAbonnement(abo: AbonnementGroupe): DroitsForfaitGroupe {
+    const planDeclare: CodeForfait = abo.planCode || 'GRATUIT';
+    const statut: StatutAbonnement = abo.statut || 'ACTIF';
+    const dateDepassee =
+      planDeclare !== 'GRATUIT' &&
+      Boolean(abo.dateFin) &&
+      new Date(abo.dateFin!).getTime() < Date.now();
+    const estExpire = statut === 'EXPIRE' || dateDepassee;
+
+    const payantActif =
+      planDeclare !== 'GRATUIT' &&
+      (statut === 'ACTIF' || statut === 'ESSAI') &&
+      !dateDepassee;
+
+    const actif = planDeclare === 'GRATUIT' ? statut !== 'SUSPENDU' : payantActif;
+    const planEffectif: CodeForfait = payantActif ? planDeclare : 'GRATUIT';
+    const planMeta = PLANS_SAAS_CATALOGUE.find((p) => p.code === planEffectif) || PLANS_SAAS_CATALOGUE[0];
+    const limiteMembres = payantActif
+      ? Math.max(abo.limiteMembres || 15, planMeta.limiteMembres)
+      : 15;
+    const accesPro = planEffectif === 'PRO' || planEffectif === 'FEDERATION';
+
+    return {
+      groupeId: abo.groupeId,
+      planCode: planDeclare,
+      planEffectif,
+      planLibelle: planMeta.libelle,
+      statut: dateDepassee ? 'EXPIRE' : statut,
+      actif,
+      estExpire,
+      limiteMembres,
+      accesNjangiV2: accesPro,
+      accesVitrine: accesPro,
+      accesImportExcel: accesPro,
+      accesSondages: accesPro,
+      dateFin: abo.dateFin ?? null,
+    };
   }
 
   souscrireForfait(
@@ -318,6 +406,7 @@ export class SaasService {
         referenceDerniereFacture: ref,
       };
       this.demoAbonnement.set(maj);
+      this.droitsGroupeActif.set(this.calculerDroitsDepuisAbonnement(maj));
 
       if (payload.planCode !== 'GRATUIT') {
         const fac: FactureSaas = {
@@ -354,11 +443,16 @@ export class SaasService {
     return this.apiService
       .post<EtatAbonnementGroupe>(`/statistiques/saas/groupe/${groupeId}/souscrire`, payload)
       .pipe(
-        map((res) => ({
-          succes: true,
-          etat: res?.data ?? undefined,
-          message: res?.message || 'Forfait mis à jour avec succès.',
-        })),
+        map((res) => {
+          if (res?.data?.abonnement) {
+            this.droitsGroupeActif.set(this.calculerDroitsDepuisAbonnement(res.data.abonnement));
+          }
+          return {
+            succes: true,
+            etat: res?.data ?? undefined,
+            message: res?.message || 'Forfait mis à jour avec succès.',
+          };
+        }),
         catchError((err: Error) =>
           of({
             succes: false,
@@ -416,6 +510,7 @@ export class SaasService {
         notesAdmin: payload.notesAdmin || null,
       };
       this.demoAbonnement.set(maj);
+      this.droitsGroupeActif.set(this.calculerDroitsDepuisAbonnement(maj));
       return of({
         succes: true,
         abonnement: maj,

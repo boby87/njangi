@@ -38,6 +38,14 @@ public class SaasPlatformController {
         return ResponseEntity.ok(ApiResponse.success(saasService.obtenirAbonnementGroupe(groupeId, groupeNom)));
     }
 
+    @GetMapping("/groupe/{groupeId}/droits")
+    @Operation(summary = "Consulter les quotas et droits SaaS effectifs d'une tontine (application serveur F-35b)")
+    public ResponseEntity<ApiResponse<DroitsForfaitDto>> obtenirDroitsForfait(
+            @PathVariable UUID groupeId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(saasService.obtenirDroitsForfait(groupeId)));
+    }
+
     @PostMapping("/groupe/{groupeId}/souscrire")
     @Operation(summary = "Souscrire ou changer le forfait SaaS d'une tontine (essai 14j ou demande de facturation)")
     public ResponseEntity<ApiResponse<EtatAbonnementGroupeResponse>> souscrireForfait(

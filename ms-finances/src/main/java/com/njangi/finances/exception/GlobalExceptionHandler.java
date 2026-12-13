@@ -38,6 +38,19 @@ public class GlobalExceptionHandler {
         return problem;
     }
 
+    @ExceptionHandler(QuotaForfaitDepasseException.class)
+    public ProblemDetail handleQuotaForfaitException(QuotaForfaitDepasseException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.PAYMENT_REQUIRED, ex.getMessage());
+        problem.setType(URI.create(BASE_URI + "quota-exceeded"));
+        problem.setTitle("Limite du forfait SaaS atteinte");
+        problem.setProperty("forfaitActuel", ex.getForfaitActuel());
+        problem.setProperty("forfaitRequis", ex.getForfaitRequis());
+        problem.setProperty("fonctionnalite", ex.getFonctionnalite());
+        problem.setProperty("upgradeUrl", "/abonnements");
+        problem.setProperty("timestamp", Instant.now());
+        return problem;
+    }
+
     @ExceptionHandler(BusinessException.class)
     public ProblemDetail handleBusinessException(BusinessException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage());

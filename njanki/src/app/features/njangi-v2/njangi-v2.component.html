@@ -63,6 +63,16 @@
       </div>
     }
 
+    <!-- Garde-fou SaaS (F-35b) : Prêts, Parts & Enchères réservés au forfait Association Pro+ (Caisse Secours libre) -->
+    @if (!accesNjangiV2() && ongletActif() !== 'SECOURS') {
+      <app-saas-upgrade-banner
+        [titre]="i18n.isEn() ? 'Njangi V2 (Loans, Multiple Shares & Auctions) requires Association Pro' : 'Njangi V2 (Prêts, Parts multiples & Enchères) nécessite le forfait Association Pro'"
+        [description]="i18n.isEn() ? 'You can still view history, collect ongoing loan repayments and manage the Solidarity / Relief Fund for free. Activate the 14-day free Pro trial to grant new loans, edit shares or open pot auctions.' : 'Vous pouvez toujours consulter l’historique, encaisser les remboursements en cours et gérer gratuitement la Caisse Secours. Activez l’essai gratuit 14 jours du forfait Pro pour accorder de nouveaux prêts, définir des parts multiples ou ouvrir une enchère.'"
+        [planActuel]="planLibelleActuel()"
+        [planRequis]="'PRO'"
+        [estExpire]="forfaitEstExpire()" />
+    }
+
     <!-- Barre d'onglets F-26 / F-27 / F-28 -->
     <div class="flex flex-wrap gap-2 border-b border-slate-800 pb-3" role="tablist">
       <button
@@ -155,8 +165,8 @@
         </div>
 
         <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
-          <!-- Formulaire Octroi de Prêt (Bureau uniquement) -->
-          @if (peutGererBureau()) {
+          <!-- Formulaire Octroi de Prêt (Bureau uniquement + Forfait Pro) -->
+          @if (peutCreerNjangiV2()) {
             <form (submit)="soumettrePret($event)" class="p-5 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-4 h-fit">
               <div>
                 <h2 class="text-base font-bold text-white">
@@ -277,7 +287,7 @@
           }
 
           <!-- Liste des prêts + Tableau de Cassation -->
-          <div class="space-y-6" [class]="peutGererBureau() ? 'xl:col-span-2' : 'xl:col-span-3'">
+          <div class="space-y-6" [class]="peutCreerNjangiV2() ? 'xl:col-span-2' : 'xl:col-span-3'">
             <div class="p-5 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-4">
               <div class="flex items-center justify-between">
                 <h2 class="text-base font-bold text-white">
@@ -440,7 +450,7 @@
     <!-- =================================================================== -->
     @if (ongletActif() === 'PARTS') {
       <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        @if (peutGererBureau()) {
+        @if (peutCreerNjangiV2()) {
           <form (submit)="soumettrePart($event)" class="p-5 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-4 h-fit">
             <div>
               <h2 class="text-base font-bold text-white">
@@ -545,7 +555,7 @@
           </form>
         }
 
-        <div class="p-5 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-4" [class]="peutGererBureau() ? 'xl:col-span-2' : 'xl:col-span-3'">
+        <div class="p-5 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-4" [class]="peutCreerNjangiV2() ? 'xl:col-span-2' : 'xl:col-span-3'">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 class="text-base font-bold text-white">
@@ -621,7 +631,7 @@
     <!-- =================================================================== -->
     @if (ongletActif() === 'ENCHERES') {
       <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        @if (peutGererBureau()) {
+        @if (peutCreerNjangiV2()) {
           <form (submit)="soumettreOuvertureEnchere($event)" class="p-5 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-4 h-fit">
             <div>
               <h2 class="text-base font-bold text-white">
@@ -686,7 +696,7 @@
           </form>
         }
 
-        <div class="space-y-4" [class]="peutGererBureau() ? 'xl:col-span-2' : 'xl:col-span-3'">
+        <div class="space-y-4" [class]="peutCreerNjangiV2() ? 'xl:col-span-2' : 'xl:col-span-3'">
           @if (encheres().length === 0) {
             <div class="p-8 rounded-2xl bg-slate-900/70 border border-slate-800 text-center text-sm text-slate-400">
               {{ i18n.isEn() ? 'No pot auctions opened yet.' : 'Aucune vente aux enchères ouverte pour le moment.' }}

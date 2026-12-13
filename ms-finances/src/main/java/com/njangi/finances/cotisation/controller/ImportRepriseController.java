@@ -4,6 +4,7 @@ import com.njangi.finances.common.ApiResponse;
 import com.njangi.finances.cotisation.dto.ImportRepriseDtos.ImportRepriseRequest;
 import com.njangi.finances.cotisation.dto.ImportRepriseDtos.ImportRepriseResponse;
 import com.njangi.finances.cotisation.service.ImportRepriseExcelService;
+import com.njangi.finances.security.SaasQuotaFinancesService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -23,9 +24,14 @@ import java.util.UUID;
 public class ImportRepriseController {
 
     private final ImportRepriseExcelService importService;
+    private final SaasQuotaFinancesService saasQuotaService;
 
-    public ImportRepriseController(ImportRepriseExcelService importService) {
+    public ImportRepriseController(
+            ImportRepriseExcelService importService,
+            SaasQuotaFinancesService saasQuotaService
+    ) {
         this.importService = importService;
+        this.saasQuotaService = saasQuotaService;
     }
 
     @PostMapping("/import-reprise/{groupeId}")
@@ -35,6 +41,7 @@ public class ImportRepriseController {
             @Valid @RequestBody ImportRepriseRequest request,
             @RequestHeader(value = "X-User-Id", required = false) UUID acteurId
     ) {
+        saasQuotaService.verifierFonctionnalite(groupeId, "IMPORT_EXCEL", "Assistant d'Import Excel / CSV");
         ImportRepriseResponse bilan = importService.importerReprise(groupeId, request, acteurId);
         String msg = String.format(
                 "Reprise financière réussie : %d part(s), %d cotisation(s)/paiement(s), %d prêt(s) importé(s).",

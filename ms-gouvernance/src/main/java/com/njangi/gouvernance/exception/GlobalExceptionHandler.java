@@ -33,6 +33,19 @@ public class GlobalExceptionHandler {
         return pd;
     }
 
+    @ExceptionHandler(QuotaForfaitDepasseException.class)
+    public ProblemDetail handleQuotaForfait(QuotaForfaitDepasseException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.PAYMENT_REQUIRED, ex.getMessage());
+        pd.setType(URI.create("https://api.njangi.cm/errors/quota-exceeded"));
+        pd.setTitle("Limite du forfait SaaS atteinte");
+        pd.setProperty("forfaitActuel", ex.getForfaitActuel());
+        pd.setProperty("forfaitRequis", ex.getForfaitRequis());
+        pd.setProperty("fonctionnalite", ex.getFonctionnalite());
+        pd.setProperty("upgradeUrl", "/abonnements");
+        pd.setProperty("timestamp", Instant.now());
+        return pd;
+    }
+
     @ExceptionHandler(BusinessException.class)
     public ProblemDetail handleBusiness(BusinessException ex) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage());

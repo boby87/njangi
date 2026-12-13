@@ -146,6 +146,73 @@ public class SaasPlatformService {
         return new EtatAbonnementGroupeResponse(toAbonnementDto(abo), factures, listerPlans());
     }
 
+    /**
+     * Calcule les droits et quotas effectifs d'une tontine pour l'application serveur
+     * des limites SaaS (F-35b) dans ms-gouvernance, ms-finances et le portail Web.
+     */
+    @Transactional(readOnly = true)
+    public DroitsForfaitDto obtenirDroitsForfait(UUID groupeId) {
+        Optional<AbonnementGroupe> aboOpt = abonnementRepository.findByGroupeId(groupeId);
+        if (aboOpt.isEmpty()) {
+            return new DroitsForfaitDto(
+                    groupeId,
+                    CodeForfait.GRATUIT,
+                    CodeForfait.GRATUIT,
+                    CodeForfait.GRATUIT.getLibelle(),
+                    StatutAbonnement.ACTIF,
+                    true,
+                    false,
+                    CodeForfait.GRATUIT.getLimiteMembres(),
+                    false,
+                    false,
+                    false,
+                    false,
+                    null
+            );
+        }
+
+        AbonnementGroupe abo = aboOpt.get();
+        CodeForfait planDeclare = abo.getPlanCode() != null ? abo.getPlanCode() : CodeForfait.GRATUIT;
+        StatutAbonnement statut = abo.getStatut() != null ? abo.getStatut() : StatutAbonnement.ACTIF;
+        LocalDateTime now = LocalDateTime.now();
+
+        boolean dateDepassee = planDeclare != CodeForfait.GRATUIT
+                && abo.getDateFin() != null
+                && abo.getDateFin().isBefore(now);
+        boolean estExpire = statut == StatutAbonnement.EXPIRE || dateDepassee;
+
+        boolean payantActif = planDeclare != CodeForfait.GRATUIT
+                && (statut == StatutAbonnement.ACTIF || statut == StatutAbonnement.ESSAI)
+                && !dateDepassee;
+
+        boolean actif = planDeclare == CodeForfait.GRATUIT
+                ? statut != StatutAbonnement.SUSPENDU
+                : payantActif;
+
+        CodeForfait planEffectif = payantActif ? planDeclare : CodeForfait.GRATUIT;
+        int limiteEffective = payantActif
+                ? Math.max(abo.getLimiteMembres(), planDeclare.getLimiteMembres())
+                : CodeForfait.GRATUIT.getLimiteMembres();
+
+        boolean accesPro = planEffectif == CodeForfait.PRO || planEffectif == CodeForfait.FEDERATION;
+
+        return new DroitsForfaitDto(
+                groupeId,
+                planDeclare,
+                planEffectif,
+                planEffectif.getLibelle(),
+                dateDepassee ? StatutAbonnement.EXPIRE : statut,
+                actif,
+                estExpire,
+                limiteEffective,
+                accesPro,
+                accesPro,
+                accesPro,
+                accesPro,
+                abo.getDateFin()
+        );
+    }
+
     @Transactional
     public EtatAbonnementGroupeResponse souscrireForfait(
             UUID groupeId,
