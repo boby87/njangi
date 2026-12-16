@@ -323,7 +323,7 @@ public class SaasPlatformService {
         Map<UUID, BigDecimal> volumesParGroupe = new HashMap<>();
         BigDecimal volumeTotal = BigDecimal.ZERO;
         for (StatistiqueGroupe st : statistiqueRepository.findAll()) {
-            BigDecimal col = st.getTotalCotisationsCollectees() != null ? st.getTotalCotisationsCollectees() : BigDecimal.ZERO;
+            BigDecimal col = st.getTotalCollecte() != null ? st.getTotalCollecte() : BigDecimal.ZERO;
             volumesParGroupe.merge(st.getGroupeId(), col, BigDecimal::add);
             volumeTotal = volumeTotal.add(col);
         }
@@ -417,7 +417,7 @@ public class SaasPlatformService {
             }
         }
 
-        AuditIntegriteDto integrite = auditLogService.verifierIntegrite();
+        AuditIntegriteDto integrite = auditLogService.verifierIntegriteChaine();
         long totalAudit = auditLogRepository.count();
 
         return new SuperAdminVueGlobaleDto(
